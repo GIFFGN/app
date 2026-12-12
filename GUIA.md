@@ -1,0 +1,155 @@
+# App GIF-FGN · Guía de puesta en marcha (versión 1)
+
+Esta guía te lleva desde los archivos hasta tener la app funcionando en tu móvil.
+Tiempo aproximado: 30–45 minutos. Todo es gratuito.
+Funciona en móvil (Android, iPhone), tablet y ordenador (Windows, Mac, Linux) desde cualquier navegador actual.
+
+---
+
+## Qué hay en esta carpeta
+
+Todos los archivos van juntos, sin subcarpetas (así se pueden subir a GitHub desde una tablet o el móvil).
+
+| Archivo / carpeta | Para qué sirve | ¿Lo tocarás? |
+|---|---|---|
+| `index.html` | La "puerta" de la app | No |
+| `styles.css` | Colores y diseño (arriba están los colores) | Sí, para poner los colores corporativos |
+| `routes.js` | El mapa de secciones en EU y ES | Sí, para añadir/renombrar secciones |
+| `i18n.js` | Todos los textos de botones y avisos en EU y ES | Sí, para corregir textos |
+| `content.js` | Contenido inicial de algunas páginas (el resto se escribe desde la app) | Poco |
+| `privacy.js` | Textos de protección de datos | Solo si cambian los datos legales |
+| `firebase-config.js` | La "llave" de tu proyecto Firebase | Sí, una vez (Paso 2) |
+| `app.js`, `api.js`, `api-firebase.js`, `api-demo.js` | El funcionamiento interno | No |
+| `firestore.rules` | Reglas de seguridad (quién puede ver qué) | Copiar en Firebase (Paso 4) |
+| `manifest.webmanifest`, `sw.js` | Lo que permite instalarla en el móvil | No |
+| Imágenes `.png` | Logo de la G, iconos de la app y logo completo `logo-gif-completo.png` (documentos oficiales, portada de gif.eus) | No |
+
+> **Modo prueba:** mientras `firebase-config.js` diga `PEGA_AQUI`, la app funciona sin registro real
+> (entras directamente como administrador y nada se guarda). Sirve para verla antes de configurar Firebase.
+
+---
+
+## Paso 1 · Subir la app a GitHub Pages
+
+1. Entra en GitHub → **New repository**.
+   - Nombre, por ejemplo: `gif-app`
+   - **Public** (GitHub Pages gratis necesita repositorio público; el código no contiene datos privados: los datos van en Firebase).
+2. Descomprime el ZIP en tu tablet (en la app *Archivos*, tócalo y se descomprime solo).
+3. En el repositorio: **Add file → Upload files → choose your files** → entra en la carpeta descomprimida, **selecciona todos los archivos** (son 23) → **Commit changes**.
+4. **Settings → Pages** → *Source*: **Deploy from a branch** → Branch: **main** / **(root)** → **Save**.
+5. En 1–2 minutos tendrás la app en: `https://TU-USUARIO.github.io/gif-app/`
+   Ábrela: verás la app en **modo prueba** (aviso amarillo arriba).
+
+---
+
+## Paso 2 · Crear el proyecto Firebase
+
+1. Entra en <https://console.firebase.google.com> con la cuenta de Google de la federación (mejor una cuenta institucional que una personal).
+2. **Crear un proyecto** → nombre: `app-gif` → Google Analytics: puedes desactivarlo → Crear.
+3. En la página del proyecto, pulsa el icono **`</>` (Web)**:
+   - Apodo: `app-gif-web` · **no** marques "Firebase Hosting" → Registrar app.
+4. Te mostrará un bloque `const firebaseConfig = { apiKey: "...", ... }`.
+   Copia esos valores en **`firebase-config.js`** (en GitHub: abre el archivo → lápiz ✏️ → pega → *Commit changes*).
+
+> Es normal que esa "apiKey" sea visible: no es una contraseña. La seguridad real está en las reglas del Paso 4.
+
+---
+
+## Paso 3 · Activar el registro de usuarios
+
+1. Menú izquierdo → **Compilación / Build → Authentication → Comenzar**.
+2. Pestaña **Método de acceso / Sign-in method**:
+   - **Correo electrónico/contraseña** → Habilitar → Guardar.
+   - **Google** → Habilitar → elige el correo de asistencia → Guardar.
+3. Pestaña **Configuración → Dominios autorizados → Agregar dominio**:
+   escribe `TU-USUARIO.github.io` (sin `https://` ni `/gif-app`).
+4. (Opcional) **Plantillas**: puedes personalizar el remitente y el texto de los correos de verificación y de contraseña. La app ya los pide en el idioma que esté usando la persona.
+
+---
+
+## Paso 4 · Crear la base de datos y sus reglas
+
+1. Menú izquierdo → **Firestore Database → Crear base de datos**.
+   - Ubicación: **eur3 (Europe)** o `europe-southwest1 (Madrid)`. *No se puede cambiar después.*
+   - Modo: **producción**.
+2. Pestaña **Reglas** → borra lo que haya → pega el contenido completo de **`firestore.rules`** → **Publicar**.
+
+---
+
+## Paso 5 · Hacerte administrador
+
+1. Abre la app (`https://TU-USUARIO.github.io/gif-app/`) y regístrate (con Google o con correo).
+   Si usas correo, verifica la dirección desde el mensaje que recibirás.
+2. En Firebase → **Firestore Database → Datos** → colección **`usuarios`** → abre tu ficha.
+3. Cambia el campo **`rol`** de `usuario` a **`admin`** → Actualizar.
+4. Vuelve a la app y recarga: en el menú aparecerá **Kudeaketa / Administración** ⚙️.
+
+A partir de aquí, **todo lo demás lo haces desde la app**: dar acceso a clubes, técnicos, etc.
+
+---
+
+## Cómo funciona el registro y el acceso
+
+1. La persona entra con **Google/Gmail** (recomendado) o con su correo y una contraseña (en ese caso, verifica el correo).
+2. Completa su registro: **nombre, apellidos, teléfono** (el correo ya lo tenemos) y acepta la política de privacidad.
+3. **Entra al momento** en la zona de usuarios: es libre y gratuita, no hace falta que nadie la apruebe.
+4. Si pertenece a un club, es técnico, directivo o personal GIF, puede **solicitar acceso a la Intranet** (al registrarse o más tarde desde *Mi perfil*), indicando su colectivo y su club.
+5. Tú lo ves en **Administración → Solicitudes pendientes** (y un aviso en tu pantalla de inicio) y pulsas **Aprobar** o **Rechazar**. Al aprobar, se le asigna el rol y el club que pidió.
+
+| Rol | Zona de usuarios | Intranet 🔒 | Editar páginas y enviar comunicaciones | Gestionar usuarios ⚙️ |
+|---|---|---|---|---|
+| Usuario registrado (por defecto) | ✅ | — | — | — |
+| Club · Técnico · Directivo | ✅ | ✅ | — | — |
+| Personal GIF | ✅ | ✅ | ✅ | — |
+| Administrador | ✅ | ✅ | ✅ | ✅ |
+
+- Nadie puede darse permisos a sí mismo: solo **solicitarlos**. Las reglas de seguridad de la base de datos lo garantizan.
+- En **Administración → Usuarios** puedes además buscar a cualquiera (por nombre, correo, teléfono o club) y cambiar su rol a mano.
+
+## Contenido de las páginas
+
+Todo el contenido vive dentro de la app. En cada página, el Personal GIF y la administración ven el botón **✏️ Editar**:
+texto en euskera y en castellano, y una lista de enlaces o documentos (uno por línea: `Texto | https://…`).
+Los PDF (circulares, estatutos…) se suben a Google Drive y se enlazan así.
+
+## Comunicaciones
+
+Desde **Intranet → Enviar comunicación** se elige a quién va dirigida:
+**Todo el mundo**, **Todos los colectivos** (clubes, técnicos, directivos, personal GIF) o uno o varios colectivos concretos.
+Título y texto son obligatorios en los dos idiomas. Cada persona solo recibe (y la base de datos solo le deja leer) las que van a su colectivo.
+Las no leídas aparecen con la campana 🔔 y un contador.
+
+## Protección de datos (RGPD y LOPDGDD)
+
+Lo que ya hace la app:
+- Información por capas al registrarse y casillas obligatorias de aceptación y de edad (14 años, art. 7 LOPDGDD). Quien entra con Google ve la misma pantalla antes de crear su ficha.
+- Sin aceptación no se crea ninguna ficha. Se guarda la fecha y la versión aceptada; si cambias la política, se pide aceptarla de nuevo.
+- **Mi perfil y mis datos**: qué guarda la app, qué usa y qué NO usa, descarga de los datos (portabilidad), corrección y **eliminación de la cuenta** (supresión).
+- Política de privacidad completa en euskera y castellano, accesible siempre desde el menú y antes de registrarse.
+- Solo los datos necesarios (nombre, apellidos, correo, teléfono, rol, club, idioma), explicando para qué se usa cada uno. Sin ubicación, cámara, contactos ni cookies de publicidad o analítica.
+
+Lo que tiene que hacer la federación (no lo puede hacer la app):
+1. Comprobar en `privacy.js` el CIF (G20152468) y la dirección (Anoeta pasealekua 5, Kirol Etxea, 20014 Donostia).
+2. Que la persona responsable de protección de datos (o la asesoría) revise el texto de la política.
+3. En Firebase → ⚙️ Configuración del proyecto → **Privacidad / Condiciones de tratamiento de datos**: aceptar las condiciones de tratamiento de datos de Google (contrato de encargado del tratamiento).
+4. Crear Firestore en una ubicación europea (Paso 4).
+5. Incluir esta app en el **Registro de actividades de tratamiento** de la federación.
+
+## Instalar en el móvil
+
+- **Android (Chrome):** menú ⋮ → *Instalar aplicación* / *Añadir a pantalla de inicio*.
+- **iPhone (Safari):** botón Compartir → *Añadir a pantalla de inicio*.
+
+## Cómo actualizar la app
+
+Cada vez que cambies un archivo en GitHub y hagas *Commit*, la app se actualiza sola en 1–2 minutos (a veces hay que cerrarla y abrirla de nuevo).
+
+---
+
+## Pendiente para próximas versiones
+
+- Trasladar el contenido de cada sección de gif.eus a la app (con el editor).
+- Contenido real de la Intranet.
+- Avisos de las comunicaciones fuera de la app (correo y/o notificación en el móvil).
+- Página de inicio de gif.eus con el código QR y el manual de uso.
+- Correos y avisos automáticos con Google Sheets / Apps Script.

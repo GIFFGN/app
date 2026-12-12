@@ -1,0 +1,73 @@
+// =====================================================================
+//  MODO PRUEBA: simula Firebase para poder ver la app sin configurarlo.
+//  Cualquier acceso entra como administrador. Nada se guarda de verdad.
+// =====================================================================
+let listener = () => {};
+let current = null;
+
+const now = Date.now();
+let users = [
+  { uid: 'u2', email: 'kluba@adibidea.eus', nombre: 'Miren', apellidos: 'Larrañaga', telefono: '943 000 000', rol: 'club', entidad: 'Club Natación Ejemplo', idioma: 'es' },
+  { uid: 'u3', email: 'teknikaria@adibidea.eus', nombre: 'Ane', apellidos: 'Etxeberria', telefono: '600 333 444', rol: 'tecnico', entidad: 'Club Natación Ejemplo', idioma: 'eu' },
+  { uid: 'u4', email: 'usuario@ejemplo.com', nombre: 'Jon', apellidos: 'Pérez Agirre', telefono: '600 111 222', rol: 'usuario', entidad: '', idioma: 'es',
+    solicitud: { rol: 'tecnico', entidad: 'Club Natación Ejemplo', estado: 'pendiente', fecha: Date.now() - 7200e3 } },
+];
+let comms = [
+  { id: 'c1', fecha: now - 3600e3, destinatarios: ['usuario', 'club', 'tecnico', 'directivo', 'personal', 'admin'],
+    titulo_eu: 'Aplikazio berria martxan', titulo_es: 'La nueva app ya está en marcha',
+    texto_eu: 'Hau proba-jakinarazpen bat da, denei bidalia.', texto_es: 'Esta es una comunicación de prueba enviada a todo el mundo.', enlace: '' },
+  { id: 'c2', fecha: now - 86400e3, destinatarios: ['club', 'tecnico', 'admin'],
+    titulo_eu: 'Teknikarien bilera', titulo_es: 'Reunión de técnicos',
+    texto_eu: 'Klubei eta teknikariei bakarrik bidalitako adibidea.', texto_es: 'Ejemplo enviado solo a clubes y técnicos.', enlace: '' },
+];
+const pages = {};
+const wait = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+
+export default {
+  async init() {},
+  onAuth(cb) { listener = cb; setTimeout(() => cb(current), 0); return () => {}; },
+  async loginGoogle() {
+    await wait();
+    current = { uid: 'demo', email: 'admin@gif.eus', displayName: 'Administración GIF', emailVerified: true,
+      provider: 'google', created: new Date().toUTCString(), lastLogin: new Date().toUTCString() };
+    listener(current);
+  },
+  async loginEmail() { return this.loginGoogle(); },
+  async register() { return this.loginGoogle(); },
+  async resendVerification() {},
+  async reloadUser() { return current; },
+  async resetPassword() { await wait(); },
+  async logout() { current = null; listener(null); },
+
+  async getProfile(uid) { const u = users.find((x) => x.uid === uid); return u ? { ...u } : null; },
+  async createProfile(user, data, solicitud, version) {
+    // en modo prueba el primer usuario es administrador para poder ver todo
+    const p = { uid: user.uid, email: user.email, ...data, rol: 'admin', entidad: 'GIF-FGN', solicitud: null,
+      consentimiento: { version, fecha: Date.now() } };
+    users.unshift(p);
+    return { ...p };
+  },
+  async updateConsent(uid, version) { users.find((u) => u.uid === uid).consentimiento = { version, fecha: Date.now() }; },
+  async updateMyProfile(uid, data) { Object.assign(users.find((u) => u.uid === uid), data); },
+  async deleteMyAccount() { users = users.filter((u) => u.uid !== current.uid); current = null; listener(null); },
+
+  async listUsers() { await wait(); return users.map((u) => ({ ...u })); },
+  async updateUser(uid, data) { await wait(); Object.assign(users.find((u) => u.uid === uid), data); },
+  async requestIntranet(uid, sol) { users.find((u) => u.uid === uid).solicitud = { ...sol, fecha: Date.now() }; },
+  async resolveRequest(uid, ok, sol) {
+    await wait(); const u = users.find((x) => x.uid === uid);
+    if (ok) Object.assign(u, { rol: sol.rol, entidad: sol.entidad });
+    u.solicitud = { ...u.solicitud, estado: ok ? 'aprobada' : 'rechazada' };
+  },
+
+  async listComms(role, isStaff) {
+    await wait();
+    return comms.filter((c) => isStaff || c.destinatarios.includes(role)).sort((a, b) => b.fecha - a.fecha);
+  },
+  async getComm(id) { return comms.find((c) => c.id === id) || null; },
+  async addComm(data, uid) { comms.push({ id: 'c' + Date.now(), ...data, autor: uid, fecha: Date.now() }); },
+  async deleteComm(id) { comms = comms.filter((c) => c.id !== id); },
+
+  async getPage(id) { await wait(60); return pages[id] || null; },
+  async savePage(id, data) { await wait(); pages[id] = data; },
+};

@@ -1,0 +1,141 @@
+// =====================================================================
+//  Conexión con Firebase (registro de usuarios + base de datos Firestore)
+// =====================================================================
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {
+  getAuth, onAuthStateChanged, GoogleAuthProvider, EmailAuthProvider, signInWithPopup, signInWithRedirect,
+  createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification,
+  sendPasswordResetEmail, updateProfile, signOut, reauthenticateWithPopup,
+  reauthenticateWithCredential, deleteUser,
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {
+  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection,
+  getDocs, query, where, serverTimestamp,
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+let auth, db;
+
+const mapUser = (u) => u && ({
+  uid: u.uid,
+  email: u.email,
+  displayName: u.displayName || '',
+  emailVerified: u.emailVerified,
+  provider: u.providerData[0]?.providerId === 'google.com' ? 'google' : 'password',
+  created: u.metadata.creationTime,
+  lastLogin: u.metadata.lastSignInTime,
+});
+const ms = (ts) => (ts?.toMillis ? ts.toMillis() : ts || 0);
+const pageRef = (id) => (id === 'intranet' ? doc(db, 'intranet', 'pagina') : doc(db, 'paginas', id));
+const googleProvider = () => {
+  const p = new GoogleAuthProvider();
+  p.setCustomParameters({ prompt: 'select_account' });
+  return p;
+};
+
+export default {
+  async init(config) {
+    const app = initializeApp(config);
+    auth = getAuth(app);
+    db = getFirestore(app);
+  },
+
+  // ---------- Acceso ----------
+  onAuth(cb) { return onAuthStateChanged(auth, (u) => cb(mapUser(u))); },
+
+  async loginGoogle(lang) {
+    auth.languageCode = lang;
+    try { await signInWithPopup(auth, googleProvider()); }
+    catch (e) {
+      if (e.code === 'auth/popup-blocked') return signInWithRedirect(auth, googleProvider());
+      throw e;
+    }
+  },
+  async loginEmail(email, password) { await signInWithEmailAndPassword(auth, email, password); },
+  async register(name, email, password, lang) {
+    auth.languageCode = lang;
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    if (name) await updateProfile(cred.user, { displayName: name });
+    await sendEmailVerification(cred.user);
+  },
+  async resendVerification(lang) { auth.languageCode = lang; await sendEmailVerification(auth.currentUser); },
+  async reloadUser() {
+    await auth.currentUser.reload();
+    await auth.currentUser.getIdToken(true); // actualiza el permiso "correo verificado"
+    return mapUser(auth.currentUser);
+  },
+  async resetPassword(email, lang) { auth.languageCode = lang; await sendPasswordResetEmail(auth, email); },
+  async logout() { await signOut(auth); },
+
+  // ---------- Perfil y consentimiento ----------
+  async getProfile(uid) {
+    const snap = await getDoc(doc(db, 'usuarios', uid));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    return { uid, ...d,
+      consentimiento: { ...d.consentimiento, fecha: ms(d.consentimiento?.fecha) },
+      solicitud: d.solicitud ? { ...d.solicitud, fecha: ms(d.solicitud.fecha) } : null };
+  },
+  /** Alta: datos personales + consentimiento + solicitud opcional de Intranet */
+  async createProfile(user, { nombre, apellidos, telefono, idioma }, solicitud, version) {
+    const data = {
+      email: user.email, nombre, apellidos, telefono, rol: 'usuario', entidad: '', idioma,
+      consentimiento: { version, fecha: serverTimestamp() },
+    };
+    if (solicitud) data.solicitud = { ...solicitud, fecha: serverTimestamp() };
+    await setDoc(doc(db, 'usuarios', user.uid), data);
+    return { uid: user.uid, ...data, consentimiento: { version, fecha: Date.now() },
+      solicitud: solicitud ? { ...solicitud, fecha: Date.now() } : null };
+  },
+  async updateConsent(uid, version) {
+    await updateDoc(doc(db, 'usuarios', uid), { consentimiento: { version, fecha: serverTimestamp() } });
+  },
+  async updateMyProfile(uid, { nombre, apellidos, telefono, idioma }) {
+    await updateDoc(doc(db, 'usuarios', uid), { nombre, apellidos, telefono, idioma });
+  },
+  async requestIntranet(uid, solicitud) {
+    await updateDoc(doc(db, 'usuarios', uid), { solicitud: { ...solicitud, fecha: serverTimestamp() } });
+  },
+
+  /** Derecho de supresión: borra la ficha y la cuenta (pide identificarse de nuevo) */
+  async deleteMyAccount(password) {
+    const u = auth.currentUser;
+    if (u.providerData[0]?.providerId === 'google.com') await reauthenticateWithPopup(u, googleProvider());
+    else await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, password));
+    await deleteDoc(doc(db, 'usuarios', u.uid));
+    await deleteUser(u);
+  },
+
+  // ---------- Administración de usuarios ----------
+  async listUsers() {
+    const snap = await getDocs(collection(db, 'usuarios'));
+    return snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+  },
+  async updateUser(uid, { rol, entidad }) { await updateDoc(doc(db, 'usuarios', uid), { rol, entidad }); },
+  /** Aprobar (asigna el rol y club solicitados) o rechazar una solicitud de Intranet */
+  async resolveRequest(uid, ok, sol) {
+    await updateDoc(doc(db, 'usuarios', uid), ok
+      ? { rol: sol.rol, entidad: sol.entidad, 'solicitud.estado': 'aprobada' }
+      : { 'solicitud.estado': 'rechazada' });
+  },
+
+  // ---------- Comunicaciones ----------
+  async listComms(role, isStaff) {
+    const col = collection(db, 'comunicaciones');
+    const snap = await getDocs(isStaff ? col : query(col, where('destinatarios', 'array-contains', role)));
+    return snap.docs.map((d) => ({ id: d.id, ...d.data(), fecha: ms(d.data().fecha) }))
+      .sort((a, b) => b.fecha - a.fecha);
+  },
+  async getComm(id) {
+    const snap = await getDoc(doc(db, 'comunicaciones', id));
+    return snap.exists() ? { id, ...snap.data(), fecha: ms(snap.data().fecha) } : null;
+  },
+  async addComm(data, uid) { await addDoc(collection(db, 'comunicaciones'), { ...data, autor: uid, fecha: serverTimestamp() }); },
+  async deleteComm(id) { await deleteDoc(doc(db, 'comunicaciones', id)); },
+
+  // ---------- Páginas editables ----------
+  async getPage(id) {
+    const snap = await getDoc(pageRef(id));
+    return snap.exists() ? snap.data() : null;
+  },
+  async savePage(id, data, uid) { await setDoc(pageRef(id), { ...data, editadoPor: uid, actualizado: serverTimestamp() }); },
+};

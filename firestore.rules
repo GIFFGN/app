@@ -1,0 +1,92 @@
+rules_version = '2';
+// =====================================================================
+//  REGLAS DE SEGURIDAD DE FIRESTORE · App GIF-FGN
+//  Copia este texto en Firebase > Firestore Database > Reglas > Publicar
+//
+//  Principio de mínimo acceso (RGPD art. 25 y 32):
+//  - Cada persona solo ve y modifica su propia ficha.
+//  - Solo la administración ve el listado de usuarios y asigna roles.
+//  - Nadie puede darse más permisos a sí mismo: solo puede SOLICITAR
+//    acceso a la Intranet y la administración lo aprueba o rechaza.
+//  - Sin aceptar la política de privacidad no se crea la ficha.
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function myRole() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol;
+    }
+    function isAdmin()   { return verified() && myRole() == 'admin'; }
+    function isStaff()   { return verified() && myRole() in ['admin', 'personal']; }
+    function isPrivate() { return verified() && myRole() in ['club', 'tecnico', 'directivo', 'personal', 'admin']; }
+
+    // ---------- Fichas de usuario ----------
+    function validPerson(d) {
+      return d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 60
+        && d.apellidos is string && d.apellidos.size() > 0 && d.apellidos.size() <= 80
+        && d.telefono is string && d.telefono.matches('^[+]?[0-9 ]{9,20}$')
+        && d.idioma in ['eu', 'es'];
+    }
+    // Solicitud de Intranet hecha por el propio usuario: siempre "pendiente"
+    function validRequest(d) {
+      return !('solicitud' in d) || (
+        d.solicitud.rol in ['club', 'tecnico', 'directivo', 'personal']
+        && d.solicitud.estado == 'pendiente'
+        && d.solicitud.entidad is string && d.solicitud.entidad.size() <= 80
+        && d.solicitud.fecha == request.time);
+    }
+
+    match /usuarios/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
+
+      // Alta libre e inmediata: siempre como "usuario", con datos y consentimiento
+      allow create: if verified() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'nombre', 'apellidos', 'telefono', 'rol', 'entidad', 'idioma', 'consentimiento', 'solicitud'])
+        && request.resource.data.rol == 'usuario'
+        && request.resource.data.entidad == ''
+        && request.resource.data.email == request.auth.token.email
+        && validPerson(request.resource.data)
+        && validRequest(request.resource.data)
+        && request.resource.data.consentimiento.version is string
+        && request.resource.data.consentimiento.fecha == request.time;
+
+      // Cada uno: sus datos personales, idioma, consentimiento y su solicitud.
+      // El rol y el club solo los cambia la administración.
+      allow update: if isAdmin() || (verified() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['nombre', 'apellidos', 'telefono', 'idioma', 'consentimiento', 'solicitud'])
+        && validPerson(request.resource.data)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['solicitud'])
+            || validRequest(request.resource.data)));
+
+      // Derecho de supresión: cada uno puede borrar su ficha
+      allow delete: if (signedIn() && request.auth.uid == uid) || isAdmin();
+    }
+
+    // ---------- Comunicaciones ----------
+    // Cada persona solo puede leer las dirigidas a su colectivo
+    match /comunicaciones/{id} {
+      allow read: if isStaff() || (verified() && myRole() in resource.data.destinatarios);
+      allow create: if isStaff()
+        && request.resource.data.autor == request.auth.uid
+        && request.resource.data.destinatarios is list
+        && request.resource.data.destinatarios.size() > 0
+        && request.resource.data.fecha == request.time;
+      allow delete: if isStaff();
+    }
+
+    // ---------- Páginas de contenido (federación, disciplinas…) ----------
+    match /paginas/{id} {
+      allow read: if verified();
+      allow write: if isStaff();
+    }
+
+    // ---------- Intranet ----------
+    match /intranet/{doc=**} {
+      allow read: if isPrivate();
+      allow write: if isStaff();
+    }
+  }
+}

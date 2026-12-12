@@ -1,0 +1,95 @@
+// =====================================================================
+//  MAPA DE LA APP  /  APLIKAZIOAREN MAPA
+//  Cada pantalla tiene un "id" único y su dirección en euskera (eu) y
+//  en castellano (es). Gracias a ese id, el botón EU/ES te lleva a la
+//  misma pantalla en el otro idioma.
+//  access: 'public' (cualquier usuario registrado) · 'private' (intranet:
+//  club, técnico, directivo, personal GIF, admin) · 'admin'
+//  Todo el contenido vive dentro de la app (sin enlaces a gif.eus).
+// =====================================================================
+
+const TREE = [
+  { id: 'home', eu: 'hasiera', es: 'inicio', t: { eu: 'Hasiera', es: 'Inicio' } },
+  { id: 'avisos', eu: 'jakinarazpenak', es: 'comunicaciones', t: { eu: 'Jakinarazpenak', es: 'Comunicaciones' } },
+
+  { id: 'federacion', eu: 'federazioa', es: 'federacion', t: { eu: 'Federazioa', es: 'Federación' }, children: [
+    { id: 'asamblea', eu: 'batzar-nagusia', es: 'asamblea-general', t: { eu: 'Batzar Nagusia', es: 'Asamblea General' } },
+    { id: 'junta', eu: 'zuzendaritza-batzordea', es: 'junta-directiva', t: { eu: 'Zuzendaritza batzordea', es: 'Junta directiva' } },
+    { id: 'clubes', eu: 'klubak', es: 'clubes', t: { eu: 'Klubak', es: 'Clubes' } },
+    { id: 'estatutos', eu: 'estatutoak', es: 'estatutos', t: { eu: 'Estatutoak', es: 'Estatutos' } },
+    { id: 'electoral', eu: 'prozesu-elektorala', es: 'proceso-electoral', t: { eu: 'Prozesu elektorala', es: 'Proceso electoral' } },
+  ] },
+
+  { id: 'disciplinas', eu: 'diziplinak', es: 'disciplinas', t: { eu: 'Diziplinak', es: 'Disciplinas' }, children: [
+    { id: 'natacion', eu: 'igeriketa', es: 'natacion', t: { eu: 'Igeriketa', es: 'Natación' }, children: [
+      { id: 'nat-calendario', eu: 'egutegia', es: 'calendario', t: { eu: 'Egutegia', es: 'Calendario' } },
+      { id: 'nat-circulares', eu: 'zirkularrak', es: 'circulares', t: { eu: 'Zirkularrak', es: 'Circulares' } },
+      { id: 'nat-records', eu: 'errekorrak', es: 'records', t: { eu: 'Errekorrak', es: 'Récords' } },
+      { id: 'nat-resultados', eu: 'zuzeneko-emaitzak', es: 'resultados-en-directo', t: { eu: 'Zuzeneko emaitzak', es: 'Resultados en directo' } },
+      { id: 'nat-normativas', eu: 'epaileen-arautegiak', es: 'normativas-arbitrales', t: { eu: 'Epaile estamentua: arautegiak', es: 'Estamento arbitral: normativas' } },
+    ] },
+    { id: 'artistica', eu: 'igeriketa-artistikoa', es: 'natacion-artistica', t: { eu: 'Igeriketa artistikoa', es: 'Natación artística' }, children: [
+      { id: 'art-liga', eu: 'figuren-liga-eskolarra', es: 'liga-escolar-de-figuras', t: { eu: 'Gipuzkoako figuren liga eskolarra', es: 'Liga escolar de figuras de Gipuzkoa' } },
+    ] },
+    { id: 'waterpolo', eu: 'ur-poloa', es: 'waterpolo', t: { eu: 'Ur poloa', es: 'Waterpolo' }, children: [
+      { id: 'wp-calendario', eu: 'egutegia', es: 'calendario', t: { eu: 'Egutegia', es: 'Calendario' } },
+      { id: 'wp-liga', eu: 'eskolarteko-liga', es: 'liga-escolar', t: { eu: 'Gipuzkoako eskolarteko liga', es: 'Liga escolar gipuzkoana' } },
+    ] },
+    { id: 'gala', eu: 'gala', es: 'gala', t: { eu: 'Gala', es: 'Gala' } },
+  ] },
+
+  { id: 'aquatics', eu: 'gipuzkoa-aquatics', es: 'gipuzkoa-aquatics', t: { eu: 'Gipuzkoa Aquatics', es: 'Gipuzkoa Aquatics' } },
+
+  { id: 'protocolos', eu: 'protokoloak', es: 'protocolos', t: { eu: 'Protokoloak', es: 'Protocolos' }, children: [
+    { id: 'protocolos-doc', eu: 'dokumentuak', es: 'documentos', t: { eu: 'Protokoloen dokumentuak', es: 'Documentos de protocolos' } },
+    { id: 'denuncias', eu: 'salaketa-kanala', es: 'canal-de-denuncias', t: { eu: 'Salaketa kanala', es: 'Canal de denuncias' } },
+  ] },
+
+  { id: 'galeria', eu: 'galeria', es: 'galeria', t: { eu: 'Galeria', es: 'Galería' } },
+  { id: 'contacto', eu: 'kontaktua', es: 'contacto', t: { eu: 'Kontaktua', es: 'Contacto' } },
+
+  // --- Zonas con acceso restringido ---
+  { id: 'intranet', eu: 'intranet', es: 'intranet', t: { eu: 'Intranet', es: 'Intranet' }, access: 'private' },
+  { id: 'admin', eu: 'kudeaketa', es: 'administracion', t: { eu: 'Kudeaketa', es: 'Administración' }, access: 'admin' },
+
+  // --- Pantallas fuera del menú ---
+  { id: 'profile', eu: 'profila', es: 'perfil', t: { eu: 'Nire profila eta datuak', es: 'Mi perfil y mis datos' }, hidden: true },
+  { id: 'privacy', eu: 'pribatutasuna', es: 'privacidad', t: { eu: 'Pribatutasun politika', es: 'Política de privacidad' }, hidden: true },
+];
+
+// ---------------------------------------------------------------------
+export const BY_ID = {};
+export const MENU = TREE;
+
+(function flatten(nodes, parent) {
+  for (const n of nodes) {
+    n.parent = parent || null;
+    n.access = n.access || (parent && parent.access) || 'public';
+    n.path = {
+      eu: (parent ? parent.path.eu + '/' : '') + n.eu,
+      es: (parent ? parent.path.es + '/' : '') + n.es,
+    };
+    BY_ID[n.id] = n;
+    if (n.children) flatten(n.children, n);
+  }
+})(TREE);
+
+/** Dirección (hash) de una pantalla en un idioma. extra = p.ej. id de comunicación */
+export function href(id, lang, extra) {
+  const r = BY_ID[id];
+  return '#/' + lang + '/' + r.path[lang] + (extra ? '/' + encodeURIComponent(extra) : '');
+}
+
+/** Lee la dirección actual → { lang, route, extra } */
+export function parseHash(hash) {
+  const parts = decodeURIComponent((hash || '').replace(/^#\/?/, '')).split('/').filter(Boolean);
+  const lang = parts[0] === 'es' || parts[0] === 'eu' ? parts.shift() : null;
+  const L = lang || 'eu';
+  const path = parts.join('/');
+  if (!path) return { lang, route: BY_ID.home, extra: null };
+  for (const r of Object.values(BY_ID)) if (r.path[L] === path) return { lang, route: r, extra: null };
+  // comunicación concreta: jakinarazpenak/<id> · comunicaciones/<id>
+  const base = BY_ID.avisos.path[L] + '/';
+  if (path.startsWith(base)) return { lang, route: BY_ID.avisos, extra: path.slice(base.length) };
+  return { lang, route: null, extra: null };
+}
