@@ -108,7 +108,10 @@ export default {
   // ---------- Administración de usuarios ----------
   async listUsers() {
     const snap = await getDocs(collection(db, 'usuarios'));
-    return snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+    return snap.docs.map((d) => {
+      const u = d.data();
+      return { uid: d.id, ...u, solicitud: u.solicitud ? { ...u.solicitud, fecha: ms(u.solicitud.fecha) } : null };
+    });
   },
   async updateUser(uid, { rol, entidad }) { await updateDoc(doc(db, 'usuarios', uid), { rol, entidad }); },
   /** Aprobar (asigna el rol y club solicitados) o rechazar una solicitud de Intranet */

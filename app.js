@@ -38,7 +38,8 @@ const errMsg = (e) => errorText(e?.code, S.lang);
 const MONTHS_EU = ['urtarrilaren', 'otsailaren', 'martxoaren', 'apirilaren', 'maiatzaren', 'ekainaren', 'uztailaren', 'abuztuaren', 'irailaren', 'urriaren', 'azaroaren', 'abenduaren'];
 function fmtDate(v) {
   if (!v) return '—';
-  const d = new Date(v);
+  const d = new Date(v?.toMillis ? v.toMillis() : v);
+  if (isNaN(d)) return '—';
   // Formato propio en euskera (no todos los navegadores lo traen): 2026ko abenduaren 12a
   if (S.lang === 'eu') return `${d.getFullYear()}ko ${MONTHS_EU[d.getMonth()]} ${d.getDate()}a`;
   return d.toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -272,7 +273,7 @@ function viewHome(view, alive) {
     </a>`;
   withComms(alive, (list) => { document.getElementById('home-comms').innerHTML = commCards(list.slice(0, 3)); });
   if (isAdmin()) api.listUsers().then((users) => {
-    const n = users.filter((u) => u.solicitud?.estado === 'pendiente').length;
+    const n = users.filter((u) => u.solicitud?.estado === 'pendiente' && u.rol !== 'admin').length;
     if (n && alive()) document.getElementById('admin-alert').innerHTML =
       `<a class="card admin-alert" href="${href('admin', S.lang)}">⏳ <strong>${n}</strong> ${t('pendingReq').toLowerCase()}<span>›</span></a>`;
   }).catch(() => {});
@@ -539,7 +540,7 @@ async function viewAdmin(view, alive) {
   try { S.usersCache = await api.listUsers(); } catch (e) { body.innerHTML = `<p class="muted">${errMsg(e)}</p>`; return; }
   if (!alive()) return;
   const users = S.usersCache.sort((a, b) => fullName(a).localeCompare(fullName(b)));
-  const pending = users.filter((u) => u.solicitud?.estado === 'pendiente');
+  const pending = users.filter((u) => u.solicitud?.estado === 'pendiente' && u.rol !== 'admin');
   body.innerHTML = `
     <h2>⏳ ${t('pendingReq')} <span class="count-pill">${pending.length}</span></h2>
     <div class="list">${pending.length ? pending.map(requestRow).join('') : `<p class="muted">${t('noPending')}</p>`}</div>
@@ -731,7 +732,9 @@ root.addEventListener('click', async (e) => {
     else if (act === 'approve' || act === 'reject') {
       const u = S.usersCache.find((x) => x.uid === el.dataset.uid);
       el.disabled = true;
-      await api.resolveRequest(u.uid, act === 'approve', u.solicitud);
+      // Un administrador nunca pierde su rol al aprobar una solicitud suya
+      const sol = u.rol === 'admin' ? { ...u.solicitud, rol: 'admin' } : u.solicitud;
+      await api.resolveRequest(u.uid, act === 'approve', sol);
       toast(t(act === 'approve' ? 'approved' : 'rejected'), 'ok'); renderView();
     }
     else if (act === 'download') downloadMyData();
