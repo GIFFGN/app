@@ -9,6 +9,8 @@ rules_version = '2';
 //  - Nadie puede darse más permisos a sí mismo: solo puede SOLICITAR
 //    acceso a la Intranet y la administración lo aprueba o rechaza.
 //  - Sin aceptar la política de privacidad no se crea la ficha.
+//  - El calendario y el envío de avisos los gestiona el Apps Script de la
+//    cuenta info@gif.eus (acceso de administrador del proyecto).
 // =====================================================================
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -29,6 +31,12 @@ service cloud.firestore {
         && d.telefono is string && d.telefono.matches('^[+]?[0-9 ]{9,20}$')
         && d.idioma in ['eu', 'es'];
     }
+    // Foto de perfil (reducida), preferencias de avisos y dispositivos con notificaciones
+    function validExtras(d) {
+      return (!('foto' in d) || (d.foto is string && d.foto.size() <= 60000))
+        && (!('avisos' in d) || d.avisos is map)
+        && (!('tokens' in d) || (d.tokens is list && d.tokens.size() <= 10));
+    }
     // Solicitud de Intranet hecha por el propio usuario: siempre "pendiente"
     function validRequest(d) {
       return !('solicitud' in d) || (
@@ -43,12 +51,13 @@ service cloud.firestore {
 
       // Alta libre e inmediata: siempre como "usuario", con datos y consentimiento
       allow create: if verified() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['email', 'nombre', 'apellidos', 'telefono', 'rol', 'entidad', 'idioma', 'consentimiento', 'solicitud'])
+        && request.resource.data.keys().hasOnly(['email', 'nombre', 'apellidos', 'telefono', 'rol', 'entidad', 'idioma', 'consentimiento', 'solicitud', 'avisos'])
         && request.resource.data.rol == 'usuario'
         && request.resource.data.entidad == ''
         && request.resource.data.email == request.auth.token.email
         && validPerson(request.resource.data)
         && validRequest(request.resource.data)
+        && validExtras(request.resource.data)
         && request.resource.data.consentimiento.version is string
         && request.resource.data.consentimiento.fecha == request.time;
 
@@ -56,8 +65,9 @@ service cloud.firestore {
       // El rol y el club solo los cambia la administración.
       allow update: if isAdmin() || (verified() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['nombre', 'apellidos', 'telefono', 'idioma', 'consentimiento', 'solicitud'])
+             .hasOnly(['nombre', 'apellidos', 'telefono', 'idioma', 'consentimiento', 'solicitud', 'foto', 'avisos', 'tokens'])
         && validPerson(request.resource.data)
+        && validExtras(request.resource.data)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['solicitud'])
             || validRequest(request.resource.data)));
 
@@ -73,6 +83,7 @@ service cloud.firestore {
         && request.resource.data.autor == request.auth.uid
         && request.resource.data.destinatarios is list
         && request.resource.data.destinatarios.size() > 0
+        && request.resource.data.notificado == false
         && request.resource.data.fecha == request.time;
       allow delete: if isStaff();
     }
@@ -81,6 +92,12 @@ service cloud.firestore {
     match /paginas/{id} {
       allow read: if verified();
       allow write: if isStaff();
+    }
+
+    // ---------- Calendario (lo escribe el Apps Script de la GIF) ----------
+    match /calendario/{doc} {
+      allow read: if verified();
+      allow write: if false;
     }
 
     // ---------- Intranet ----------

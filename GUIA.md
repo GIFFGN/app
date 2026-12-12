@@ -153,3 +153,31 @@ Cada vez que cambies un archivo en GitHub y hagas *Commit*, la app se actualiza 
 - Avisos de las comunicaciones fuera de la app (correo y/o notificación en el móvil).
 - Página de inicio de gif.eus con el código QR y el manual de uso.
 - Correos y avisos automáticos con Google Sheets / Apps Script.
+
+---
+
+## Automatismos con Apps Script (calendario y avisos)
+
+Un único proyecto de Apps Script, con la cuenta **info@gif.eus**, hace dos cosas solo:
+
+- **Cada hora** lee los Excel de calendario de la carpeta de Drive *Igeriketa-Natación* (archivos con "Calendario" y la temporada en el nombre, p. ej. `26-27 Calendario (Igeriketa).xlsx`) y los pasa a la app. Basta con seguir actualizando el Excel como siempre.
+- **Cada 5 minutos** busca comunicaciones nuevas y envía el aviso por correo y/o notificación al móvil a sus destinatarios.
+
+Instalación (una vez):
+1. Entra en <https://script.google.com> con info@gif.eus → **Nuevo proyecto** → ponle de nombre `App GIF - automatismos`.
+2. ⚙️ **Configuración del proyecto** → marca **Mostrar el archivo de manifiesto "appsscript.json"**.
+3. En **Editor**, abre `appsscript.json`, borra todo y pega el contenido de `appsscript.json`.
+4. Abre `Código.gs`, borra todo y pega el contenido de `Codigo.gs`. Pulsa 💾 **Guardar**.
+5. Arriba, elige la función **instalar** y pulsa ▶ **Ejecutar**. Acepta los permisos (si sale "Google no ha verificado esta aplicación": *Configuración avanzada → Ir a App GIF - automatismos*).
+6. En el registro de ejecución deben salir ✅ "Conexión … correcta" y "Instalado".
+
+Si un mes cambia el formato del Excel y no se ve bien, ejecuta **sincronizarCalendarioCompleto**.
+Para probar el correo, ejecuta **probarCorreo**.
+
+## Notificaciones en el móvil
+
+1. Firebase → ⚙️ Configuración del proyecto → **Cloud Messaging**.
+2. Comprueba que "API de Firebase Cloud Messaging (V1)" está **habilitada**.
+3. En **Certificados push web** pulsa **Generar par de claves** y copia la clave.
+4. Pégala en `firebase-config.js`, en `vapidKey: ""`, y sube el archivo a GitHub.
+5. Cada usuario las activa en **Mi perfil y mis datos → Avisos**. En iPhone/iPad, primero hay que instalar la app en la pantalla de inicio.

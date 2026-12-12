@@ -10,4 +10,7 @@ export const firebaseConfig = {
   storageBucket: "gif-app-a8a1c.firebasestorage.app",
   messagingSenderId: "188566695155",
   appId: "1:188566695155:web:fb935e3935700f86365b86",
+  // Clave para las notificaciones (Firebase > Configuración > Cloud Messaging >
+  // Certificados push web > "Generar par de claves"). Pégala entre las comillas:
+  vapidKey: "",
 };

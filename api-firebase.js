@@ -10,10 +10,10 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection,
-  getDocs, query, where, serverTimestamp,
+  getDocs, query, where, serverTimestamp, arrayUnion, arrayRemove,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-let auth, db;
+let auth, db, app, cfg;
 
 const mapUser = (u) => u && ({
   uid: u.uid,
@@ -21,6 +21,7 @@ const mapUser = (u) => u && ({
   displayName: u.displayName || '',
   emailVerified: u.emailVerified,
   provider: u.providerData[0]?.providerId === 'google.com' ? 'google' : 'password',
+  photoURL: u.photoURL || '',
   created: u.metadata.creationTime,
   lastLogin: u.metadata.lastSignInTime,
 });
@@ -34,7 +35,9 @@ const googleProvider = () => {
 
 export default {
   async init(config) {
-    const app = initializeApp(config);
+    cfg = config;
+    const { vapidKey, ...options } = config; // la clave de notificaciones no forma parte de la configuración
+    app = initializeApp(options);
     auth = getAuth(app);
     db = getFirestore(app);
   },
@@ -76,9 +79,10 @@ export default {
       solicitud: d.solicitud ? { ...d.solicitud, fecha: ms(d.solicitud.fecha) } : null };
   },
   /** Alta: datos personales + consentimiento + solicitud opcional de Intranet */
-  async createProfile(user, { nombre, apellidos, telefono, idioma }, solicitud, version) {
+  async createProfile(user, { nombre, apellidos, telefono, idioma, avisos }, solicitud, version) {
     const data = {
       email: user.email, nombre, apellidos, telefono, rol: 'usuario', entidad: '', idioma,
+      avisos: { email: !!avisos?.email, push: false },
       consentimiento: { version, fecha: serverTimestamp() },
     };
     if (solicitud) data.solicitud = { ...solicitud, fecha: serverTimestamp() };
@@ -92,6 +96,31 @@ export default {
   async updateMyProfile(uid, { nombre, apellidos, telefono, idioma }) {
     await updateDoc(doc(db, 'usuarios', uid), { nombre, apellidos, telefono, idioma });
   },
+  async updateMyAvisos(uid, avisos) { await updateDoc(doc(db, 'usuarios', uid), { avisos }); },
+  async updateMyPhoto(uid, foto) { await updateDoc(doc(db, 'usuarios', uid), { foto }); },
+
+  /** Pide permiso y registra este dispositivo para recibir notificaciones */
+  async enablePush(uid) {
+    if (!cfg.vapidKey) throw Object.assign(new Error('no-vapid'), { code: 'push/no-config' });
+    const { getMessaging, getToken, isSupported } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js');
+    if (!(await isSupported())) throw Object.assign(new Error('unsupported'), { code: 'push/unsupported' });
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw Object.assign(new Error('denied'), { code: 'push/denied' });
+    const registration = await navigator.serviceWorker.ready;
+    const token = await getToken(getMessaging(app), { vapidKey: cfg.vapidKey, serviceWorkerRegistration: registration });
+    await updateDoc(doc(db, 'usuarios', uid), { tokens: arrayUnion(token), 'avisos.push': true });
+    try { localStorage.setItem('gif-push-token', token); } catch {}
+    return token;
+  },
+  async disablePush(uid) {
+    let token = null;
+    try { token = localStorage.getItem('gif-push-token'); localStorage.removeItem('gif-push-token'); } catch {}
+    const data = { 'avisos.push': false };
+    if (token) data.tokens = arrayRemove(token);
+    await updateDoc(doc(db, 'usuarios', uid), data);
+  },
+  pushHere() { try { return !!localStorage.getItem('gif-push-token') && Notification.permission === 'granted'; } catch { return false; } },
+
   async requestIntranet(uid, solicitud) {
     await updateDoc(doc(db, 'usuarios', uid), { solicitud: { ...solicitud, fecha: serverTimestamp() } });
   },
@@ -132,8 +161,20 @@ export default {
     const snap = await getDoc(doc(db, 'comunicaciones', id));
     return snap.exists() ? { id, ...snap.data(), fecha: ms(snap.data().fecha) } : null;
   },
-  async addComm(data, uid) { await addDoc(collection(db, 'comunicaciones'), { ...data, autor: uid, fecha: serverTimestamp() }); },
+  async addComm(data, uid) { await addDoc(collection(db, 'comunicaciones'), { ...data, autor: uid, notificado: false, fecha: serverTimestamp() }); },
   async deleteComm(id) { await deleteDoc(doc(db, 'comunicaciones', id)); },
+
+  // ---------- Calendario (lo rellena el Apps Script desde Drive) ----------
+  async getCalendarIndex() {
+    const snap = await getDoc(doc(db, 'calendario', '_indice'));
+    return snap.exists() ? snap.data() : null;
+  },
+  async getCalendar(id) {
+    const snap = await getDoc(doc(db, 'calendario', id));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    return { ...d, actualizado: ms(d.actualizado) };
+  },
 
   // ---------- Páginas editables ----------
   async getPage(id) {

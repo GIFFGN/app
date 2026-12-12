@@ -35,6 +35,7 @@ const TREE = [
       { id: 'wp-calendario', eu: 'egutegia', es: 'calendario', t: { eu: 'Egutegia', es: 'Calendario' } },
       { id: 'wp-liga', eu: 'eskolarteko-liga', es: 'liga-escolar', t: { eu: 'Gipuzkoako eskolarteko liga', es: 'Liga escolar gipuzkoana' } },
     ] },
+    { id: 'salvamento', eu: 'salbamendua-eta-sorospena', es: 'salvamento-y-socorrismo', t: { eu: 'Salbamendua eta sorospena', es: 'Salvamento y socorrismo' } },
     { id: 'gala', eu: 'gala', es: 'gala', t: { eu: 'Gala', es: 'Gala' } },
   ] },
 

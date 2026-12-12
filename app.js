@@ -4,7 +4,9 @@
 import { initApi, api, DEMO } from './api.js';
 import { T, ROLES, ROLE_LABELS, ROLE_ONE, PRIVATE_ROLES, STAFF_ROLES, AUDIENCES, COLLECTIVES, errorText } from './i18n.js';
 import { MENU, BY_ID, href, parseHash } from './routes.js';
-import { PAGES, QUICK } from './content.js';
+import { PAGES } from './content.js';
+import { DISC_ICONS, SECTION_ICONS } from './icons.js';
+import { viewCalendar } from './calendar.js';
 import { POLICY_VERSION, LAYER1, ACCESS, POLICY } from './privacy.js';
 
 const store = {
@@ -165,7 +167,7 @@ function renderShell() {
     <div class="scrim" data-act="close-menu"></div>
     <nav class="drawer" aria-label="${t('menu')}">
       <div class="drawer-head">
-        <div class="avatar">${esc((S.profile.nombre || S.user.email || '?')[0].toUpperCase())}</div>
+        ${avatarHtml(S.profile)}
         <div>
           <strong>${esc(fullName(S.profile) || S.user.email)}</strong>
           <small>${esc(ROLE_ONE[role()][S.lang])}${S.profile.entidad ? ' · ' + esc(S.profile.entidad) : ''}</small>
@@ -222,6 +224,7 @@ function renderView() {
     case 'intranet': return viewIntranet(view, alive);
     case 'admin': return viewAdmin(view, alive);
     case 'profile': return viewProfile(view);
+    case 'nat-calendario': return viewCalendar(view, alive, calCtx());
     case 'privacy': view.innerHTML = header(route) + `<div class="prose card">${POLICY[S.lang]}</div>`; return;
     default: return route.children ? viewGroup(view, route) : viewPage(view, alive, route);
   }
@@ -248,6 +251,38 @@ async function withComms(alive, fn) {
   if (alive()) fn(S.comms);
 }
 
+const calCtx = () => ({ lang: S.lang, t, esc, api, header: () => header(BY_ID['nat-calendario']), state: (S.cal ||= {}) });
+
+// Disciplinas de la pantalla de inicio (iconos animados)
+const DISCIPLINES = [
+  { id: 'natacion', icon: 'natacion' }, { id: 'waterpolo', icon: 'waterpolo' },
+  { id: 'artistica', icon: 'artistica' }, { id: 'salvamento', icon: 'salvamento' },
+];
+const discGrid = () => `<nav class="disc-grid" aria-label="${esc(BY_ID.disciplinas.t[S.lang])}">${DISCIPLINES.map((d) =>
+  `<a class="disc" href="${href(d.id, S.lang)}" data-disc>${DISC_ICONS[d.icon]}<span>${esc(BY_ID[d.id].t[S.lang])}</span></a>`).join('')}</nav>`;
+
+/** Reproduce la animación de los iconos durante un momento */
+function playDisc(el, ms = 2400) {
+  el.classList.add('play');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('play'), ms);
+}
+function bindDisc(container, intro) {
+  const items = container.querySelectorAll('[data-disc]');
+  if (intro && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    items.forEach((el, i) => setTimeout(() => playDisc(el, 2400), i * 250));
+  }
+  items.forEach((el) => {
+    el.addEventListener('pointerdown', () => playDisc(el, 2400));
+    // En pantallas táctiles: se ve un instante la animación antes de entrar
+    el.addEventListener('click', (e) => {
+      if (matchMedia('(hover: none)').matches && !el.dataset.go) {
+        e.preventDefault(); el.dataset.go = '1'; playDisc(el);
+        setTimeout(() => { location.hash = el.getAttribute('href'); }, 450);
+      }
+    });
+  });
+}
+
 function viewHome(view, alive) {
   const name = (S.profile.nombre || S.user.displayName || '').split(' ')[0];
   view.innerHTML = `
@@ -255,22 +290,16 @@ function viewHome(view, alive) {
       <p class="eyebrow">${t('appName')}</p>
       <h1>${t('hello')}${name ? ', ' + esc(name) : ''} 👋</h1>
     </section>
+    ${discGrid()}
     <div id="admin-alert"></div>
     ${canPrivate() ? `<a class="card intranet-card" href="${href('intranet', S.lang)}">🔒 <strong>Intranet</strong><span>›</span></a>` : ''}
-    <div class="home-cols">
-      <section>
-        <h2>${t('latestComms')}</h2>
-        <div id="home-comms"><p class="muted">${t('loading')}</p></div>
-        <a class="more" href="${href('avisos', S.lang)}">${t('allComms')} ›</a>
-      </section>
-      <section>
-        <h2>${t('quick')}</h2>
-        <div class="grid">${QUICK.map((id) => `<a class="tile" href="${href(id, S.lang)}">${esc(BY_ID[id].t[S.lang])}</a>`).join('')}</div>
-      </section>
-    </div>
-    <a class="banner" href="mailto:info@gif.eus">
-      <strong>${t('screenBanner')}</strong><span>${t('screenBannerCta')}: info@gif.eus</span>
-    </a>`;
+    <section>
+      <h2>${t('latestComms')}</h2>
+      <div id="home-comms"><p class="muted">${t('loading')}</p></div>
+      <a class="more" href="${href('avisos', S.lang)}">${t('allComms')} ›</a>
+    </section>`;
+  bindDisc(view, !S.introPlayed);
+  S.introPlayed = true;
   withComms(alive, (list) => { document.getElementById('home-comms').innerHTML = commCards(list.slice(0, 3)); });
   if (isAdmin()) api.listUsers().then((users) => {
     const n = users.filter((u) => u.solicitud?.estado === 'pendiente' && u.rol !== 'admin').length;
@@ -302,13 +331,34 @@ async function viewCommDetail(view, alive, id) {
         <div class="prose">${md(c['texto_' + L])}</div>
         ${link ? `<a class="btn secondary" href="${esc(link)}" target="_blank" rel="noopener">↗ ${esc(link.replace(/^(mailto|tel):/, ''))}</a>` : ''}
         ${isStaff() ? `<p class="aud">${t('sentTo')}: ${audienceText(c.destinatarios)}</p>
+          <p class="aud">${c.notificado ? `✅ ${t('notifiedDone')}${c.enviados ? ` (✉️ ${c.enviados.correo || 0} · 📱 ${c.enviados.push || 0})` : ''}` : (c.avisarEmail || c.avisarPush) ? `⏳ ${t('notifiedPending')}` : ''}</p>
           <button class="btn small danger" data-act="del-comm" data-id="${esc(c.id)}">${t('delete')}</button>` : ''}
       </article>`;
   } catch (e) { if (alive()) view.innerHTML = `<div class="card notice">${errMsg(e)}</div>`; }
 }
 
+// Icono de cada subsección (por el final de su id)
+const SECTION_OF = { calendario: 'calendario', circulares: 'circulares', records: 'records', resultados: 'resultados', normativas: 'normativas', liga: 'records' };
+function sectionIcon(id) {
+  const key = Object.keys(SECTION_OF).find((k) => id.endsWith(k));
+  return SECTION_ICONS[key ? SECTION_OF[key] : 'generic'];
+}
+
 function viewGroup(view, route) {
   const kids = route.children.filter((c) => !c.hidden && canAccess(c));
+  if (route.id === 'disciplinas') {
+    const rest = kids.filter((c) => !DISCIPLINES.some((d) => d.id === c.id));
+    view.innerHTML = header(route) + discGrid() + `<div class="list" style="margin-top:1rem">${rest.map((c) =>
+      `<a class="card row" href="${href(c.id, S.lang)}"><span>${esc(c.t[S.lang])}</span><span>›</span></a>`).join('')}</div>`;
+    bindDisc(view, false);
+    return;
+  }
+  // Dentro de cada disciplina: "ventanas" con iconos
+  if (route.parent?.id === 'disciplinas') {
+    view.innerHTML = header(route) + `<nav class="sec-grid">${kids.map((c) =>
+      `<a class="sec" href="${href(c.id, S.lang)}">${sectionIcon(c.id)}<span>${esc(c.t[S.lang])}</span></a>`).join('')}</nav>`;
+    return;
+  }
   view.innerHTML = header(route) + `<div class="list">${kids.map((c) =>
     `<a class="card row" href="${href(c.id, S.lang)}"><span>${esc(c.t[S.lang])}</span><span>›</span></a>`).join('')}</div>`;
 }
@@ -390,6 +440,10 @@ function sendCommForm() {
           <label>${t('textEs')}<textarea name="texto_es" rows="5" required></textarea></label>
         </div>
         <label>${t('linkOpt')}<input name="enlace" type="url" placeholder="https://…"></label>
+        <fieldset><legend>${t('notifyBy')}</legend>
+          <label class="check"><input type="checkbox" name="avisarEmail" checked> ✉️ ${t('notifyEmail')}</label>
+          <label class="check"><input type="checkbox" name="avisarPush" checked> 📱 ${t('notifyPush')}</label>
+        </fieldset>
         <button class="btn">${t('send')}</button>
       </form>
     </section>`;
@@ -410,11 +464,57 @@ function bindSendComm(form) {
     if (!d.titulo_eu || !d.titulo_es || !d.texto_eu || !d.texto_es) return toast(t('bothLangs'), 'error');
     const btn = form.querySelector('button.btn'); btn.disabled = true;
     try {
-      await api.addComm({ ...d, destinatarios: [...aud, 'admin'] }, S.user.uid);
+      await api.addComm({ ...d, destinatarios: [...aud, 'admin'], avisarEmail: !!f.get('avisarEmail'), avisarPush: !!f.get('avisarPush') }, S.user.uid);
       toast(t('sent'), 'ok'); form.reset(); await loadComms();
     } catch (err) { toast(errMsg(err), 'error'); }
     btn.disabled = false;
   });
+}
+
+// ---------- foto de perfil ----------
+const AVATAR_EMOJIS = ['🏊', '🤽', '🌊', '💧', '🐬', '🐟', '🐢', '🦈', '🐙', '🦭', '⭐', '🏅', '🥇', '🏆', '⏱️', '💙'];
+function avatarHtml(p, cls = '') {
+  const f = p?.foto || '';
+  if (f.startsWith('emoji:')) return `<div class="avatar emoji ${cls}">${esc(f.slice(6))}</div>`;
+  if (/^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/.test(f)) return `<div class="avatar ${cls}"><img src="${esc(f)}" alt=""></div>`;
+  return `<div class="avatar ${cls}">${esc((p?.nombre || p?.email || '?')[0].toUpperCase())}</div>`;
+}
+/** Reduce la foto elegida a un cuadrado de 192 px (unos 15-25 KB) */
+function fileToAvatar(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const size = 192; const c = document.createElement('canvas'); c.width = c.height = size;
+      const s = Math.min(img.naturalWidth, img.naturalHeight);
+      c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('img')); };
+    img.src = url;
+  });
+}
+async function savePhoto(foto) {
+  try { await api.updateMyPhoto(S.user.uid, foto); S.profile.foto = foto; toast(t('saved'), 'ok'); render(); }
+  catch (e) { toast(errMsg(e), 'error'); }
+}
+
+// ---------- avisos (correo y notificaciones) ----------
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function avisosHtml() {
+  const a = S.profile.avisos || {};
+  const here = api.pushHere();
+  const iosBlock = isIOS() && !isStandalone();
+  return `
+    <label class="check"><input type="checkbox" id="av-email" ${a.email !== false ? 'checked' : ''}> ${t('avEmail')}</label>
+    <p class="fine">${t('avEmailHelp')}</p>
+    <div class="push-box">
+      <p><strong>📱 ${t('avPush')}</strong><br><span class="${here ? 'ok-note' : 'muted'}">${here ? t('avPushOn') : t('avPushOff')}</span></p>
+      ${iosBlock ? `<p class="notice card">${t('avIOS')}</p>`
+        : `<button class="btn ${here ? 'secondary' : ''}" data-act="${here ? 'push-off' : 'push-on'}">${here ? t('avPushDisable') : t('avPushEnable')}</button>`}
+    </div>`;
 }
 
 // ---------- solicitud de acceso a la Intranet ----------
@@ -452,11 +552,26 @@ function viewProfile(view) {
     [t('role'), ROLE_ONE[role()][S.lang]], [t('entity'), P.entidad || '—'],
     [t('requestStatus'), sol ? `${ROLE_ONE[sol.rol]?.[S.lang] || ''} · ${t('st_' + sol.estado)}` : '—'],
     [t('language'), P.idioma === 'es' ? 'Castellano' : 'Euskara'], [t('provider'), U.provider === 'google' ? 'Google' : t('email')],
+    [t('photoTitle'), P.foto ? (P.foto.startsWith('emoji:') ? P.foto.slice(6) : t('photoYes')) : '—'],
+    [t('avTitle'), [P.avisos?.email !== false ? t('avEmailShort') : '', (P.tokens || []).length ? `${t('avPushShort')} (${(P.tokens || []).length})` : ''].filter(Boolean).join(' · ') || '—'],
     [t('accountCreated'), fmtDate(U.created)], [t('consentOn'), fmtDate(P.consentimiento?.fecha) + ` (v. ${P.consentimiento?.version})`],
   ];
   view.innerHTML = header(BY_ID.profile) + `
     <div class="profile-cols">
       <div>
+        <section class="card photo-card">
+          <h2>📷 ${t('photoTitle')}</h2>
+          <div class="photo-row">${avatarHtml(P, 'big')}
+            <div class="photo-actions">
+              <label class="btn small secondary file-btn">🖼️ ${t('photoUpload')}<input type="file" accept="image/*" id="photo-file" hidden></label>
+              <button class="btn small secondary" data-act="photo-emoji">😀 ${t('photoIcon')}</button>
+              ${U.photoURL ? `<button class="btn small secondary" data-act="photo-google">G ${t('photoGoogle')}</button>` : ''}
+              ${P.foto ? `<button class="link" data-act="photo-remove">✕ ${t('photoRemove')}</button>` : ''}
+            </div>
+          </div>
+          <div class="emoji-grid" id="emoji-grid" hidden>${AVATAR_EMOJIS.map((e) => `<button data-act="photo-set" data-emoji="${e}">${e}</button>`).join('')}</div>
+          <p class="fine">${t('photoHelp')}</p>
+        </section>
         <form class="card form" id="profile-form">
           <h2>👤 ${t('profileData')}</h2>
           <label>${t('name')}<input name="nombre" value="${esc(P.nombre || '')}" maxlength="60" required autocomplete="given-name"></label>
@@ -471,6 +586,7 @@ function viewProfile(view) {
           <button class="btn">${t('save')}</button>
           <button type="button" class="btn secondary" data-act="logout">${t('logout')}</button>
         </form>
+        <section class="card" id="avisos-card"><h2>🔔 ${t('avTitle')}</h2>${avisosHtml()}</section>
         <section class="card"><h2>🔒 Intranet</h2>${requestStatusHtml()}</section>
       </div>
       <section class="card">
@@ -502,6 +618,15 @@ function viewProfile(view) {
       if (data.idioma !== S.lang) location.hash = href('profile', data.idioma); else render();
     } catch (err) { toast(errMsg(err), 'error'); }
   });
+  view.querySelector('#photo-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    try { await savePhoto(await fileToAvatar(file)); } catch { toast(t('photoError'), 'error'); }
+  });
+  view.querySelector('#av-email').addEventListener('change', async (e) => {
+    const avisos = { ...(S.profile.avisos || {}), email: e.target.checked };
+    try { await api.updateMyAvisos(U.uid, avisos); S.profile.avisos = avisos; toast(t('saved'), 'ok'); }
+    catch (err) { e.target.checked = !e.target.checked; toast(errMsg(err), 'error'); }
+  });
   view.querySelector('#request-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const sol = readRequest(new FormData(e.target));
@@ -521,7 +646,8 @@ function downloadMyData() {
     exportado: new Date().toISOString(),
     responsable: 'Gipuzkoako Igeriketa Federazioa / Federación Gipuzkoana de Natación (GIF-FGN)',
     cuenta: { uid: U.uid, email: U.email, forma_de_acceso: U.provider, alta: U.created, ultimo_acceso: U.lastLogin },
-    perfil: { nombre: P.nombre, apellidos: P.apellidos, telefono: P.telefono, rol: P.rol, entidad: P.entidad, idioma: P.idioma },
+    perfil: { nombre: P.nombre, apellidos: P.apellidos, telefono: P.telefono, rol: P.rol, entidad: P.entidad, idioma: P.idioma, foto: P.foto || null },
+    avisos: { correo: P.avisos?.email !== false, notificaciones: !!P.avisos?.push, dispositivos_registrados: (P.tokens || []).length },
     solicitud_intranet: P.solicitud ? { ...P.solicitud, fecha: iso(P.solicitud.fecha) } : null,
     consentimiento: { version: P.consentimiento?.version, fecha: iso(P.consentimiento?.fecha) },
     en_este_dispositivo: { idioma: store.get('gif-lang'), comunicaciones_leidas: [...readSet()] },
@@ -557,7 +683,7 @@ async function viewAdmin(view, alive) {
 function requestRow(u) {
   const s = u.solicitud;
   return `<div class="card request-row">
-    <div class="user-id"><strong>${esc(fullName(u) || '—')}</strong><small>${esc(u.email)} · ${esc(u.telefono || '')}</small></div>
+    <div class="user-id with-av">${avatarHtml(u, 'sm')}<div><strong>${esc(fullName(u) || '—')}</strong><small>${esc(u.email)} · ${esc(u.telefono || '')}</small></div></div>
     <p>${t('asks')}: <span class="badge">${esc(ROLE_ONE[s.rol][S.lang])}</span>${s.entidad ? ' · ' + esc(s.entidad) : ''} <small class="muted">(${fmtDate(s.fecha)})</small></p>
     <div class="actions">
       <button class="btn small" data-act="approve" data-uid="${esc(u.uid)}">✓ ${t('approve')}</button>
@@ -568,8 +694,8 @@ function userRow(u) {
   const me = u.uid === S.user.uid;
   return `
     <form class="card user-row" data-uid="${esc(u.uid)}" data-search="${esc([fullName(u), u.email, u.telefono, u.entidad].join(' ').toLowerCase())}">
-      <div class="user-id"><strong>${esc(fullName(u) || '—')}${me ? ` <small>(${t('you')})</small>` : ''}</strong>
-        <small>${esc(u.email)}</small><small>${u.telefono ? `<a href="tel:${esc(u.telefono.replace(/\s/g, ''))}">${esc(u.telefono)}</a>` : ''}</small></div>
+      <div class="user-id with-av">${avatarHtml(u, 'sm')}<div><strong>${esc(fullName(u) || '—')}${me ? ` <small>(${t('you')})</small>` : ''}</strong>
+        <small>${esc(u.email)}</small><small>${u.telefono ? `<a href="tel:${esc(u.telefono.replace(/\s/g, ''))}">${esc(u.telefono)}</a>` : ''}</small></div></div>
       <label>${t('role')}
         <select name="rol" ${me ? 'disabled' : ''}>
           ${ROLES.map((r) => `<option value="${r}" ${u.rol === r ? 'selected' : ''}>${esc(ROLE_ONE[r][S.lang])}</option>`).join('')}
@@ -648,6 +774,7 @@ function renderOnboarding() {
       <label>${t('email')}<input value="${esc(S.user.email)}" disabled></label>
       <label>${t('phone')}<input name="telefono" type="tel" maxlength="20" required autocomplete="tel" placeholder="600 000 000"></label>
       ${requestFields()}
+      <label class="check"><input type="checkbox" name="av_email" checked> ${t('avEmailOnboard')}</label>
       ${consent}
       <button class="btn">${t('accept')}</button>
     </form>
@@ -655,7 +782,7 @@ function renderOnboarding() {
   root.querySelector('#onboard-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const data = { nombre: f.get('nombre').trim(), apellidos: f.get('apellidos').trim(), telefono: f.get('telefono').trim(), idioma: S.lang };
+    const data = { nombre: f.get('nombre').trim(), apellidos: f.get('apellidos').trim(), telefono: f.get('telefono').trim(), idioma: S.lang, avisos: { email: !!f.get('av_email') } };
     if (!data.nombre || !data.apellidos) return toast(t('nameRequired'), 'error');
     if (!phoneOk(data.telefono)) return toast(t('phoneInvalid'), 'error');
     const sol = readRequest(f);
@@ -738,6 +865,18 @@ root.addEventListener('click', async (e) => {
       toast(t(act === 'approve' ? 'approved' : 'rejected'), 'ok'); renderView();
     }
     else if (act === 'download') downloadMyData();
+    else if (act === 'photo-emoji') { const g = root.querySelector('#emoji-grid'); g.hidden = !g.hidden; }
+    else if (act === 'photo-set') await savePhoto('emoji:' + el.dataset.emoji);
+    else if (act === 'photo-google') await savePhoto(S.user.photoURL);
+    else if (act === 'photo-remove') await savePhoto('');
+    else if (act === 'push-on' || act === 'push-off') {
+      el.disabled = true;
+      try {
+        if (act === 'push-on') { await api.enablePush(S.user.uid); S.profile.avisos = { ...(S.profile.avisos || {}), push: true }; toast(t('avPushOn'), 'ok'); }
+        else { await api.disablePush(S.user.uid); S.profile.avisos = { ...(S.profile.avisos || {}), push: false }; toast(t('saved'), 'ok'); }
+      } catch (err) { toast(t({ 'push/denied': 'avDenied', 'push/unsupported': 'avUnsupported', 'push/no-config': 'avNoConfig' }[err.code] || 'avError'), 'error'); }
+      const card = root.querySelector('#avisos-card'); if (card) { renderView(); }
+    }
     else if (act === 'go-send') { S.scrollSend = true; location.hash = href('intranet', S.lang); }
     else if (act === 'delete-account') {
       const pass = root.querySelector('#del-pass')?.value;

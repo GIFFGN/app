@@ -1,3 +1,4 @@
+import { DEMO_CALENDAR } from './demo-calendar.js';
 // =====================================================================
 //  MODO PRUEBA: simula Firebase para poder ver la app sin configurarlo.
 //  Cualquier acceso entra como administrador. Nada se guarda de verdad.
@@ -42,12 +43,17 @@ export default {
   async getProfile(uid) { const u = users.find((x) => x.uid === uid); return u ? { ...u } : null; },
   async createProfile(user, data, solicitud, version) {
     // en modo prueba el primer usuario es administrador para poder ver todo
-    const p = { uid: user.uid, email: user.email, ...data, rol: 'admin', entidad: 'GIF-FGN', solicitud: null,
+    const p = { uid: user.uid, email: user.email, ...data, avisos: { email: !!data.avisos?.email, push: false }, rol: 'admin', entidad: 'GIF-FGN', solicitud: null,
       consentimiento: { version, fecha: Date.now() } };
     users.unshift(p);
     return { ...p };
   },
   async updateConsent(uid, version) { users.find((u) => u.uid === uid).consentimiento = { version, fecha: Date.now() }; },
+  async updateMyAvisos(uid, avisos) { users.find((u) => u.uid === uid).avisos = avisos; },
+  async updateMyPhoto(uid, foto) { await wait(); users.find((u) => u.uid === uid).foto = foto; },
+  async enablePush(uid) { await wait(); this._push = true; users.find((u) => u.uid === uid).avisos.push = true; return 'demo'; },
+  async disablePush(uid) { this._push = false; users.find((u) => u.uid === uid).avisos.push = false; },
+  pushHere() { return !!this._push; },
   async updateMyProfile(uid, data) { Object.assign(users.find((u) => u.uid === uid), data); },
   async deleteMyAccount() { users = users.filter((u) => u.uid !== current.uid); current = null; listener(null); },
 
@@ -67,6 +73,12 @@ export default {
   async getComm(id) { return comms.find((c) => c.id === id) || null; },
   async addComm(data, uid) { comms.push({ id: 'c' + Date.now(), ...data, autor: uid, fecha: Date.now() }); },
   async deleteComm(id) { comms = comms.filter((c) => c.id !== id); },
+
+  async getCalendarIndex() {
+    await wait();
+    return { actual: '26-27', temporadas: [{ id: '25-26', nombre: '2025-2026' }, { id: '26-27', nombre: '2026-2027' }] };
+  },
+  async getCalendar(id) { await wait(); return { competiciones: DEMO_CALENDAR[id] || [], actualizado: Date.now() }; },
 
   async getPage(id) { await wait(60); return pages[id] || null; },
   async savePage(id, data) { await wait(); pages[id] = data; },
