@@ -12,5 +12,5 @@ export const firebaseConfig = {
   appId: "1:188566695155:web:fb935e3935700f86365b86",
   // Clave para las notificaciones (Firebase > Configuración > Cloud Messaging >
   // Certificados push web > "Generar par de claves"). Pégala entre las comillas:
-  vapidKey: "",
+  vapidKey: "BN2sLsleEF0ZscAyncwiekJ8vvt7uiSaD4mviF1S2ho_ztaX73lx9besMouGTCkBDQYBn7g3-IaDkxvHhH7A1GY",
 };
