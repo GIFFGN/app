@@ -1,13 +1,13 @@
 // =====================================================================
-//  CONFIGURACIÓN DE FIREBASE
-//  Sustituye este bloque por el que te da Firebase (Paso 2 de la guía).
-//  Mientras ponga "PEGA_AQUI", la app funciona en MODO PRUEBA.
+//  CONFIGURACIÓN DE FIREBASE · proyecto gif-app
+//  Estos valores identifican el proyecto; no son contraseñas.
+//  La seguridad de los datos la ponen las reglas (firestore.rules).
 // =====================================================================
 export const firebaseConfig = {
-  apiKey: "PEGA_AQUI",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: "",
+  apiKey: "AIzaSyD5HhiVEjAzqqE6rUz50A06vijwXoz8NxI",
+  authDomain: "gif-app-a8a1c.firebaseapp.com",
+  projectId: "gif-app-a8a1c",
+  storageBucket: "gif-app-a8a1c.firebasestorage.app",
+  messagingSenderId: "188566695155",
+  appId: "1:188566695155:web:fb935e3935700f86365b86",
 };
