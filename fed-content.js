@@ -1,5 +1,5 @@
 // =====================================================================
-//  CONTENIDO COPIADO DE gif.eus (v8 · 14/12/2026)
+//  CONTENIDO COPIADO DE gif.eus (v8 · 14/12/2026 · v9: correo Gipuzkoa Open)
 //  Federación (Asamblea, Junta, Clubes, Estatutos, Proceso electoral),
 //  Gipuzkoa Aquatics, Protocolos, Canal de denuncias y Contacto.
 //  Los documentos se ven desde el Google Drive de la federación
@@ -267,7 +267,7 @@ const CONTACT = [
   ['💬', 'KOMUNIKAZIO DEPARTAMENTUA', 'DEPARTAMENTO DE COMUNICACIÓN', 'komunikazioa@gif.eus'],
   ['🏊🏻‍♂️', 'ZUZENDARITZA TEKNIKOA', 'DIRECCIÓN TÉCNICA', 'zuzendaritza.teknikoa@gif.eus'],
   ['🤽🏻‍♂️', 'UR POLOKO DEPARTAMENTUA', 'DEPARTAMENTO DE WATERPOLO', 'gifwaterpolo@gif.eus'],
-  ['🏆', 'GIPUZKOA OPEN', 'GIPUZKOA OPEN', { eu: 'info@gif.eus', es: 'info@gipuzkoaopen.eus' }],
+  ['🏆', 'GIPUZKOA OPEN', 'GIPUZKOA OPEN', 'info@gif.eus'],
   ['🛟', 'SALBAMENDUA', 'SALVAMENTO', 'sos@gif.eus'],
 ];
 function contacto(L) {
