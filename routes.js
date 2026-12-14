@@ -3,8 +3,8 @@
 //  Cada pantalla tiene un "id" único y su dirección en euskera (eu) y
 //  en castellano (es). Gracias a ese id, el botón EU/ES te lleva a la
 //  misma pantalla en el otro idioma.
-//  access: 'public' (cualquier usuario registrado) · 'private' (intranet:
-//  club, técnico, directivo, personal GIF, admin) · 'admin'
+//  access: 'public' (cualquier persona registrada) · 'private' (intranet:
+//  club, técnico/a, directivo/a, equipo arbitral, deportista CTGN, personal GIF, admin) · 'admin'
 //  Todo el contenido vive dentro de la app (sin enlaces a gif.eus).
 // =====================================================================
 
@@ -39,10 +39,10 @@ const TREE = [
     { id: 'gala', eu: 'gala', es: 'gala', t: { eu: 'Gala', es: 'Gala' } },
   ] },
 
-  { id: 'aquatics', eu: 'gipuzkoa-aquatics', es: 'gipuzkoa-aquatics', t: { eu: 'Gipuzkoa Aquatics', es: 'Gipuzkoa Aquatics' } },
+  { id: 'aquatics', eu: 'gipuzkoa-aquatics', es: 'gipuzkoa-aquatics', t: { eu: 'Gipuzkoa Aquatics', es: 'Gipuzkoa Aquatics' } },  // podcast
 
-  { id: 'protocolos', eu: 'protokoloak', es: 'protocolos', t: { eu: 'Protokoloak', es: 'Protocolos' }, children: [
-    { id: 'protocolos-doc', eu: 'dokumentuak', es: 'documentos', t: { eu: 'Protokoloen dokumentuak', es: 'Documentos de protocolos' } },
+  // page: true = además de tener subpáginas, es una página con contenido propio
+  { id: 'protocolos', eu: 'protokoloak', es: 'protocolos', t: { eu: 'Protokoloak', es: 'Protocolos' }, page: true, children: [
     { id: 'denuncias', eu: 'salaketa-kanala', es: 'canal-de-denuncias', t: { eu: 'Salaketa kanala', es: 'Canal de denuncias' } },
   ] },
 

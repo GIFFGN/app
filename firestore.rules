@@ -22,7 +22,7 @@ service cloud.firestore {
     }
     function isAdmin()   { return verified() && myRole() == 'admin'; }
     function isStaff()   { return verified() && myRole() in ['admin', 'personal']; }
-    function isPrivate() { return verified() && myRole() in ['club', 'tecnico', 'directivo', 'personal', 'admin']; }
+    function isPrivate() { return verified() && myRole() in ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal', 'admin']; }
 
     // ---------- Fichas de usuario ----------
     function validPerson(d) {
@@ -40,7 +40,7 @@ service cloud.firestore {
     // Solicitud de Intranet hecha por el propio usuario: siempre "pendiente"
     function validRequest(d) {
       return !('solicitud' in d) || (
-        d.solicitud.rol in ['club', 'tecnico', 'directivo', 'personal']
+        d.solicitud.rol in ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal']
         && d.solicitud.estado == 'pendiente'
         && d.solicitud.entidad is string && d.solicitud.entidad.size() <= 80
         && d.solicitud.fecha == request.time);
@@ -61,7 +61,7 @@ service cloud.firestore {
         && request.resource.data.consentimiento.version is string
         && request.resource.data.consentimiento.fecha == request.time;
 
-      // Cada uno: sus datos personales, idioma, consentimiento y su solicitud.
+      // Cada persona: sus datos personales, idioma, consentimiento y su solicitud.
       // El rol y el club solo los cambia la administración.
       allow update: if isAdmin() || (verified() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()

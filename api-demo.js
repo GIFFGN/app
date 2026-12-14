@@ -57,18 +57,27 @@ export default {
   async updateMyProfile(uid, data) { Object.assign(users.find((u) => u.uid === uid), data); },
   async deleteMyAccount() { users = users.filter((u) => u.uid !== current.uid); current = null; listener(null); },
 
-  async listUsers() { await wait(); return users.map((u) => ({ ...u })); },
+  async listPending() { await wait(); return users.filter((u) => u.solicitud?.estado === 'pendiente' && u.rol !== 'admin').map((u) => ({ ...u })); },
+  async countPending() { return (await this.listPending()).length; },
+  async listUsersBy(roles, after = null, n = 50) {
+    await wait();
+    const all = users.filter((u) => roles.includes(u.rol));
+    const i = after ? all.findIndex((u) => u.uid === after.uid) + 1 : 0;
+    return all.slice(i, i + n).map((u) => ({ ...u }));
+  },
+  async findUserByEmail(email) { await wait(); return users.filter((u) => u.email === email.trim()).map((u) => ({ ...u })); },
   async updateUser(uid, data) { await wait(); Object.assign(users.find((u) => u.uid === uid), data); },
   async requestIntranet(uid, sol) { users.find((u) => u.uid === uid).solicitud = { ...sol, fecha: Date.now() }; },
   async resolveRequest(uid, ok, sol) {
     await wait(); const u = users.find((x) => x.uid === uid);
-    if (ok) Object.assign(u, { rol: sol.rol, entidad: sol.entidad });
+    if (ok) Object.assign(u, { rol: sol.rol, entidad: sol.entidad, avisos: { ...(u.avisos || {}), email: true } });
     u.solicitud = { ...u.solicitud, estado: ok ? 'aprobada' : 'rechazada' };
   },
 
-  async listComms(role, isStaff) {
+  async listComms(role, isStaff, n = 20, before = null) {
     await wait();
-    return comms.filter((c) => isStaff || c.destinatarios.includes(role)).sort((a, b) => b.fecha - a.fecha);
+    return comms.filter((c) => (isStaff || c.destinatarios.includes(role)) && (!before || c.fecha < before))
+      .sort((a, b) => b.fecha - a.fecha).slice(0, n);
   },
   async getComm(id) { return comms.find((c) => c.id === id) || null; },
   async addComm(data, uid) { comms.push({ id: 'c' + Date.now(), ...data, autor: uid, fecha: Date.now() }); },

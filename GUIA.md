@@ -92,19 +92,19 @@ A partir de aquí, **todo lo demás lo haces desde la app**: dar acceso a clubes
 
 1. La persona entra con **Google/Gmail** (recomendado) o con su correo y una contraseña (en ese caso, verifica el correo).
 2. Completa su registro: **nombre, apellidos, teléfono** (el correo ya lo tenemos) y acepta la política de privacidad.
-3. **Entra al momento** en la zona de usuarios: es libre y gratuita, no hace falta que nadie la apruebe.
-4. Si pertenece a un club, es técnico, directivo o personal GIF, puede **solicitar acceso a la Intranet** (al registrarse o más tarde desde *Mi perfil*), indicando su colectivo y su club.
+3. **Entra al momento** en la zona general: es libre y gratuita, no hace falta que nadie la apruebe.
+4. Si pertenece a un club, al personal técnico, a un equipo directivo, al equipo arbitral, a deportistas del CTGN o al personal GIF, puede **solicitar acceso a la Intranet** (al registrarse o más tarde desde *Mi perfil*), indicando su colectivo y su club.
 5. Tú lo ves en **Administración → Solicitudes pendientes** (y un aviso en tu pantalla de inicio) y pulsas **Aprobar** o **Rechazar**. Al aprobar, se le asigna el rol y el club que pidió.
 
-| Rol | Zona de usuarios | Intranet 🔒 | Editar páginas y enviar comunicaciones | Gestionar usuarios ⚙️ |
-|---|---|---|---|---|
-| Usuario registrado (por defecto) | ✅ | — | — | — |
-| Club · Técnico · Directivo | ✅ | ✅ | — | — |
-| Personal GIF | ✅ | ✅ | ✅ | — |
-| Administrador | ✅ | ✅ | ✅ | ✅ |
+| Rol | Zona general | Intranet 🔒 | Avisos | Editar páginas y enviar comunicaciones | Gestionar usuarios ⚙️ |
+|---|---|---|---|---|---|
+| Persona usuaria registrada (por defecto) | ✅ | — | 📱 móvil | — | — |
+| Club · Técnico/a · Directivo/a · Equipo arbitral · Deportista CTGN | ✅ | ✅ | 📱 móvil + ✉️ correo | — | — |
+| Personal GIF | ✅ | ✅ | 📱 + ✉️ | ✅ | — |
+| Administración | ✅ | ✅ | 📱 + ✉️ | ✅ | ✅ |
 
 - Nadie puede darse permisos a sí mismo: solo **solicitarlos**. Las reglas de seguridad de la base de datos lo garantizan.
-- En **Administración → Usuarios** puedes además buscar a cualquiera (por nombre, correo, teléfono o club) y cambiar su rol a mano.
+- En **Administración → Personas usuarias** eliges un grupo (por defecto, todas las personas de la Intranet; de 50 en 50) o buscas por correo electrónico completo, y puedes cambiar su rol a mano. Así no se descarga la lista completa cada vez (ahorra lecturas de la base de datos).
 
 ## Contenido de las páginas
 
@@ -115,7 +115,7 @@ Los PDF (circulares, estatutos…) se suben a Google Drive y se enlazan así.
 ## Comunicaciones
 
 Desde **Intranet → Enviar comunicación** se elige a quién va dirigida:
-**Todo el mundo**, **Todos los colectivos** (clubes, técnicos, directivos, personal GIF) o uno o varios colectivos concretos.
+**Todo el mundo**, **Todos los colectivos** (clubes, personal técnico, personas directivas, equipo arbitral, deportistas CTGN, personal GIF) o uno o varios colectivos concretos.
 Título y texto son obligatorios en los dos idiomas. Cada persona solo recibe (y la base de datos solo le deja leer) las que van a su colectivo.
 Las no leídas aparecen con la campana 🔔 y un contador.
 
@@ -181,3 +181,22 @@ Para probar el correo, ejecuta **probarCorreo**.
 3. En **Certificados push web** pulsa **Generar par de claves** y copia la clave.
 4. Pégala en `firebase-config.js`, en `vapidKey: ""`, y sube el archivo a GitHub.
 5. Cada usuario las activa en **Mi perfil y mis datos → Avisos**. En iPhone/iPad, primero hay que instalar la app en la pantalla de inicio.
+
+
+## Novedades v8 (14/12/2026)
+
+- **Inicio**: 6 iconos con agua en movimiento (natación, waterpolo, natación artística, salvamento, Federación y Podcast).
+- **Federación, Gipuzkoa Aquatics, Protocolos y Contacto**: contenido copiado de gif.eus (archivo `fed-content.js`). Los PDF se ven desde el Google Drive de la federación (deben seguir compartidos "con el enlace"); los logos de los clubes están dentro de la app (`club-*.webp`). Lo que se escriba con ✏️ Editar aparece debajo.
+- **Avisos**: las personas usuarias normales reciben las comunicaciones **solo por notificación al móvil**; los colectivos de la Intranet, **móvil + correo**. Si un día se acaba el cupo de correo de Google (1.500), los que faltan salen solos al día siguiente.
+- **Nuevos colectivos**: Equipo arbitral (`juez`) y Deportista CTGN / GITZ kirolaria (`ctgn`).
+- **Menos lecturas** de la base de datos: caché en el dispositivo, comunicaciones de 20 en 20 ("Ver anteriores") y panel de administración por grupos.
+- **Lenguaje inclusivo** en castellano (primero formas neutras; si no, "/a").
+- Política de privacidad versión **2026-12-14.1**: todo el mundo la vuelve a aceptar al entrar.
+
+### Índice de comunicaciones (una vez)
+Para que la lista de comunicaciones cargue solo las últimas, Firestore necesita un índice:
+Firebase → **Firestore Database → Índices → Compuesto → Crear índice**:
+- Colección: `comunicaciones`
+- Campo 1: `destinatarios` → **Arrays**
+- Campo 2: `fecha` → **Descendente**
+- Ámbito: Colección → **Crear**. Tarda unos minutos. Mientras no exista, la app funciona igual (carga todas).

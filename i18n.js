@@ -3,27 +3,32 @@
 //  Para cambiar un texto, cámbialo aquí en eu y en es.
 // =====================================================================
 
-export const ROLES = ['usuario', 'club', 'tecnico', 'directivo', 'personal', 'admin'];
-export const PRIVATE_ROLES = ['club', 'tecnico', 'directivo', 'personal', 'admin'];  // ven la Intranet
+// juez = equipo arbitral · ctgn = deportistas del CTGN / GITZ (v8)
+export const ROLES = ['usuario', 'club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal', 'admin'];
+export const PRIVATE_ROLES = ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal', 'admin'];  // ven la Intranet y reciben avisos por correo
 export const STAFF_ROLES = ['personal', 'admin'];        // editan páginas y envían comunicaciones
-export const AUDIENCES = ['usuario', 'club', 'tecnico', 'directivo', 'personal'];   // colectivos destinatarios
-export const COLLECTIVES = ['club', 'tecnico', 'directivo', 'personal'];             // "todos los colectivos"
+export const AUDIENCES = ['usuario', 'club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal'];   // colectivos destinatarios
+export const COLLECTIVES = ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal'];             // "todos los colectivos"
 
 export const ROLE_LABELS = {
-  usuario:   { eu: 'Erabiltzaile erregistratuak', es: 'Usuarios registrados' },
+  usuario:   { eu: 'Erabiltzaile erregistratuak', es: 'Personas usuarias registradas' },
   club:      { eu: 'Klubak',                es: 'Clubes' },
-  tecnico:   { eu: 'Teknikariak',           es: 'Técnicos' },
-  directivo: { eu: 'Zuzendaritzako kideak', es: 'Directivos' },
+  tecnico:   { eu: 'Teknikariak',           es: 'Personal técnico' },
+  directivo: { eu: 'Zuzendaritzako kideak', es: 'Personas directivas' },
+  juez:      { eu: 'Epaile taldea',         es: 'Equipo arbitral' },
+  ctgn:      { eu: 'GITZ kirolariak',       es: 'Deportistas CTGN' },
   personal:  { eu: 'GIFeko langileak',      es: 'Personal GIF' },
-  admin:     { eu: 'Administratzailea',     es: 'Administrador' },
+  admin:     { eu: 'Administrazioa',        es: 'Administración' },
 };
 export const ROLE_ONE = {
-  usuario:   { eu: 'Erabiltzailea',        es: 'Usuario registrado' },
+  usuario:   { eu: 'Erabiltzailea',        es: 'Persona usuaria registrada' },
   club:      { eu: 'Kluba',                es: 'Club' },
-  tecnico:   { eu: 'Teknikaria',           es: 'Técnico' },
-  directivo: { eu: 'Zuzendaritzako kidea', es: 'Directivo' },
+  tecnico:   { eu: 'Teknikaria',           es: 'Técnico/a' },
+  directivo: { eu: 'Zuzendaritzako kidea', es: 'Directivo/a' },
+  juez:      { eu: 'Epaile taldea',        es: 'Equipo arbitral' },
+  ctgn:      { eu: 'GITZ kirolaria',       es: 'Deportista CTGN' },
   personal:  { eu: 'GIFeko langilea',      es: 'Personal GIF' },
-  admin:     { eu: 'Administratzailea',    es: 'Administrador' },
+  admin:     { eu: 'Administrazioa',       es: 'Administración' },
 };
 
 export const T = {
@@ -48,7 +53,7 @@ export const T = {
     photoYes: 'Bai (argazkia)',
     avTitle: 'Abisuak',
     avEmail: 'Jakinarazpen berrien abisua posta elektronikoz jaso',
-    avEmailHelp: 'GIFek zuri zuzendutako jakinarazpen bat bidaltzen duenean, mezu labur bat jasoko duzu.',
+    avEmailHelp: 'Intranetera sarbidea duzunez, GIFek zuri zuzendutako jakinarazpen bat bidaltzen duenean, mezu labur bat ere jasoko duzu posta elektronikoz.',
     avEmailOnboard: 'Jakinarazpen berrien abisuak posta elektronikoz jaso nahi ditut (edozein unetan alda dezakezu).',
     avPush: 'Gailu honetako jakinarazpenak',
     avPushOn: 'Aktibatuta gailu honetan',
@@ -75,7 +80,7 @@ export const T = {
     completeTitle: 'Osatu zure erregistroa',
     completeIntro: 'Datu hauek behar ditugu zure kontua sortzeko. Erabiltzaileen gunea doakoa da eta berehala sar zaitezke.',
     requestIntranet: 'Intranetera sarbidea (aukerakoa)',
-    requestHelp: 'Klub bateko kidea, teknikaria, zuzendaritzako kidea edo GIFeko langilea bazara, eskatu sarbidea. Administratzaileak berretsi arte, erabiltzaileen gunea bakarrik ikusiko duzu.',
+    requestHelp: 'Klub bateko kidea, teknikaria, zuzendaritzako kidea, epaile taldeko kidea, GITZeko kirolaria edo GIFeko langilea bazara, eskatu sarbidea. Administrazioak berretsi arte, erabiltzaileen gunea bakarrik ikusiko duzu.',
     requestAs: 'Honela sartzea eskatzen dut',
     requestNone: 'Ez, eskerrik asko',
     requestPick: 'Aukeratu zein kolektiborena zaren.',
@@ -181,16 +186,26 @@ export const T = {
     deleteReauth: 'Segurtasunagatik, idatzi zure pasahitza berriro:',
     deleted: 'Zure kontua ezabatu da.',
     // Intranet / admin
-    intranetIntro: 'Klubentzako, teknikarientzako, zuzendaritzako kideentzako eta GIFeko langileentzako gune pribatua.',
+    intranetIntro: 'Klubentzako, teknikarientzako, zuzendaritzako kideentzako, epaile taldearentzako, GITZeko kirolarientzako eta GIFeko langileentzako gune pribatua.',
     users: 'Erabiltzaileak',
     search: 'Bilatu (izena, posta, telefonoa, kluba)…',
     you: 'zu',
     usersCount: 'erabiltzaile',
+    avPushOnly: 'Jakinarazpenak mugikorrean jasoko dituzu. Aktibatu itzazu gailu honetan.',
+    moreComms: 'Zaharragoak ikusi',
+    usersFilter: 'Erakutsi',
+    filterIntranet: 'Intraneteko kide guztiak',
+    filterRole: 'Rola',
+    searchEmail: 'Bilatu posta elektronikoz (osorik)',
+    searchBtn: 'Bilatu',
+    loadMore: 'Gehiago kargatu',
+    noResults: 'Ez da emaitzarik aurkitu.',
+    usersHint: 'Datu-baserako irakurketak aurrezteko, aukeratu talde bat edo bilatu posta elektronikoz.',
   },
   es: {
     appName: 'Federación Gipuzkoana de Natación',
     menu: 'Menú',
-    welcome: 'Bienvenido/a a la app de la GIF-FGN',
+    welcome: 'Te damos la bienvenida a la app de la GIF-FGN',
     welcomeSub: 'Entra o regístrate gratis para ver toda la información de la federación.',
     google: 'Entrar con Google',
     or: 'o con tu correo electrónico',
@@ -207,7 +222,7 @@ export const T = {
     photoYes: 'Sí (foto)',
     avTitle: 'Avisos',
     avEmail: 'Recibir por correo el aviso de nuevas comunicaciones',
-    avEmailHelp: 'Cuando la GIF envíe una comunicación dirigida a ti, recibirás un correo breve avisándote.',
+    avEmailHelp: 'Como tienes acceso a la Intranet, cuando la GIF envíe una comunicación dirigida a ti también recibirás un correo breve avisándote.',
     avEmailOnboard: 'Quiero recibir por correo los avisos de nuevas comunicaciones (puedes cambiarlo cuando quieras).',
     avPush: 'Notificaciones en este dispositivo',
     avPushOn: 'Activadas en este dispositivo',
@@ -232,9 +247,9 @@ export const T = {
     nameRequired: 'Escribe tu nombre y apellidos.',
     googleTip: 'Recomendado: es más sencillo con una cuenta de Gmail o Google.',
     completeTitle: 'Completa tu registro',
-    completeIntro: 'Necesitamos estos datos para crear tu cuenta. La zona de usuarios es gratuita y entras al momento.',
+    completeIntro: 'Necesitamos estos datos para crear tu cuenta. La zona general es gratuita y entras al momento.',
     requestIntranet: 'Acceso a la Intranet (opcional)',
-    requestHelp: 'Si perteneces a un club, eres técnico, directivo o personal de la GIF, solicita el acceso. Hasta que la administración lo confirme, verás la zona de usuarios.',
+    requestHelp: 'Si perteneces a un club, al personal técnico, a un equipo directivo, al equipo arbitral, a deportistas del CTGN o al personal de la GIF, solicita el acceso. Hasta que la administración lo confirme, verás la zona general de la app.',
     requestAs: 'Solicito acceder como',
     requestNone: 'No, gracias',
     requestPick: 'Elige a qué colectivo perteneces.',
@@ -274,7 +289,7 @@ export const T = {
     consentTitle: 'Tus datos, tu decisión',
     consentIntro: 'Antes de empezar a usar la app, lee qué hacemos con tus datos.',
     consentCheck: 'He leído y acepto la política de privacidad.',
-    ageCheck: 'Tengo 14 años o más, o cuento con la autorización de mi padre, madre o tutor.',
+    ageCheck: 'Tengo 14 años o más, o cuento con la autorización de mi padre, madre o tutor/a.',
     accept: 'Aceptar y continuar',
     decline: 'No aceptar y salir',
     mustAccept: 'Para continuar debes marcar las dos casillas.',
@@ -334,11 +349,21 @@ export const T = {
     deleteConfirm: 'Sí, eliminar para siempre',
     deleteReauth: 'Por seguridad, vuelve a escribir tu contraseña:',
     deleted: 'Tu cuenta se ha eliminado.',
-    intranetIntro: 'Zona privada para clubes, técnicos, directivos y personal de la GIF.',
-    users: 'Usuarios',
+    intranetIntro: 'Zona privada para clubes, personal técnico, equipos directivos, equipo arbitral, deportistas del CTGN y personal de la GIF.',
+    users: 'Personas usuarias',
     search: 'Buscar (nombre, correo, teléfono, club)…',
     you: 'tú',
-    usersCount: 'usuarios',
+    usersCount: 'personas usuarias',
+    avPushOnly: 'Recibirás las comunicaciones como notificación en el móvil. Actívalas en este dispositivo.',
+    moreComms: 'Ver anteriores',
+    usersFilter: 'Mostrar',
+    filterIntranet: 'Todas las personas de la Intranet',
+    filterRole: 'Rol',
+    searchEmail: 'Buscar por correo electrónico (completo)',
+    searchBtn: 'Buscar',
+    loadMore: 'Cargar más',
+    noResults: 'No se han encontrado resultados.',
+    usersHint: 'Para ahorrar lecturas de la base de datos, elige un grupo o busca por correo electrónico.',
   },
 };
 

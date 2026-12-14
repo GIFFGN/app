@@ -9,8 +9,9 @@ import {
   reauthenticateWithCredential, deleteUser,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection,
-  getDocs, query, where, serverTimestamp, arrayUnion, arrayRemove,
+  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection,
+  getDocs, query, where, orderBy, limit, startAfter, getCountFromServer, serverTimestamp, arrayUnion, arrayRemove,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 let auth, db, app, cfg;
@@ -26,6 +27,13 @@ const mapUser = (u) => u && ({
   lastLogin: u.metadata.lastSignInTime,
 });
 const ms = (ts) => (ts?.toMillis ? ts.toMillis() : ts || 0);
+const userFromDoc = (d) => {
+  const u = d.data();
+  const o = { uid: d.id, ...u, solicitud: u.solicitud ? { ...u.solicitud, fecha: ms(u.solicitud.fecha) } : null };
+  Object.defineProperty(o, '_snap', { value: d, enumerable: false });
+  return o;
+};
+const commFromDoc = (d) => ({ id: d.id, ...d.data(), fecha: ms(d.data().fecha) });
 const pageRef = (id) => (id === 'intranet' ? doc(db, 'intranet', 'pagina') : doc(db, 'paginas', id));
 const googleProvider = () => {
   const p = new GoogleAuthProvider();
@@ -39,7 +47,9 @@ export default {
     const { vapidKey, ...options } = config; // la clave de notificaciones no forma parte de la configuración
     app = initializeApp(options);
     auth = getAuth(app);
-    db = getFirestore(app);
+    // v8: caché en el propio dispositivo para no volver a descargar lo mismo cada vez
+    try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+    catch (e) { console.warn('Sin caché local', e); db = getFirestore(app); }
   },
 
   // ---------- Acceso ----------
@@ -135,27 +145,53 @@ export default {
   },
 
   // ---------- Administración de usuarios ----------
-  async listUsers() {
-    const snap = await getDocs(collection(db, 'usuarios'));
-    return snap.docs.map((d) => {
-      const u = d.data();
-      return { uid: d.id, ...u, solicitud: u.solicitud ? { ...u.solicitud, fecha: ms(u.solicitud.fecha) } : null };
-    });
+  // v8: nunca se descarga la lista completa (hasta 4.000 personas): solo lo que se pide
+  async listPending() {
+    const snap = await getDocs(query(collection(db, 'usuarios'), where('solicitud.estado', '==', 'pendiente')));
+    return snap.docs.map(userFromDoc).filter((u) => u.rol !== 'admin');
+  },
+  async countPending() {
+    const snap = await getCountFromServer(query(collection(db, 'usuarios'), where('solicitud.estado', '==', 'pendiente')));
+    return snap.data().count;
+  },
+  /** roles: lista de roles · after: último documento de la página anterior */
+  async listUsersBy(roles, after = null, n = 50) {
+    const q = [collection(db, 'usuarios'), where('rol', 'in', roles), limit(n)];  // sin orderBy: no necesita índice
+    if (after) q.push(startAfter(after._snap));
+    const snap = await getDocs(query(...q));
+    return snap.docs.map(userFromDoc);
+  },
+  async findUserByEmail(email) {
+    const snap = await getDocs(query(collection(db, 'usuarios'), where('email', '==', email.trim()), limit(5)));
+    return snap.docs.map(userFromDoc);
   },
   async updateUser(uid, { rol, entidad }) { await updateDoc(doc(db, 'usuarios', uid), { rol, entidad }); },
   /** Aprobar (asigna el rol y club solicitados) o rechazar una solicitud de Intranet */
   async resolveRequest(uid, ok, sol) {
     await updateDoc(doc(db, 'usuarios', uid), ok
-      ? { rol: sol.rol, entidad: sol.entidad, 'solicitud.estado': 'aprobada' }
+      ? { rol: sol.rol, entidad: sol.entidad, 'solicitud.estado': 'aprobada', 'avisos.email': true }
       : { 'solicitud.estado': 'rechazada' });
   },
 
   // ---------- Comunicaciones ----------
-  async listComms(role, isStaff) {
+  /** v8: solo las últimas n comunicaciones; "before" = fecha (ms) de la última ya cargada */
+  async listComms(role, isStaff, n = 20, before = null) {
     const col = collection(db, 'comunicaciones');
-    const snap = await getDocs(isStaff ? col : query(col, where('destinatarios', 'array-contains', role)));
-    return snap.docs.map((d) => ({ id: d.id, ...d.data(), fecha: ms(d.data().fecha) }))
-      .sort((a, b) => b.fecha - a.fecha);
+    const parts = isStaff ? [] : [where('destinatarios', 'array-contains', role)];
+    parts.push(orderBy('fecha', 'desc'));
+    if (before) parts.push(startAfter(new Date(before)));
+    parts.push(limit(n));
+    let snap;
+    try { snap = await getDocs(query(col, ...parts)); }
+    catch (e) {
+      // Falta el índice compuesto (ver GUIA.md): se usa la consulta antigua mientras tanto
+      if (e.code !== 'failed-precondition') throw e;
+      console.warn('Crea el índice de comunicaciones:', e.message);
+      snap = await getDocs(isStaff ? col : query(col, where('destinatarios', 'array-contains', role)));
+      const all = snap.docs.map(commFromDoc).sort((a, b) => b.fecha - a.fecha).filter((c) => !before || c.fecha < before);
+      return all.slice(0, n);
+    }
+    return snap.docs.map(commFromDoc);
   },
   async getComm(id) {
     const snap = await getDoc(doc(db, 'comunicaciones', id));

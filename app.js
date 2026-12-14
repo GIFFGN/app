@@ -5,7 +5,9 @@ import { initApi, api, DEMO } from './api.js';
 import { T, ROLES, ROLE_LABELS, ROLE_ONE, PRIVATE_ROLES, STAFF_ROLES, AUDIENCES, COLLECTIVES, errorText } from './i18n.js';
 import { MENU, BY_ID, href, parseHash } from './routes.js';
 import { PAGES } from './content.js';
-import { DISC_ICONS, SECTION_ICONS } from './icons.js';
+import { SECTION_ICONS } from './icons.js';
+import { bindWater, releaseWater } from './water.js';
+import { richContent, driveView, driveOpen, driveDownload } from './fed-content.js';
 import { viewCalendar } from './calendar.js';
 import { POLICY_VERSION, LAYER1, ACCESS, POLICY } from './privacy.js';
 
@@ -22,7 +24,7 @@ const S = {
   authMode: 'login',
   showPolicy: false,    // política completa encima de las pantallas de acceso
   comms: null,
-  usersCache: null,
+  uById: null,
   current: null,
 };
 let renderToken = 0;
@@ -95,9 +97,17 @@ const readKey = () => 'gif-read-' + S.user.uid;
 const readSet = () => new Set(JSON.parse(store.get(readKey()) || '[]'));
 function markRead(id) { const s = readSet(); s.add(id); store.set(readKey(), JSON.stringify([...s])); }
 const unreadCount = () => { if (!S.comms) return 0; const r = readSet(); return S.comms.filter((c) => !r.has(c.id)).length; };
+const COMMS_PAGE = 20;
 async function loadComms() {
-  try { S.comms = await api.listComms(role(), isStaff()); } catch (e) { console.error(e); S.comms = []; }
+  try { S.comms = await api.listComms(role(), isStaff(), COMMS_PAGE); } catch (e) { console.error(e); S.comms = []; }
+  S.commsMore = S.comms.length === COMMS_PAGE;
   updateBell();
+}
+async function loadMoreComms() {
+  const last = S.comms[S.comms.length - 1];
+  const more = await api.listComms(role(), isStaff(), COMMS_PAGE, last ? last.fecha : null);
+  S.comms = S.comms.concat(more.filter((c) => !S.comms.some((x) => x.id === c.id)));
+  S.commsMore = more.length === COMMS_PAGE;
 }
 function updateBell() {
   const n = unreadCount();
@@ -113,7 +123,7 @@ async function start() {
     S.user = user;
     S.profile = undefined;
     S.comms = null;
-    S.usersCache = null;
+    S.uById = null;
     if (!user) { S.profile = null; return render(); }
     if (!user.emailVerified) return render();
     render();
@@ -197,7 +207,8 @@ function menuHtml(nodes) {
     const label = esc(n.t[S.lang]);
     const tag = n.id === 'avisos' ? '<span class="bell-count" hidden>0</span>' : n.access === 'private' ? ' 🔒' : n.access === 'admin' ? ' ⚙️' : '';
     if (n.children) {
-      return `<details ${isAncestor(n) ? 'open' : ''}><summary>${label}</summary><div class="sub">${menuHtml(n.children)}</div></details>`;
+      const self = n.page ? `<a href="${href(n.id, S.lang)}" class="${n === cur ? 'active' : ''}">${label}</a>` : '';
+      return `<details ${isAncestor(n) ? 'open' : ''}><summary>${label}</summary><div class="sub">${self}${menuHtml(n.children)}</div></details>`;
     }
     return `<a href="${href(n.id, S.lang)}" class="${n === cur ? 'active' : ''}">${label}${tag}</a>`;
   }).join('');
@@ -216,6 +227,7 @@ function renderView() {
   const token = ++renderToken;
   const alive = () => token === renderToken;
 
+  releaseWater();
   if (!canAccess(route)) { view.innerHTML = header(route) + `<div class="card notice">🔒 ${t('noAccess')}</div>`; return; }
 
   switch (route.id) {
@@ -226,7 +238,7 @@ function renderView() {
     case 'profile': return viewProfile(view);
     case 'nat-calendario': return viewCalendar(view, alive, calCtx());
     case 'privacy': view.innerHTML = header(route) + `<div class="prose card">${POLICY[S.lang]}</div>`; return;
-    default: return route.children ? viewGroup(view, route) : viewPage(view, alive, route);
+    default: return route.children && !route.page ? viewGroup(view, route) : viewPage(view, alive, route);
   }
 }
 
@@ -253,34 +265,38 @@ async function withComms(alive, fn) {
 
 const calCtx = () => ({ lang: S.lang, t, esc, api, header: () => header(BY_ID['nat-calendario']), state: (S.cal ||= {}) });
 
-// Disciplinas de la pantalla de inicio (iconos animados)
+// Iconos de la pantalla de inicio (v8): 4 disciplinas + Federación + Podcast, con agua en movimiento
 const DISCIPLINES = [
-  { id: 'natacion', icon: 'natacion' }, { id: 'waterpolo', icon: 'waterpolo' },
-  { id: 'artistica', icon: 'artistica' }, { id: 'salvamento', icon: 'salvamento' },
+  { id: 'natacion', img: 'disc-natacion.webp', surf: 54 }, { id: 'waterpolo', img: 'disc-waterpolo.webp', surf: 58 },
+  { id: 'artistica', img: 'disc-artistica.webp', surf: 57 }, { id: 'salvamento', img: 'disc-salvamento.webp', surf: 51 },
 ];
-const discGrid = () => `<nav class="disc-grid" aria-label="${esc(BY_ID.disciplinas.t[S.lang])}">${DISCIPLINES.map((d) =>
-  `<a class="disc" href="${href(d.id, S.lang)}" data-disc>${DISC_ICONS[d.icon]}<span>${esc(BY_ID[d.id].t[S.lang])}</span></a>`).join('')}</nav>`;
+const EXTRA_TILES = [
+  { id: 'federacion', img: 'disc-federacion.webp', surf: 0, k: 0.45 },
+  { id: 'aquatics', img: 'disc-podcast.webp', surf: 0, k: 0.45, label: { eu: 'Podcasta', es: 'Podcast' } },
+];
+const tile = (d) => `<a class="disc wtile" href="${href(d.id, S.lang)}" data-disc data-surf="${d.surf}" data-k="${d.k || 1}">
+  <div class="wpic"><img src="${d.img}" alt="" width="480" height="480"><canvas aria-hidden="true"></canvas></div>
+  <span>${esc(d.label ? d.label[S.lang] : BY_ID[d.id].t[S.lang])}</span></a>`;
+const discGrid = (withExtra) => `<nav class="disc-grid${withExtra ? ' six' : ''}" aria-label="${esc(BY_ID.disciplinas.t[S.lang])}">${DISCIPLINES.map(tile).join('')}${withExtra ? EXTRA_TILES.map(tile).join('') : ''}</nav>`;
 
-/** Reproduce la animación de los iconos durante un momento */
-function playDisc(el, ms = 2400) {
-  el.classList.add('play');
-  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('play'), ms);
-}
 function bindDisc(container, intro) {
-  const items = container.querySelectorAll('[data-disc]');
-  if (intro && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    items.forEach((el, i) => setTimeout(() => playDisc(el, 2400), i * 250));
-  }
+  const items = [...container.querySelectorAll('[data-disc]')];
   items.forEach((el) => {
-    el.addEventListener('pointerdown', () => playDisc(el, 2400));
-    // En pantallas táctiles: se ve un instante la animación antes de entrar
+    bindWater(el);
+    el.addEventListener('mouseenter', () => el.setPlay(true));
+    el.addEventListener('mouseleave', () => el.setPlay(false));
+    el.addEventListener('pointerdown', () => el.playFor(2400));
+    // En pantallas táctiles: se ve un instante el agua antes de entrar
     el.addEventListener('click', (e) => {
       if (matchMedia('(hover: none)').matches && !el.dataset.go) {
-        e.preventDefault(); el.dataset.go = '1'; playDisc(el);
-        setTimeout(() => { location.hash = el.getAttribute('href'); }, 450);
+        e.preventDefault(); el.dataset.go = '1'; el.playFor(1200);
+        setTimeout(() => { location.hash = el.getAttribute('href'); }, 650);
       }
     });
   });
+  if (intro && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    items.forEach((el, i) => setTimeout(() => el.playFor(1600), 300 + i * 260));
+  }
 }
 
 function viewHome(view, alive) {
@@ -290,7 +306,7 @@ function viewHome(view, alive) {
       <p class="eyebrow">${t('appName')}</p>
       <h1>${t('hello')}${name ? ', ' + esc(name) : ''} 👋</h1>
     </section>
-    ${discGrid()}
+    ${discGrid(true)}
     <div id="admin-alert"></div>
     ${canPrivate() ? `<a class="card intranet-card" href="${href('intranet', S.lang)}">🔒 <strong>Intranet</strong><span>›</span></a>` : ''}
     <section>
@@ -301,8 +317,7 @@ function viewHome(view, alive) {
   bindDisc(view, !S.introPlayed);
   S.introPlayed = true;
   withComms(alive, (list) => { document.getElementById('home-comms').innerHTML = commCards(list.slice(0, 3)); });
-  if (isAdmin()) api.listUsers().then((users) => {
-    const n = users.filter((u) => u.solicitud?.estado === 'pendiente' && u.rol !== 'admin').length;
+  if (isAdmin()) api.countPending().then((n) => {
     if (n && alive()) document.getElementById('admin-alert').innerHTML =
       `<a class="card admin-alert" href="${href('admin', S.lang)}">⏳ <strong>${n}</strong> ${t('pendingReq').toLowerCase()}<span>›</span></a>`;
   }).catch(() => {});
@@ -312,7 +327,12 @@ function viewComms(view, alive) {
   view.innerHTML = header(BY_ID.avisos) +
     (isStaff() ? `<button class="btn secondary" data-act="go-send">✉️ ${t('sendComm')}</button>` : '') +
     `<div id="comms"><p class="muted">${t('loading')}</p></div>`;
-  withComms(alive, (list) => { document.getElementById('comms').innerHTML = commCards(list); });
+  const draw = () => {
+    const box = document.getElementById('comms'); if (!box) return;
+    box.innerHTML = commCards(S.comms) + (S.commsMore ? `<button class="btn secondary" data-act="more-comms">${t('moreComms')}</button>` : '');
+  };
+  withComms(alive, draw);
+  S.drawComms = draw;
 }
 
 async function viewCommDetail(view, alive, id) {
@@ -348,7 +368,7 @@ function viewGroup(view, route) {
   const kids = route.children.filter((c) => !c.hidden && canAccess(c));
   if (route.id === 'disciplinas') {
     const rest = kids.filter((c) => !DISCIPLINES.some((d) => d.id === c.id));
-    view.innerHTML = header(route) + discGrid() + `<div class="list" style="margin-top:1rem">${rest.map((c) =>
+    view.innerHTML = header(route) + discGrid(false) + `<div class="list" style="margin-top:1rem">${rest.map((c) =>
       `<a class="card row" href="${href(c.id, S.lang)}"><span>${esc(c.t[S.lang])}</span><span>›</span></a>`).join('')}</div>`;
     bindDisc(view, false);
     return;
@@ -365,6 +385,8 @@ function viewGroup(view, route) {
 
 /** Página con contenido editable (por personal GIF y administración) */
 async function viewPage(view, alive, route, intro = '') {
+  const rich = richContent(route.id, S.lang, { hrefDenuncias: href('denuncias', S.lang) });
+  if (rich) intro += `<div class="rich rich-${route.id}">${rich}</div>`;
   view.innerHTML = header(route) + intro + `<div id="page-body"><p class="muted">${t('loading')}</p></div><div id="page-extra"></div>`;
   let data = null;
   try { data = await api.getPage(route.id); } catch (e) { console.error(e); }
@@ -374,7 +396,7 @@ async function viewPage(view, alive, route, intro = '') {
   const show = () => {
     const c = data?.[S.lang];
     const has = c && (c.texto || c.enlaces);
-    body.innerHTML = (has ? `<div class="prose">${md(c.texto)}</div>${linksHtml(c.enlaces)}` : `<p class="muted">${t('soonContent')}</p>`) +
+    body.innerHTML = (has ? `<div class="prose">${md(c.texto)}</div>${linksHtml(c.enlaces)}` : rich ? '' : `<p class="muted">${t('soonContent')}</p>`) +
       (isStaff() ? `<button class="btn small secondary edit-btn" data-act="edit-page">✏️ ${t('edit')}</button>` : '');
   };
   show();
@@ -507,9 +529,11 @@ function avisosHtml() {
   const a = S.profile.avisos || {};
   const here = api.pushHere();
   const iosBlock = isIOS() && !isStandalone();
-  return `
+  // v8: el correo solo es para los colectivos de la Intranet; el resto recibe notificaciones al móvil
+  const mail = canPrivate() ? `
     <label class="check"><input type="checkbox" id="av-email" ${a.email !== false ? 'checked' : ''}> ${t('avEmail')}</label>
-    <p class="fine">${t('avEmailHelp')}</p>
+    <p class="fine">${t('avEmailHelp')}</p>` : `<p class="fine">${t('avPushOnly')}</p>`;
+  return `${mail}
     <div class="push-box">
       <p><strong>📱 ${t('avPush')}</strong><br><span class="${here ? 'ok-note' : 'muted'}">${here ? t('avPushOn') : t('avPushOff')}</span></p>
       ${iosBlock ? `<p class="notice card">${t('avIOS')}</p>`
@@ -518,7 +542,7 @@ function avisosHtml() {
 }
 
 // ---------- solicitud de acceso a la Intranet ----------
-const REQUESTABLE = ['club', 'tecnico', 'directivo', 'personal'];
+const REQUESTABLE = ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal'];
 const phoneOk = (p) => /^\+?[0-9 ]+$/.test(p) && p.replace(/\D/g, '').length >= 9 && p.replace(/\D/g, '').length <= 15;
 const fullName = (u) => [u.nombre, u.apellidos].filter(Boolean).join(' ');
 
@@ -553,7 +577,7 @@ function viewProfile(view) {
     [t('requestStatus'), sol ? `${ROLE_ONE[sol.rol]?.[S.lang] || ''} · ${t('st_' + sol.estado)}` : '—'],
     [t('language'), P.idioma === 'es' ? 'Castellano' : 'Euskara'], [t('provider'), U.provider === 'google' ? 'Google' : t('email')],
     [t('photoTitle'), P.foto ? (P.foto.startsWith('emoji:') ? P.foto.slice(6) : t('photoYes')) : '—'],
-    [t('avTitle'), [P.avisos?.email !== false ? t('avEmailShort') : '', (P.tokens || []).length ? `${t('avPushShort')} (${(P.tokens || []).length})` : ''].filter(Boolean).join(' · ') || '—'],
+    [t('avTitle'), [canPrivate() && P.avisos?.email !== false ? t('avEmailShort') : '', (P.tokens || []).length ? `${t('avPushShort')} (${(P.tokens || []).length})` : ''].filter(Boolean).join(' · ') || '—'],
     [t('accountCreated'), fmtDate(U.created)], [t('consentOn'), fmtDate(P.consentimiento?.fecha) + ` (v. ${P.consentimiento?.version})`],
   ];
   view.innerHTML = header(BY_ID.profile) + `
@@ -622,7 +646,7 @@ function viewProfile(view) {
     const file = e.target.files[0]; if (!file) return;
     try { await savePhoto(await fileToAvatar(file)); } catch { toast(t('photoError'), 'error'); }
   });
-  view.querySelector('#av-email').addEventListener('change', async (e) => {
+  view.querySelector('#av-email')?.addEventListener('change', async (e) => {
     const avisos = { ...(S.profile.avisos || {}), email: e.target.checked };
     try { await api.updateMyAvisos(U.uid, avisos); S.profile.avisos = avisos; toast(t('saved'), 'ok'); }
     catch (err) { e.target.checked = !e.target.checked; toast(errMsg(err), 'error'); }
@@ -647,7 +671,7 @@ function downloadMyData() {
     responsable: 'Gipuzkoako Igeriketa Federazioa / Federación Gipuzkoana de Natación (GIF-FGN)',
     cuenta: { uid: U.uid, email: U.email, forma_de_acceso: U.provider, alta: U.created, ultimo_acceso: U.lastLogin },
     perfil: { nombre: P.nombre, apellidos: P.apellidos, telefono: P.telefono, rol: P.rol, entidad: P.entidad, idioma: P.idioma, foto: P.foto || null },
-    avisos: { correo: P.avisos?.email !== false, notificaciones: !!P.avisos?.push, dispositivos_registrados: (P.tokens || []).length },
+    avisos: { correo: canPrivate() && P.avisos?.email !== false, notificaciones: !!P.avisos?.push, dispositivos_registrados: (P.tokens || []).length },
     solicitud_intranet: P.solicitud ? { ...P.solicitud, fecha: iso(P.solicitud.fecha) } : null,
     consentimiento: { version: P.consentimiento?.version, fecha: iso(P.consentimiento?.fecha) },
     en_este_dispositivo: { idioma: store.get('gif-lang'), comunicaciones_leidas: [...readSet()] },
@@ -659,26 +683,76 @@ function downloadMyData() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+// ---------- visor de documentos (Google Drive) ----------
+function openPdf(id, title) {
+  document.querySelector('.pdf-overlay')?.remove();
+  const L = S.lang;
+  const box = document.createElement('div');
+  box.className = 'pdf-overlay';
+  box.innerHTML = `<div class="pdf-bar"><strong>${esc(title || '')}</strong>
+      <a class="btn small secondary" href="${driveDownload(id)}" target="_blank" rel="noopener">⬇ ${L === 'eu' ? 'Deskargatu' : 'Descargar'}</a>
+      <a class="btn small secondary" href="${driveOpen(id)}" target="_blank" rel="noopener">↗</a>
+      <button class="icon-btn" data-act="close-pdf" aria-label="${t('close')}">✕</button></div>
+    <iframe src="${driveView(id)}" title="${esc(title || '')}"></iframe>`;
+  root.appendChild(box);
+}
+
 // ---------- administración ----------
 async function viewAdmin(view, alive) {
+  // v8: no se carga la lista completa (ahorra lecturas): solicitudes pendientes + grupos o búsqueda
+  S.uById = S.uById || new Map();
+  const remember = (list) => { list.forEach((u) => S.uById.set(u.uid, u)); return list; };
   view.innerHTML = header(BY_ID.admin) + `<div id="admin-body"><p class="muted">${t('loading')}</p></div>`;
   const body = view.querySelector('#admin-body');
-  try { S.usersCache = await api.listUsers(); } catch (e) { body.innerHTML = `<p class="muted">${errMsg(e)}</p>`; return; }
+  let pending;
+  try { pending = remember(await api.listPending()); } catch (e) { body.innerHTML = `<p class="muted">${errMsg(e)}</p>`; return; }
   if (!alive()) return;
-  const users = S.usersCache.sort((a, b) => fullName(a).localeCompare(fullName(b)));
-  const pending = users.filter((u) => u.solicitud?.estado === 'pendiente' && u.rol !== 'admin');
+  const groups = [['intranet', t('filterIntranet')], ...ROLES.map((r) => [r, ROLE_LABELS[r][S.lang]])];
   body.innerHTML = `
     <h2>⏳ ${t('pendingReq')} <span class="count-pill">${pending.length}</span></h2>
     <div class="list">${pending.length ? pending.map(requestRow).join('') : `<p class="muted">${t('noPending')}</p>`}</div>
     <h2>👥 ${t('users')}</h2>
+    <p class="fine">${t('usersHint')}</p>
+    <div class="admin-tools">
+      <label>${t('usersFilter')}<select id="user-group">${groups.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
+      <form id="user-find" class="find"><input type="email" id="user-email" placeholder="${t('searchEmail')}" aria-label="${t('searchEmail')}"><button class="btn small">${t('searchBtn')}</button></form>
+    </div>
     <input type="search" id="user-search" class="search" placeholder="${t('search')}" aria-label="${t('search')}">
-    <p class="muted"><span id="user-count">${users.length}</span> ${t('usersCount')}</p>
-    <div class="list">${users.map(userRow).join('')}</div>`;
-  body.querySelector('#user-search').addEventListener('input', (e) => {
-    const q = e.target.value.toLowerCase().trim(); let n = 0;
-    body.querySelectorAll('.user-row').forEach((row) => { const s = !q || row.dataset.search.includes(q); row.hidden = !s; if (s) n++; });
+    <p class="muted"><span id="user-count">0</span> ${t('usersCount')}</p>
+    <div class="list" id="user-list"></div>
+    <button class="btn secondary" id="user-more" hidden>${t('loadMore')}</button>`;
+  const list = body.querySelector('#user-list');
+  const more = body.querySelector('#user-more');
+  let shown = []; let lastDoc = null; let roles = null;
+  const filter = () => {
+    const q = body.querySelector('#user-search').value.toLowerCase().trim(); let n = 0;
+    list.querySelectorAll('.user-row').forEach((row) => { const ok = !q || row.dataset.search.includes(q); row.hidden = !ok; if (ok) n++; });
     body.querySelector('#user-count').textContent = n;
+  };
+  const draw = () => { list.innerHTML = shown.length ? shown.map(userRow).join('') : `<p class="muted">${t('noResults')}</p>`; filter(); };
+  const loadGroup = async (append) => {
+    more.disabled = true;
+    try {
+      const page = remember(await api.listUsersBy(roles, append ? lastDoc : null, 50));
+      shown = append ? shown.concat(page) : page;
+      lastDoc = page[page.length - 1] || lastDoc;
+      more.hidden = page.length < 50;
+      draw();
+    } catch (e) { toast(errMsg(e), 'error'); }
+    more.disabled = false;
+  };
+  const pickGroup = (v) => { roles = v === 'intranet' ? PRIVATE_ROLES : [v]; lastDoc = null; loadGroup(false); };
+  body.querySelector('#user-group').addEventListener('change', (e) => pickGroup(e.target.value));
+  more.addEventListener('click', () => loadGroup(true));
+  body.querySelector('#user-search').addEventListener('input', filter);
+  body.querySelector('#user-find').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = body.querySelector('#user-email').value.trim();
+    if (!email) return;
+    try { shown = remember(await api.findUserByEmail(email)); more.hidden = true; draw(); }
+    catch (err) { toast(errMsg(err), 'error'); }
   });
+  pickGroup('intranet');
 }
 function requestRow(u) {
   const s = u.solicitud;
@@ -774,7 +848,6 @@ function renderOnboarding() {
       <label>${t('email')}<input value="${esc(S.user.email)}" disabled></label>
       <label>${t('phone')}<input name="telefono" type="tel" maxlength="20" required autocomplete="tel" placeholder="600 000 000"></label>
       ${requestFields()}
-      <label class="check"><input type="checkbox" name="av_email" checked> ${t('avEmailOnboard')}</label>
       ${consent}
       <button class="btn">${t('accept')}</button>
     </form>
@@ -782,7 +855,7 @@ function renderOnboarding() {
   root.querySelector('#onboard-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const data = { nombre: f.get('nombre').trim(), apellidos: f.get('apellidos').trim(), telefono: f.get('telefono').trim(), idioma: S.lang, avisos: { email: !!f.get('av_email') } };
+    const data = { nombre: f.get('nombre').trim(), apellidos: f.get('apellidos').trim(), telefono: f.get('telefono').trim(), idioma: S.lang, avisos: { email: false } };
     if (!data.nombre || !data.apellidos) return toast(t('nameRequired'), 'error');
     if (!phoneOk(data.telefono)) return toast(t('phoneInvalid'), 'error');
     const sol = readRequest(f);
@@ -857,7 +930,7 @@ root.addEventListener('click', async (e) => {
       render(); loadComms();
     }
     else if (act === 'approve' || act === 'reject') {
-      const u = S.usersCache.find((x) => x.uid === el.dataset.uid);
+      const u = S.uById.get(el.dataset.uid);
       el.disabled = true;
       // Un administrador nunca pierde su rol al aprobar una solicitud suya
       const sol = u.rol === 'admin' ? { ...u.solicitud, rol: 'admin' } : u.solicitud;
@@ -865,6 +938,17 @@ root.addEventListener('click', async (e) => {
       toast(t(act === 'approve' ? 'approved' : 'rejected'), 'ok'); renderView();
     }
     else if (act === 'download') downloadMyData();
+    else if (act === 'more-comms') { el.disabled = true; await loadMoreComms(); S.drawComms?.(); }
+    else if (act === 'scroll') { e.preventDefault(); document.getElementById(el.dataset.target)?.scrollIntoView({ behavior: 'smooth' }); }
+    else if (act === 'yt') {
+      const frame = document.createElement('iframe');
+      frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(el.dataset.id)}?autoplay=1&rel=0`;
+      frame.title = el.getAttribute('aria-label'); frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; frame.allowFullscreen = true;
+      frame.className = 'yt-frame' + (el.classList.contains('big') ? ' big' : '');
+      el.replaceWith(frame);
+    }
+    else if (act === 'pdf') { e.preventDefault(); openPdf(el.dataset.id, el.dataset.title); }
+    else if (act === 'close-pdf') document.querySelector('.pdf-overlay')?.remove();
     else if (act === 'photo-emoji') { const g = root.querySelector('#emoji-grid'); g.hidden = !g.hidden; }
     else if (act === 'photo-set') await savePhoto('emoji:' + el.dataset.emoji);
     else if (act === 'photo-google') await savePhoto(S.user.photoURL);
@@ -901,7 +985,7 @@ root.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = new FormData(form);
   const uid = form.dataset.uid;
-  const u = S.usersCache.find((x) => x.uid === uid);
+  const u = S.uById.get(uid);
   const data = { rol: f.get('rol') || u.rol, entidad: (f.get('entidad') || '').trim() };
   try { await api.updateUser(uid, data); Object.assign(u, data); toast(t('saved'), 'ok'); }
   catch (err) { toast(errMsg(err), 'error'); }
