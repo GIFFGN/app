@@ -11,7 +11,7 @@ import {
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection,
-  getDocs, query, where, orderBy, limit, startAfter, getCountFromServer, serverTimestamp, arrayUnion, arrayRemove,
+  getDocs, query, where, orderBy, limit, startAfter, serverTimestamp, arrayUnion, arrayRemove,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 let auth, db, app, cfg;
@@ -148,12 +148,15 @@ export default {
   // v8: nunca se descarga la lista completa (hasta 4.000 personas): solo lo que se pide
   async listPending() {
     const snap = await getDocs(query(collection(db, 'usuarios'), where('solicitud.estado', '==', 'pendiente')));
-    return snap.docs.map(userFromDoc).filter((u) => u.rol !== 'admin');
+    const list = snap.docs.map(userFromDoc);
+    // v10: una solicitud de alguien que ya es administrador no tiene sentido: se cierra sola
+    list.filter((u) => u.rol === 'admin').forEach((u) => {
+      updateDoc(doc(db, 'usuarios', u.uid), { 'solicitud.estado': 'aprobada' }).catch(() => {});
+    });
+    return list.filter((u) => u.rol !== 'admin');
   },
-  async countPending() {
-    const snap = await getCountFromServer(query(collection(db, 'usuarios'), where('solicitud.estado', '==', 'pendiente')));
-    return snap.data().count;
-  },
+  /** v10: cuenta igual que la lista (sin contar solicitudes de administración) */
+  async countPending() { return (await this.listPending()).length; },
   /** roles: lista de roles · after: último documento de la página anterior */
   async listUsersBy(roles, after = null, n = 50) {
     const q = [collection(db, 'usuarios'), where('rol', 'in', roles), limit(n)];  // sin orderBy: no necesita índice

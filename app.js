@@ -319,7 +319,7 @@ function viewHome(view, alive) {
   withComms(alive, (list) => { document.getElementById('home-comms').innerHTML = commCards(list.slice(0, 3)); });
   if (isAdmin()) api.countPending().then((n) => {
     if (n && alive()) document.getElementById('admin-alert').innerHTML =
-      `<a class="card admin-alert" href="${href('admin', S.lang)}">⏳ <strong>${n}</strong> ${t('pendingReq').toLowerCase()}<span>›</span></a>`;
+      `<a class="card admin-alert" href="${href('admin', S.lang)}">⏳ <strong>${n}</strong> ${n === 1 ? t('pendingOne') : t('pendingReq').toLowerCase()}<span>›</span></a>`;
   }).catch(() => {});
 }
 
