@@ -6,7 +6,7 @@
 //  pedirá a cada persona usuaria que lo acepte de nuevo.
 // =====================================================================
 
-export const POLICY_VERSION = '2026-12-14.1';
+export const POLICY_VERSION = '2026-12-15.1';
 
 const ORG = {
   eu: 'Gipuzkoako Igeriketa Federazioa',
@@ -44,11 +44,13 @@ export const ACCESS = {
     { eu: 'Aukeratutako hizkuntza eta pribatutasun politika onartu zenuen data.', es: 'El idioma elegido y la fecha en que aceptaste la política de privacidad.' },
     { eu: 'Profileko irudia, jartzen baduzu (argazki txikitua edo ikono bat). Zuk eta administrazioak bakarrik ikusten duzue.', es: 'Tu imagen de perfil, si la pones (foto reducida o un icono). Solo la ves tú y la administración.' },
     { eu: 'Abisuen hobespenak eta, jakinarazpenak aktibatzen badituzu, gailuaren kode tekniko bat (ez du zure izena edo kokapena erakusten).', es: 'Tus preferencias de avisos y, si activas las notificaciones, un código técnico del dispositivo (no revela tu nombre ni tu ubicación).' },
-    { eu: 'Gailu honetan bakarrik: saio irekia, hizkuntza eta irakurritako jakinarazpenak.', es: 'Solo en este dispositivo: la sesión iniciada, el idioma y las comunicaciones leídas.' },
+    { eu: 'Federazioari bidaltzen dizkiozun mezuak (mota, testua eta erantsitako audio, argazki edo bideoak) eta federazioaren erantzuna.', es: 'Los mensajes que envías a la federación (tipo, texto y los audios, fotos o vídeos que adjuntes) y la respuesta de la federación.' },
+    { eu: 'Epaile taldea bakarrik: gastuen likidazioak (NANa, banku-kontua, joan-etorriak, zenbatekoak, egiaztagiriak eta sinadura PDFan). Nahi baduzu, NANa eta kontua hurrengorako gordetzen dira.', es: 'Solo equipo arbitral: las liquidaciones de gastos (DNI, cuenta bancaria, desplazamientos, importes, justificantes y la firma en el PDF). Si quieres, el DNI y la cuenta se guardan para la próxima vez.' },
+    { eu: 'Gailu honetan bakarrik: saio irekia, hizkuntza, irakurritako jakinarazpenak eta bidali gabeko likidazioaren zirriborroa.', es: 'Solo en este dispositivo: la sesión iniciada, el idioma, las comunicaciones leídas y el borrador de la liquidación sin enviar.' },
   ],
   notUsed: [
-    { eu: 'Kokapena', es: 'Ubicación' }, { eu: 'Kamera', es: 'Cámara' }, { eu: 'Mikrofonoa', es: 'Micrófono' },
-    { eu: 'Kontaktuak', es: 'Contactos' }, { eu: 'Argazkiak eta fitxategiak (profilerako aukeratzen duzun irudia izan ezik)', es: 'Fotos y archivos (salvo la imagen que elijas para tu perfil)' },
+    { eu: 'Kokapena', es: 'Ubicación' }, { eu: 'Kontaktuak', es: 'Contactos' },
+    { eu: 'Kamera, mikrofonoa eta fitxategiak, zuk zerbait bidaltzeko erabiltzen dituzunean izan ezik', es: 'Cámara, micrófono y archivos, salvo cuando tú los usas para enviar algo' },
     { eu: 'Publizitate- edo analitika-cookieak', es: 'Cookies de publicidad o analítica' },
   ],
 };
@@ -66,24 +68,28 @@ export const POLICY = {
     <li>Federazio-datuak: Intranetera sartzeko eskaera (kolektiboa eta kluba) eta GIFek esleitutako rola (erabiltzailea, kluba, teknikaria, zuzendaritzako kidea, epaile taldea, GITZeko kirolaria, GIFeko langilea) eta kluba edo erakundea.</li>
     <li>Datu teknikoak: erabiltzaile-identifikatzailea, alta-data, azken sarbidea, hizkuntza eta baimenaren data eta bertsioa.</li>
     <li>Aukerakoak: profileko irudia (argazki txikitua edo ikonoa), abisuen hobespenak eta, jakinarazpenak aktibatzen badituzu, gailuaren jakinarazpen-kodea.</li>
+    <li>Federazioari bidaltzen dizkiozun mezuak: mota (galdera, zalantza, kontsulta, iradokizuna, erreklamazioa), testua eta erantsitako audio, argazki edo bideoak, eta federazioaren erantzuna.</li>
+    <li>Epaile taldea bakarrik: gastuen likidazioak (NANa, banku-kontua, joan-etorrien herriak eta km, zenbatekoak, egiaztagiriak eta sinadura duen PDFa). NANa eta kontua hurrengo likidaziorako gorde daitezke, zuk hala aukeratzen baduzu.</li>
   </ul>
-  <p>Ez dugu kokapena, mikrofonoa edo kontaktuak erabiltzen. Kamera edo argazkiak zuk profileko irudia aukeratzen duzunean bakarrik erabiltzen dira, eta irudi hori bakarrik gordetzen da.</p>
+  <p>Ez dugu kokapena edo kontaktuak erabiltzen. Kamera, mikrofonoa edo fitxategiak zuk zerbait bidaltzen duzunean bakarrik erabiltzen dira (profileko irudia, federazioarentzako mezua edo likidazioaren egiaztagiriak), eta bidaltzen duzuna bakarrik gordetzen da. Distantziak kalkulatzeko herrien izenak Google Maps-era bidaltzen dira (ez zure izena).</p>
   <h3>3. Zertarako?</h3>
   <ul>
     <li>Zure kontua sortu eta kudeatzeko, eta aplikaziora sartzeko.</li>
     <li>Zure profilari dagokion edukia erakusteko eta Intranetera sartzeko eskaerak berrikusteko.</li>
     <li>Zurekin harremanetan jartzeko (posta edo telefonoa) zure kontuari edo Intranetari buruz.</li>
     <li>Federazioaren jakinarazpenak aplikazioaren barruan bidaltzeko eta horien abisua gailuko jakinarazpen gisa bidaltzeko (zuk aktibatzen badituzu) eta, Intranetera sarbidea baduzu, posta elektronikoz ere. Abisuak edozein unetan desaktiba ditzakezu <em>Nire profila eta datuak</em> atalean.</li>
+    <li>Federazioari bidaltzen dizkiozun mezuak kudeatu eta erantzuteko, eta erantzunaren abisua mugikorrean eta posta elektronikoz bidaltzeko.</li>
+    <li>Epaile taldearen gastuen likidazioak tramitatu, berrikusi eta ordaintzeko (PDFa info@gif.eus helbidera bidaltzen da eta federazioaren kontabilitateko Drive karpetan gordetzen da).</li>
   </ul>
   <p>Ez da profilik egiten eta ez da erabaki automatizaturik hartzen.</p>
   <h3>4. Legitimazioa</h3>
-  <p>Zure baimena (DBEO, 6.1.a art.). Intranetari dagokionez, klub edo estamentu bateko kide gisa federazioarekin duzun harremana ere bai. Baimena edozein unetan kendu dezakezu kontua ezabatuz.</p>
+  <p>Zure baimena (DBEO, 6.1.a art.). Intranetari dagokionez, klub edo estamentu bateko kide gisa federazioarekin duzun harremana ere bai. Baimena edozein unetan kendu dezakezu kontua ezabatuz. Likidazioak: epaile taldearekin dagoen harremana betetzea eta lege-betebeharrak (kontabilitatea eta zergak) (DBEO, 6.1.b eta 6.1.c art.).</p>
   <h3>5. Adingabeak</h3>
   <p>14 urtetik beherakoek gurasoen edo legezko tutoreen baimena behar dute (3/2018 LO, 7. art.).</p>
   <h3>6. Hartzaileak eta nazioarteko transferentziak</h3>
   <p>Ez zaizkio inori lagako, legezko betebeharrik ez badago. Tratamendu-eragile gisa Google Ireland Ltd.-ren Firebase zerbitzua (jakinarazpenetarako Firebase Cloud Messaging barne) eta Google Workspace (abisu-mezuak bidaltzeko eta salaketa kanalaren inprimakia, Google Forms) erabiltzen ditugu; datuak Europar Batasuneko zerbitzarietan gordetzen dira. Google LLC-ra (AEB) transferentziarik egonez gero, EB-AEB Datu Pribatutasun Esparruaren eta Europako Batzordearen klausula kontraktual estandarren babesean egingo dira.</p>
   <h3>7. Zenbat denbora?</h3>
-  <p>Kontua mantentzen duzun bitartean. Ezabatzen duzunean, zure datuak aplikaziotik berehala ezabatzen dira.</p>
+  <p>Kontua mantentzen duzun bitartean. Ezabatzen duzunean, zure datuak aplikaziotik berehala ezabatzen dira. Salbuespena: gastuen likidazioak eta haien egiaztagiriak legeak eskatzen duen denboran gordetzen dira (kontabilitate- eta zerga-betebeharrak, gutxienez 6 urte). Federazioarekiko mezuak eta haien eranskinak kontua mantentzen duzun bitartean.</p>
   <h3>8. Zure eskubideak</h3>
   <p>Sarbidea, zuzenketa, ezabaketa, aurkaratzea, mugaketa eta eramangarritasuna. Aplikaziotik bertatik egin dezakezu (<em>Nire profila eta datuak</em>) edo ${ORG.mail} helbidera idatziz. Erreklamazioa ere aurkez dezakezu Datuak Babesteko Espainiako Agentzian (www.aepd.es).</p>
   <h3>9. Gailuan gordetako informazioa</h3>
@@ -103,24 +109,28 @@ export const POLICY = {
     <li>Datos federativos: la solicitud de acceso a la Intranet (colectivo y club) y el rol que te asigna la GIF (persona usuaria, club, personal técnico, equipo directivo, equipo arbitral, deportista CTGN, personal GIF) y tu club o entidad.</li>
     <li>Datos técnicos: identificador de la cuenta, fecha de alta, último acceso, idioma y fecha y versión del consentimiento.</li>
     <li>Opcionales: imagen de perfil (foto reducida o icono), preferencias de avisos y, si activas las notificaciones, el código de notificaciones de tu dispositivo.</li>
+    <li>Los mensajes que envías a la federación: tipo (pregunta, duda, consulta, sugerencia, reclamación), texto y los audios, fotos o vídeos que adjuntes, y la respuesta de la federación.</li>
+    <li>Solo equipo arbitral: las liquidaciones de gastos (DNI, cuenta bancaria, localidades y km de los desplazamientos, importes, justificantes y el PDF con tu firma). El DNI y la cuenta pueden guardarse para la próxima liquidación si tú lo eliges.</li>
   </ul>
-  <p>No utilizamos tu ubicación, micrófono ni contactos. La cámara o tus fotos solo se usan si tú eliges una imagen de perfil, y solo se guarda esa imagen.</p>
+  <p>No utilizamos tu ubicación ni tus contactos. La cámara, el micrófono o tus archivos solo se usan cuando tú envías algo (imagen de perfil, mensaje a la federación o justificantes de una liquidación), y solo se guarda lo que envías. Para calcular distancias se envían a Google Maps los nombres de las localidades (no tu nombre).</p>
   <h3>3. ¿Para qué?</h3>
   <ul>
     <li>Crear y gestionar tu cuenta y darte acceso a la app.</li>
     <li>Mostrarte el contenido que corresponde a tu perfil y revisar las solicitudes de acceso a la Intranet.</li>
     <li>Contactar contigo (correo o teléfono) sobre tu cuenta o tu acceso a la Intranet.</li>
     <li>Enviarte comunicaciones de la federación dentro de la app y avisarte de ellas con una notificación en tu dispositivo (si la activas) y, si tienes acceso a la Intranet, también por correo electrónico. Puedes desactivar los avisos en cualquier momento en <em>Mi perfil y mis datos</em>.</li>
+    <li>Gestionar y contestar los mensajes que envías a la federación, y avisarte de la respuesta en el móvil y por correo electrónico.</li>
+    <li>Tramitar, revisar y pagar las liquidaciones de gastos del equipo arbitral (el PDF se envía a info@gif.eus y se guarda en la carpeta de contabilidad de la federación en Drive).</li>
   </ul>
   <p>No se elaboran perfiles ni se toman decisiones automatizadas.</p>
   <h3>4. Legitimación</h3>
-  <p>Tu consentimiento (art. 6.1.a RGPD). En lo relativo a la Intranet, también tu relación con la federación como miembro de un club o estamento. Puedes retirar el consentimiento en cualquier momento eliminando tu cuenta.</p>
+  <p>Tu consentimiento (art. 6.1.a RGPD). En lo relativo a la Intranet, también tu relación con la federación como miembro de un club o estamento. Puedes retirar el consentimiento en cualquier momento eliminando tu cuenta. Liquidaciones: la ejecución de la relación con el equipo arbitral y las obligaciones legales contables y fiscales (art. 6.1.b y 6.1.c RGPD).</p>
   <h3>5. Menores</h3>
   <p>Las personas menores de 14 años necesitan el consentimiento de su padre, madre o tutor/a legal (art. 7 LO 3/2018).</p>
   <h3>6. Destinatarios y transferencias internacionales</h3>
   <p>No se ceden datos a terceros salvo obligación legal. Como encargados del tratamiento utilizamos Firebase, de Google Ireland Ltd. (incluido Firebase Cloud Messaging para las notificaciones), y Google Workspace (para enviar los correos de aviso y para el formulario del canal de denuncias, Google Forms); los datos se alojan en servidores de la Unión Europea. Si hubiera transferencias a Google LLC (EE. UU.), se realizarían al amparo del Marco de Privacidad de Datos UE-EE. UU. y de las cláusulas contractuales tipo de la Comisión Europea.</p>
   <h3>7. ¿Cuánto tiempo?</h3>
-  <p>Mientras mantengas tu cuenta. Al eliminarla, tus datos se borran de la app de forma inmediata.</p>
+  <p>Mientras mantengas tu cuenta. Al eliminarla, tus datos se borran de la app de forma inmediata. Excepción: las liquidaciones de gastos y sus justificantes se conservan durante el plazo legal (obligaciones contables y fiscales, mínimo 6 años). Los mensajes con la federación y sus adjuntos, mientras mantengas tu cuenta.</p>
   <h3>8. Tus derechos</h3>
   <p>Acceso, rectificación, supresión, oposición, limitación y portabilidad. Puedes ejercerlos desde la propia app (<em>Mi perfil y mis datos</em>) o escribiendo a ${ORG.mail}. También puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).</p>
   <h3>9. Información guardada en tu dispositivo</h3>

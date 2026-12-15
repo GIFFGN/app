@@ -11,7 +11,7 @@ import {
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection,
-  getDocs, query, where, orderBy, limit, startAfter, serverTimestamp, arrayUnion, arrayRemove,
+  getDocs, query, where, orderBy, limit, startAfter, serverTimestamp, arrayUnion, arrayRemove, runTransaction,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 let auth, db, app, cfg;
@@ -34,6 +34,8 @@ const userFromDoc = (d) => {
   return o;
 };
 const commFromDoc = (d) => ({ id: d.id, ...d.data(), fecha: ms(d.data().fecha) });
+const liqFromDoc = (d) => ({ id: d.id, ...d.data(), fecha: ms(d.data().fecha) });
+const consFromDoc = (d) => ({ id: d.id, ...d.data(), fecha: ms(d.data().fecha), fechaRespuesta: ms(d.data().fechaRespuesta) });
 const pageRef = (id) => (id === 'intranet' ? doc(db, 'intranet', 'pagina') : doc(db, 'paginas', id));
 const googleProvider = () => {
   const p = new GoogleAuthProvider();
@@ -221,4 +223,75 @@ export default {
     return snap.exists() ? snap.data() : null;
   },
   async savePage(id, data, uid) { await setDoc(pageRef(id), { ...data, editadoPor: uid, actualizado: serverTimestamp() }); },
+  // =================================================================
+  //  v11 · Aplicación web de Apps Script (subir/ver archivos, km)
+  // =================================================================
+  async callScript(action, data = {}) {
+    if (!cfg.scriptUrl) throw Object.assign(new Error('Falta la dirección de la aplicación web de Apps Script (firebase-config.js → scriptUrl).'), { code: 'script/no-config' });
+    const idToken = await auth.currentUser.getIdToken();
+    const res = await fetch(cfg.scriptUrl, { method: 'POST', body: JSON.stringify({ action, idToken, ...data }) });
+    let out; try { out = await res.json(); } catch { throw new Error('Apps Script: respuesta no válida (' + res.status + ')'); }
+    if (!out.ok) throw new Error(out.error || 'Apps Script');
+    return out;
+  },
+  async saveMyPayData(uid, datosPago) { await updateDoc(doc(db, 'usuarios', uid), { datosPago }); },
+
+  // ---------- Liquidaciones (equipo arbitral) ----------
+  async nextLiqNumber(year) {
+    const ref = doc(db, 'contadores', 'liq-' + year);
+    const n = await runTransaction(db, async (tx) => {
+      const s = await tx.get(ref);
+      const next = s.exists() ? (s.data().n || 0) + 1 : 1;
+      if (s.exists()) tx.update(ref, { n: next }); else tx.set(ref, { n: next });
+      return next;
+    });
+    return `${year}-${String(n).padStart(4, '0')}`;
+  },
+  async addLiq(d) {
+    const r = await addDoc(collection(db, 'liquidaciones'), { ...d, estado: 'pendiente', reenviada: false, avisoAdmin: false, avisoPersona: false, fecha: serverTimestamp() });
+    return r.id;
+  },
+  async resendLiq(id, d) {
+    await updateDoc(doc(db, 'liquidaciones', id), { ...d, estado: 'pendiente', reenviada: true, avisoAdmin: false, 'correccion.aceptadaEn': serverTimestamp(), fecha: serverTimestamp() });
+  },
+  async correctLiq(id, d, uid) {
+    await updateDoc(doc(db, 'liquidaciones', id), { ...d, estado: 'correccion', avisoPersona: true, 'correccion.por': uid, 'correccion.fecha': serverTimestamp() });
+  },
+  async acceptLiq(id, uid) {
+    await updateDoc(doc(db, 'liquidaciones', id), { estado: 'aceptada', avisoPersona: true, aceptadaPor: uid, aceptadaEn: serverTimestamp() });
+  },
+  async listMyLiqs(uid) { return (await getDocs(query(collection(db, 'liquidaciones'), where('uid', '==', uid)))).docs.map(liqFromDoc); },
+  async listLiqs() { return (await getDocs(query(collection(db, 'liquidaciones'), limit(500)))).docs.map(liqFromDoc); },
+  async getLiq(id) { const s = await getDoc(doc(db, 'liquidaciones', id)); return s.exists() ? liqFromDoc(s) : null; },
+
+  // ---------- Comunicación con la federación ----------
+  async addConsulta(d) {
+    const r = await addDoc(collection(db, 'consultas'), { ...d, estado: 'enviada', avisoAdmin: false, avisoPersona: false, fecha: serverTimestamp() });
+    return r.id;
+  },
+  async listMyConsultas(uid) { return (await getDocs(query(collection(db, 'consultas'), where('uid', '==', uid)))).docs.map(consFromDoc); },
+  async listConsultas() { return (await getDocs(query(collection(db, 'consultas'), limit(500)))).docs.map(consFromDoc); },
+  async getConsulta(id) { const s = await getDoc(doc(db, 'consultas', id)); return s.exists() ? consFromDoc(s) : null; },
+  async answerConsulta(id, respuesta, uid) {
+    await updateDoc(doc(db, 'consultas', id), { estado: 'respondida', respuesta, respondidaPor: uid, fechaRespuesta: serverTimestamp(), avisoPersona: true });
+  },
+  async markConsultaLeida(id) { await updateDoc(doc(db, 'consultas', id), { leida: true }); },
+
+  // ---------- Documentación de la Intranet ----------
+  async listCarpetas(temporada, colectivo) {
+    return (await getDocs(query(collection(db, 'intranetCarpetas'), where('temporada', '==', temporada), where('colectivo', '==', colectivo)))).docs.map((d) => ({ id: d.id, ...d.data() }));
+  },
+  async addCarpeta(d) { await addDoc(collection(db, 'intranetCarpetas'), { ...d, creada: serverTimestamp() }); },
+  async updateCarpeta(id, d) { await updateDoc(doc(db, 'intranetCarpetas', id), d); },
+  async deleteCarpeta(id) { await deleteDoc(doc(db, 'intranetCarpetas', id)); },
+  async listDocumentos(temporada, colectivo) {
+    return (await getDocs(query(collection(db, 'intranetDocs'), where('temporada', '==', temporada), where('colectivo', '==', colectivo)))).docs.map((d) => ({ id: d.id, ...d.data(), fecha: ms(d.data().fecha) }));
+  },
+  async addDocumento(d) { await addDoc(collection(db, 'intranetDocs'), { ...d, fecha: serverTimestamp() }); },
+  async deleteDocumento(id) { await deleteDoc(doc(db, 'intranetDocs', id)); },
+
+  // ---------- Récords y circulares (los escribe el Apps Script) ----------
+  async getRecords() { const s = await getDoc(doc(db, 'records', 'natacion')); return s.exists() ? { ...s.data(), actualizado: ms(s.data().actualizado) } : null; },
+  async getCircularesIndex() { const s = await getDoc(doc(db, 'circulares', '_indice')); return s.exists() ? s.data() : null; },
+  async getCirculares(temporada) { const s = await getDoc(doc(db, 'circulares', temporada)); return s.exists() ? { ...s.data(), actualizado: ms(s.data().actualizado) } : null; },
 };

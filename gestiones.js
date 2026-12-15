@@ -1,0 +1,857 @@
+// =====================================================================
+//  INTRANET POR COLECTIVOS (v11)
+//  · Gestiones: liquidación de gastos (equipo arbitral) y comunicación
+//    con la federación (todas las personas).
+//  · Documentación: carpetas y documentos de cada colectivo, por temporadas.
+//  · Administración: una zona por colectivo + comunicaciones recibidas.
+//  Los archivos se guardan en Google Drive (carpeta "App GIF-FGN") a través
+//  de la aplicación web de Apps Script; en la app solo queda la referencia.
+// =====================================================================
+import { LOCALIDADES } from './localidades.js';
+import { temporadaDe } from './traducir.js';
+
+export const COLECTIVOS = ['club', 'tecnico', 'directivo', 'ctgn', 'juez'];   // con Gestiones + Documentación (no personal GIF)
+export const TIPOS = ['pregunta', 'duda', 'consulta', 'sugerencia', 'reclamacion'];
+const CONCEPTOS = ['auto', 'colec', 'taxi', 'aloj', 'diet', 'arb', 'otros'];
+const KM_EUR = 0.25;
+const MAX_AUDIO = 180;     // segundos
+const MAX_VIDEO = 60;      // segundos
+const MAX_MB = 20;
+const DISC = ['nat', 'wp', 'art', 'sal'];
+
+const L = {
+  eu: {
+    gestiones: 'Kudeaketak', docs: 'Dokumentazioa', gestionesSub: 'Likidazioak · Federazioarekin harremana', gestionesSubX: 'Federazioarekin harremana',
+    docsSub: 'Karpetak eta dokumentuak', liqs: 'Likidazioak', liqsSub: 'Tramitatu eta emandakoak ikusi',
+    contact: 'Federazioarekin harremana', contactSub: 'Galdera, zalantza, kontsulta, iradokizuna edo erreklamazioa',
+    newMsg: 'Mezu berria', myMsgs: 'Nire mezuak', type: 'Mota', msg: 'Mezua', msgPh: 'Idatzi hemen edo sakatu 🎙️ Diktatu',
+    pregunta: 'Galdera', duda: 'Zalantza', consulta: 'Kontsulta', sugerencia: 'Iradokizuna', reclamacion: 'Erreklamazioa',
+    dictate: 'Diktatu', listening: 'Entzuten… hitz egin', noDictate: 'Gailu honek ez du diktaketa onartzen: erabili teklatuko mikrofonoa.',
+    audio: 'Audioa · 3 min', stop: 'Gelditu', media: 'Argazkia / bideoa (1 min)', lowRes: 'Argazkiak eta bideoak bereizmen txikian bidaltzen dira.',
+    videoLong: 'Bideoak gehienez minutu 1 iraun dezake.', tooBig: 'Fitxategia handiegia da (gehienez 20 MB).', from: 'Nork',
+    sendFed: 'Federazioari bidali', sent: 'Bidalita', answered: 'Erantzunda', pending: 'Zain', sentOk: 'Bidalita. Federazioak erantzuten duenean abisua jasoko duzu.',
+    noMsgs: 'Oraindik ez duzu mezurik bidali.', answer: 'Erantzuna', answerOne: 'Erantzuna (bakarra; mezua ixten du)', answerBtn: 'Erantzun eta itxi',
+    answeredOk: 'Erantzuna bidalita. Pertsonari abisua iritsiko zaio mugikorrean eta posta elektronikoz.', waitAnswer: 'Erantzunaren zain. Abisua jasoko duzu mugikorrean eta posta elektronikoz.',
+    closed: 'mezua itxita', sentOn: 'Bidalia', answeredOn: 'Erantzuna',
+    inbox: 'Jasotako mezuak', inboxSub: 'Kolektibo guztietakoak eta erabiltzaileenak', zones: 'Kolektiboen guneak', zoneSub: 'Kudeaketak · Dokumentazioa',
+    zoneNote: 'Kolektibo honek ikusten duen gauza bera ikusten duzu, aldatzeko baimenarekin.', sendComm: 'Jakinarazpena bidali', sendCommSub: 'Orain arte bezala',
+    all: 'Guztiak', allTypes: 'Mota guztiak', personUsers: 'Erabiltzaileak',
+    // Documentación
+    season: 'Denboraldia', folder: 'Karpeta', newFolder: 'Karpeta berria', folderName: 'Karpetaren izena', rename: 'Izena aldatu', delFolder: 'Karpeta ezabatu',
+    delFolderQ: 'Karpeta eta bere dokumentuak aplikaziotik ezabatu? (Driven gordeta jarraituko dute)', emptyFolder: 'Karpeta hutsik dago.', noFolders: 'Oraindik ez dago dokumentaziorik.',
+    addDoc: 'Dokumentua gehitu', fromDrive: 'Google Drivetik', fromPc: 'Ordenagailutik', driveLink: 'Driveko esteka', driveLinkPh: 'https://drive.google.com/file/d/…',
+    docName: 'Dokumentuaren izena', disc: 'Diziplina', comp: 'Txapelketa', compNat: 'Txapelketa (igeriketako egutegia)', sede: 'Egoitza',
+    manualComp: 'Diziplina honek oraindik ez du egutegirik aplikazioan: eskuz idazten da.', notify: 'Kolektiboari abisatu (mugikorra + posta)',
+    publish: 'Argitaratu', cancel: 'Utzi', published: 'Argitaratuta', delDocQ: 'Dokumentua aplikaziotik kendu? (Driven gordeta jarraituko du)',
+    badLink: 'Esteka hori ez da Driveko fitxategi batena.', needName: 'Idatzi izena.', needFile: 'Aukeratu fitxategia.', pubOn: 'Argitaratua',
+    driveNote: 'Esteka bakarrik gordetzen da: dokumentua Driven jarraitzen du.', pcNote: 'App GIF-FGN Driveko karpetara igotzen da.',
+    nat: '🏊 Igeriketa', wp: '🤽 Ur poloa', art: '💃 Igeriketa artistikoa', sal: '🛟 Salbamendua eta sorospena',
+    uploading: 'Igotzen…', noScript: 'Oraindik ez dago konektatuta Apps Scripteko web-aplikazioa (ikusi GUIA).',
+    // Liquidaciones
+    liqNew: 'Likidazioa tramitatu', liqNewSub: 'Joan-etorrien eta arbitrajearen gastuak', liqDone: 'Emandako likidazioak', liqDoneSub: 'Historikoa eta egoera',
+    personal: 'Datu pertsonalak', fullName: 'Izen-abizenak', dni: 'NAN', estamento: 'Estamentua: Arbitrala', calidad: 'Kalitatean: Epailea',
+    trip: 'Joan-etorria', prov: 'Probintzia', loc: 'Herria', motivo: 'Joan-etorriaren arrazoia', perDay: 'Egunaren araberako gastuak', day: 'Eguna',
+    desde: 'Nondik', hasta: 'Nora', vuelta: 'Itzulera barne (joan-etorria)', kmCalc: 'km kalkulatzen…', kmErr: 'Ezin izan da distantzia kalkulatu: idatzi km eskuz.',
+    km: 'km', auto: 'Autobidea', colec: 'Garraio kolektiboa', taxi: 'Taxia', aloj: 'Ostatua', diet: 'Dietak', arb: 'Arbitrajea', otros: 'Besteak',
+    dayTotal: 'Eguneko guztira', addDay: 'Beste egun bat gehitu', remove: 'Kendu', total: 'Likidatzeko guztira',
+    just: 'Egiaztagiriak', justHelp: 'Autobideko, aparkalekuko, taxiko, ostatuko… tiketak. Federazioari iristen zaion mezuan erantsita doaz.',
+    photo: 'Argazkia atera', file: 'Fitxategia igo', pay: 'Ordainketa modua', transfer: 'Banku-transferentzia', iban: 'Banku-kontua (IBAN)',
+    savePay: 'Gorde nire NAN eta kontua hurrengorako', payNote: 'Zuk eta GIF-FGNko administrazioak bakarrik ikusten duzue.',
+    sign: 'Sinadura', signHelp: 'Sinatu hatzarekin laukian', clear: 'Ezabatu', sendLiq: 'Likidazioa bidali', sendHelp: 'Botoia aktibatzen da zenbatekoa eta sinadura daudenean.',
+    liqSent: 'Likidazioa bidalita. Administrazioak berrikusiko du.', making: 'PDFa sortzen eta bidaltzen…', noLiqs: 'Oraindik ez duzu likidaziorik bidali.',
+    st_pendiente: 'Zain', st_correccion: 'Zuzenketan', st_aceptada: 'Onartuta', resent: 'Berriro bidalita',
+    corrBanner: 'Administrazioak zure likidazioa zuzendu du. Berrikusi horiz markatutako aldaketak, onartu eta sinatu berriro bidaltzeko.',
+    corrSend: 'Zuzenketa onartu, sinatu eta bidali', acceptedBanner: 'Zure likidazioa onartuta dago.',
+    review: 'Berrikusi', accept: 'Onartu', correct: 'Zuzendu eta itzuli', comment: 'Iruzkina pertsonarentzat', sendCorr: 'Zuzenketa bidali',
+    acceptedOk: 'Onartuta. Pertsonari abisua iritsiko zaio.', corrOk: 'Zuzenketa bidalita: pertsonak onartu eta sinatu behar du.',
+    pendings: 'Zain daudenak', accepteds: 'Onartuak', viewPdf: 'PDFa ikusi', viewJust: 'Egiaztagiriak', noPending: 'Ez dago likidaziorik zain.',
+    noAccepted: 'Ez dago likidazio onarturik.', number: 'Zk.', needAmount: 'Gehitu zenbatekoren bat.', needSign: 'Sinatu bidali aurretik.',
+    needDni: 'Idatzi NANa.', needIban: 'Idatzi banku-kontua.', needPlace: 'Aukeratu joan-etorriaren herria.', onlyJudges: 'Atal hau epaile taldearentzat da.',
+    resentNote: 'Zuzenketaren ondoren berriro bidalita eta sinatuta.',
+  },
+  es: {
+    gestiones: 'Gestiones', docs: 'Documentación', gestionesSub: 'Liquidaciones · Comunicación con la federación', gestionesSubX: 'Comunicación con la federación',
+    docsSub: 'Carpetas y documentos', liqs: 'Liquidaciones', liqsSub: 'Tramitar y ver las entregadas',
+    contact: 'Comunicación con la federación', contactSub: 'Pregunta, duda, consulta, sugerencia o reclamación',
+    newMsg: 'Nueva comunicación', myMsgs: 'Mis comunicaciones', type: 'Tipo', msg: 'Mensaje', msgPh: 'Escribe aquí o pulsa 🎙️ Dictar',
+    pregunta: 'Pregunta', duda: 'Duda', consulta: 'Consulta', sugerencia: 'Sugerencia', reclamacion: 'Reclamación',
+    dictate: 'Dictar', listening: 'Escuchando… habla', noDictate: 'Este dispositivo no permite dictar aquí: usa el micrófono del teclado.',
+    audio: 'Audio · 3 min', stop: 'Parar', media: 'Foto / vídeo (1 min)', lowRes: 'Las fotos y vídeos se envían en baja resolución.',
+    videoLong: 'El vídeo puede durar como máximo 1 minuto.', tooBig: 'El archivo es demasiado grande (máximo 20 MB).', from: 'De',
+    sendFed: 'Enviar a la federación', sent: 'Enviada', answered: 'Respondida', pending: 'Pendiente', sentOk: 'Enviada. Te avisaremos cuando la federación responda.',
+    noMsgs: 'Aún no has enviado ninguna comunicación.', answer: 'Respuesta', answerOne: 'Respuesta (una sola; cierra la comunicación)', answerBtn: 'Responder y cerrar',
+    answeredOk: 'Respuesta enviada. La persona recibirá el aviso en el móvil y por correo.', waitAnswer: 'Pendiente de respuesta. Te avisaremos en el móvil y por correo.',
+    closed: 'comunicación cerrada', sentOn: 'Enviada el', answeredOn: 'Respondida el',
+    inbox: 'Comunicaciones recibidas', inboxSub: 'De todos los colectivos y personas usuarias', zones: 'Zonas por colectivo', zoneSub: 'Gestiones · Documentación',
+    zoneNote: 'Ves lo mismo que este colectivo, con permiso para modificarlo.', sendComm: 'Enviar comunicación', sendCommSub: 'Como hasta ahora',
+    all: 'Todas', allTypes: 'Todos los tipos', personUsers: 'Personas usuarias',
+    season: 'Temporada', folder: 'Carpeta', newFolder: 'Nueva carpeta', folderName: 'Nombre de la carpeta', rename: 'Cambiar nombre', delFolder: 'Borrar carpeta',
+    delFolderQ: '¿Borrar la carpeta y sus documentos de la app? (En Drive se conservan)', emptyFolder: 'Carpeta vacía.', noFolders: 'Todavía no hay documentación.',
+    addDoc: 'Añadir documento', fromDrive: 'Desde Google Drive', fromPc: 'Desde el ordenador', driveLink: 'Enlace de Drive', driveLinkPh: 'https://drive.google.com/file/d/…',
+    docName: 'Nombre del documento', disc: 'Disciplina', comp: 'Competición', compNat: 'Competición (calendario de natación)', sede: 'Sede',
+    manualComp: 'Esta disciplina aún no tiene calendario en la app: se escribe a mano.', notify: 'Avisar al colectivo (móvil + correo)',
+    publish: 'Publicar', cancel: 'Cancelar', published: 'Publicado', delDocQ: '¿Quitar el documento de la app? (En Drive se conserva)',
+    badLink: 'Ese enlace no es de un archivo de Drive.', needName: 'Escribe el nombre.', needFile: 'Elige el archivo.', pubOn: 'Publicado el',
+    driveNote: 'Se guarda solo el enlace: el documento sigue en Drive.', pcNote: 'Se sube a la carpeta App GIF-FGN de Drive.',
+    nat: '🏊 Natación', wp: '🤽 Waterpolo', art: '💃 Natación artística', sal: '🛟 Salvamento y socorrismo',
+    uploading: 'Subiendo…', noScript: 'Todavía no está conectada la aplicación web de Apps Script (ver GUIA).',
+    liqNew: 'Tramitar liquidación', liqNewSub: 'Gastos de desplazamiento y arbitraje', liqDone: 'Liquidaciones entregadas', liqDoneSub: 'Histórico y estado',
+    personal: 'Datos personales', fullName: 'Nombre y apellidos', dni: 'DNI', estamento: 'Estamento: Arbitral', calidad: 'En calidad de: Juez/a',
+    trip: 'Desplazamiento', prov: 'Provincia', loc: 'Localidad', motivo: 'Motivo del desplazamiento', perDay: 'Gastos por día', day: 'Día',
+    desde: 'Desde', hasta: 'Hasta', vuelta: 'Incluir la vuelta (ida y vuelta)', kmCalc: 'calculando km…', kmErr: 'No se ha podido calcular la distancia: escribe los km a mano.',
+    km: 'km', auto: 'Autopista', colec: 'Transporte colectivo', taxi: 'Taxi', aloj: 'Alojamiento', diet: 'Dietas', arb: 'Arbitraje', otros: 'Otros',
+    dayTotal: 'Total día', addDay: 'Añadir otro día', remove: 'Quitar', total: 'Total a liquidar',
+    just: 'Justificantes', justHelp: 'Tickets de autopista, aparcamiento, taxi, alojamiento… Llegan adjuntos al correo de la federación.',
+    photo: 'Hacer foto', file: 'Subir archivo', pay: 'Forma de pago', transfer: 'Transferencia bancaria', iban: 'Cuenta bancaria (IBAN)',
+    savePay: 'Guardar mi DNI y cuenta para la próxima vez', payNote: 'Solo lo ves tú y la administración de la GIF-FGN.',
+    sign: 'Firma', signHelp: 'Firma con el dedo dentro del recuadro', clear: 'Borrar', sendLiq: 'Enviar liquidación', sendHelp: 'El botón se activa cuando hay importe y firma.',
+    liqSent: 'Liquidación enviada. La administración la revisará.', making: 'Creando el PDF y enviando…', noLiqs: 'Aún no has enviado ninguna liquidación.',
+    st_pendiente: 'Pendiente', st_correccion: 'En corrección', st_aceptada: 'Aceptada', resent: 'Reenviada',
+    corrBanner: 'La administración ha corregido tu liquidación. Revisa los cambios marcados en amarillo, acéptalos y firma de nuevo para reenviarla.',
+    corrSend: 'Aceptar corrección, firmar y reenviar', acceptedBanner: 'Tu liquidación está aceptada.',
+    review: 'Revisar', accept: 'Aceptar', correct: 'Corregir y devolver', comment: 'Comentario para la persona', sendCorr: 'Enviar corrección',
+    acceptedOk: 'Aceptada. La persona recibirá el aviso.', corrOk: 'Corrección enviada: la persona debe aceptarla y firmar.',
+    pendings: 'Pendientes', accepteds: 'Aceptadas', viewPdf: 'Ver PDF', viewJust: 'Justificantes', noPending: 'No hay liquidaciones pendientes.',
+    noAccepted: 'No hay liquidaciones aceptadas.', number: 'Nº', needAmount: 'Añade algún importe.', needSign: 'Firma antes de enviar.',
+    needDni: 'Escribe el DNI.', needIban: 'Escribe la cuenta bancaria.', needPlace: 'Elige la localidad del desplazamiento.', onlyJudges: 'Esta sección es para el equipo arbitral.',
+    resentNote: 'Reenviada y firmada de nuevo tras la corrección.',
+  },
+};
+
+let C = null;           // contexto que pasa app.js
+export function initGestiones(ctx) { C = ctx; }
+const tt = (k) => L[C.S.lang][k] ?? k;
+const esc = (s) => C.esc(s);
+const eur = (n) => (Number(n) || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; };
+const colLabel = (r) => (r === 'usuario' ? tt('personUsers') : C.ROLE_LABELS[r]?.[C.S.lang] || r);
+const card = (href, icon, title, sub, badge = '') => `<a class="card mi-row" href="${href}"><span class="mi-ic">${icon}</span><span class="mi-t"><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${badge}<span class="mi-go">›</span></a>`;
+const hIntranet = (x) => C.href('intranet', C.S.lang, x);
+const hCons = (x) => C.href('consultas', C.S.lang, x);
+const hLiq = (x) => C.href('liquidaciones', C.S.lang, x);
+const back = (href) => `<a class="back" href="${href}">‹ ${C.t('back')}</a>`;
+const dayFmt = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+
+// ---------------------------------------------------------------------
+//  Archivos: imagen reducida, base64, subida por la aplicación web
+// ---------------------------------------------------------------------
+function blobToBase64(blob) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+}
+/** Foto → JPEG de 1600 px como máximo (baja resolución) */
+function shrinkImage(file, max = 1600, q = 0.78) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob((b) => resolve(b ? new File([b], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file), 'image/jpeg', q);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+function videoDuration(file) {
+  return new Promise((resolve) => {
+    const v = document.createElement('video'); v.preload = 'metadata';
+    v.onloadedmetadata = () => { URL.revokeObjectURL(v.src); resolve(v.duration); };
+    v.onerror = () => resolve(0);
+    v.src = URL.createObjectURL(file);
+  });
+}
+/** Prepara un archivo elegido: reduce fotos, comprueba vídeos */
+async function prepareFile(file) {
+  if (file.type.startsWith('image/')) file = await shrinkImage(file);
+  if (file.type.startsWith('video/')) {
+    const d = await videoDuration(file);
+    if (d > MAX_VIDEO + 1) throw new Error(tt('videoLong'));
+  }
+  if (file.size > MAX_MB * 1024 * 1024) throw new Error(tt('tooBig'));
+  return file;
+}
+/** Sube un archivo a Drive (vía Apps Script) → { id, nombre, mime } */
+async function upload(file, meta) {
+  const datos = await blobToBase64(file);
+  const r = await C.api.callScript('subir', { ...meta, nombre: file.name, mime: file.type || 'application/octet-stream', datos });
+  return { id: r.id, nombre: file.name, mime: file.type || '' };
+}
+const fileIcon = (m = '') => (m.startsWith('image/') ? '📷' : m.startsWith('video/') ? '🎬' : m.startsWith('audio/') ? '🎧' : m.includes('pdf') ? '📄' : '📎');
+
+/** Abre un archivo privado (liquidaciones y comunicaciones) a través de Apps Script */
+async function openPrivate(fileId, ref, title) {
+  try {
+    C.toast(C.t('loading'));
+    const r = await C.api.callScript('ver', { fileId, ref });
+    const bytes = Uint8Array.from(atob(r.datos), (c) => c.charCodeAt(0));
+    C.openBlob(new Blob([bytes], { type: r.mime }), title || r.nombre);
+  } catch (e) { C.toast(e.message || String(e), 'error'); }
+}
+
+// ---------------------------------------------------------------------
+//  INTRANET: portada, zonas de colectivo y documentación
+// ---------------------------------------------------------------------
+export async function viewIntranetV11(view, alive, extra, sendSection) {
+  const parts = String(extra || '').split('/').filter(Boolean);
+  const staff = C.isStaff();
+  const me = C.role();
+  // Rutas: '' · gestiones · docs[/carpeta] · zona/<rol>[/docs[/carpeta]] · recibidas · enviar
+  if (!parts.length) {
+    if (staff) {
+      view.innerHTML = C.header('intranet') + `<div class="mi-list">
+        ${card(hIntranet('enviar'), '📣', tt('sendComm'), tt('sendCommSub'))}
+        ${card(hCons('recibidas'), '📥', tt('inbox'), tt('inboxSub'), '<span class="mi-badge" id="inbox-n" hidden></span>')}
+        ${card(hLiq(''), '🧾', tt('liqs') + ' · ' + C.ROLE_LABELS.juez[C.S.lang], tt('pendings') + ' / ' + tt('accepteds'), '<span class="mi-badge" id="liq-n" hidden></span>')}
+      </div><h2>${tt('zones')}</h2><div class="mi-list">
+        ${COLECTIVOS.map((r) => card(hIntranet('zona/' + r), zoneIcon(r), C.ROLE_LABELS[r][C.S.lang], tt('zoneSub'))).join('')}
+      </div>`;
+      C.api.listConsultas().then((l) => { const n = l.filter((c) => c.estado !== 'respondida').length; const b = view.querySelector('#inbox-n'); if (b && n && alive()) { b.textContent = n; b.hidden = false; } }).catch(() => {});
+      C.api.listLiqs().then((l) => { const n = l.filter((c) => c.estado === 'pendiente').length; const b = view.querySelector('#liq-n'); if (b && n && alive()) { b.textContent = n; b.hidden = false; } }).catch(() => {});
+      return;
+    }
+    view.innerHTML = C.header('intranet') + `<p class="lead">${esc(C.t('intranetIntro'))}</p><div class="mi-list">
+      ${card(hIntranet('gestiones'), '🗂️', tt('gestiones'), me === 'juez' ? tt('gestionesSub') : tt('gestionesSubX'))}
+      ${card(hIntranet('docs'), '📚', tt('docs'), tt('docsSub'))}
+    </div>`;
+    return;
+  }
+  if (parts[0] === 'enviar' && staff) { view.innerHTML = back(hIntranet('')) + sendSection.html; sendSection.bind(view); return; }
+  if (parts[0] === 'gestiones') return viewGestiones(view, me, false);
+  if (parts[0] === 'docs') return viewDocs(view, alive, me, parts[1] || null, false);
+  if (parts[0] === 'zona' && staff && COLECTIVOS.includes(parts[1])) {
+    const col = parts[1];
+    if (parts[2] === 'docs') return viewDocs(view, alive, col, parts[3] || null, true);
+    if (parts[2] === 'gestiones') return viewGestiones(view, col, true);
+    view.innerHTML = back(hIntranet('')) + `<h1>${zoneIcon(col)} ${esc(C.ROLE_LABELS[col][C.S.lang])}</h1><p class="fine">${tt('zoneNote')}</p><div class="mi-list">
+      ${card(hIntranet(`zona/${col}/gestiones`), '🗂️', tt('gestiones'), col === 'juez' ? tt('gestionesSub') : tt('gestionesSubX'))}
+      ${card(hIntranet(`zona/${col}/docs`), '📚', tt('docs'), tt('docsSub'))}
+    </div>`;
+    return;
+  }
+  view.innerHTML = `<div class="card notice">${C.t('notFound')}</div>`;
+}
+const zoneIcon = (r) => ({ club: '🏢', tecnico: '🧑‍🏫', directivo: '👔', ctgn: '🏅', juez: '⚖️' }[r] || '👥');
+
+function viewGestiones(view, col, admin) {
+  const base = admin ? hIntranet('zona/' + col) : hIntranet('');
+  view.innerHTML = back(base) + `<h1>🗂️ ${tt('gestiones')}${admin ? ' · ' + esc(C.ROLE_LABELS[col][C.S.lang]) : ''}</h1><div class="mi-list">
+    ${col === 'juez' ? card(hLiq(''), '🧾', tt('liqs'), tt('liqsSub')) : ''}
+    ${card(admin ? hCons('recibidas/' + col) : hCons(''), '✉️', admin ? tt('inbox') : tt('contact'), admin ? colLabel(col) : tt('contactSub'))}
+  </div>`;
+}
+
+// ---------- Documentación ----------
+const SEASONS = () => { const cur = temporadaDe(); const y0 = 2026; const y = Number(cur.slice(0, 4)); const out = []; for (let i = y; i >= y0; i--) out.push(`${i}-${i + 1}`); return out; };
+async function viewDocs(view, alive, col, folderId, admin) {
+  const st = (C.S.docs ||= { temporada: temporadaDe() });
+  const base = admin ? `zona/${col}/docs` : 'docs';
+  const up = admin ? hIntranet('zona/' + col) : hIntranet('');
+  view.innerHTML = `<p class="muted">${C.t('loading')}</p>`;
+  let carpetas = []; let docs = [];
+  try {
+    [carpetas, docs] = await Promise.all([C.api.listCarpetas(st.temporada, col), C.api.listDocumentos(st.temporada, col)]);
+    // Primera vez: carpetas iniciales del equipo arbitral
+    if (admin && col === 'juez' && !carpetas.length && st.temporada === temporadaDe()) {
+      await C.api.addCarpeta({ temporada: st.temporada, colectivo: col, nombre_eu: 'Arautegiak eta erregelamenduak', nombre_es: 'Normativas y reglamentos', orden: 1, designaciones: false });
+      await C.api.addCarpeta({ temporada: st.temporada, colectivo: col, nombre_eu: 'Epaileen izendapenak', nombre_es: 'Designaciones arbitrales', orden: 2, designaciones: true });
+      carpetas = await C.api.listCarpetas(st.temporada, col);
+    }
+  } catch (e) { if (alive()) view.innerHTML = `<div class="card notice">${C.errMsg(e)}</div>`; return; }
+  if (!alive()) return;
+  carpetas.sort((a, b) => (a.orden || 0) - (b.orden || 0) || fname(a).localeCompare(fname(b)));
+  const seasonSel = `<label class="season-pick">${tt('season')}<select id="doc-season">${SEASONS().map((s) => `<option ${s === st.temporada ? 'selected' : ''}>${s}</option>`).join('')}</select></label>`;
+  const bindSeason = () => { const s = view.querySelector('#doc-season'); if (s) s.onchange = () => { st.temporada = s.value; location.hash = hIntranet(base); viewDocs(view, alive, col, null, admin); }; };
+
+  if (!folderId) {
+    view.innerHTML = back(up) + `<h1>📚 ${tt('docs')}${admin ? ' · ' + esc(C.ROLE_LABELS[col][C.S.lang]) : ''}</h1>${seasonSel}
+      <div class="mi-list">${carpetas.length ? carpetas.map((f) => {
+        const n = docs.filter((d) => d.carpeta === f.id).length;
+        return `<div class="folder-row">${card(hIntranet(`${base}/${f.id}`), f.designaciones ? '📋' : '📘', fname(f), `${n} ${C.S.lang === 'es' ? 'documento(s)' : 'dokumentu'}`)}
+          ${admin ? `<span class="folder-tools"><button class="icon-btn" data-f-ren="${esc(f.id)}" title="${tt('rename')}">✏️</button><button class="icon-btn" data-f-del="${esc(f.id)}" title="${tt('delFolder')}">🗑️</button></span>` : ''}</div>`;
+      }).join('') : `<p class="muted">${tt('noFolders')}</p>`}</div>
+      ${admin ? `<button class="btn secondary" id="f-new">＋ ${tt('newFolder')}</button><p class="fine">${C.S.lang === 'es' ? 'Cada 1 de octubre se empieza una temporada nueva.' : 'Urriaren 1ean denboraldi berria hasten da.'}</p>` : ''}`;
+    bindSeason();
+    if (admin) {
+      view.querySelector('#f-new').onclick = () => folderDialog(null, async (d) => {
+        await C.api.addCarpeta({ temporada: st.temporada, colectivo: col, ...d, orden: carpetas.length + 1 });
+        viewDocs(view, alive, col, null, admin);
+      });
+      view.querySelectorAll('[data-f-ren]').forEach((b) => { b.onclick = (e) => { e.preventDefault(); const f = carpetas.find((x) => x.id === b.dataset.fRen);
+        folderDialog(f, async (d) => { await C.api.updateCarpeta(f.id, d); viewDocs(view, alive, col, null, admin); }); }; });
+      view.querySelectorAll('[data-f-del]').forEach((b) => { b.onclick = async (e) => { e.preventDefault(); if (!confirm(tt('delFolderQ'))) return;
+        const f = b.dataset.fDel; for (const d of docs.filter((x) => x.carpeta === f)) await C.api.deleteDocumento(d.id);
+        await C.api.deleteCarpeta(f); viewDocs(view, alive, col, null, admin); }; });
+    }
+    return;
+  }
+  const f = carpetas.find((x) => x.id === folderId);
+  if (!f) { view.innerHTML = back(hIntranet(base)) + `<div class="card notice">${C.t('notFound')}</div>`; return; }
+  const mine = docs.filter((d) => d.carpeta === f.id).sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
+  const row = (d) => `<div class="idoc-row" data-doc="${esc(d.id)}">
+      <span class="doc-ic">${fileIcon(d.mime || 'pdf')}</span>
+      <span class="doc-t"><strong>${esc(d.nombre)}</strong><small>${d.designacion ? `${esc(tt(d.designacion.disc))} · ${esc(d.designacion.comp)} · <span class="sede-pill">${esc(d.designacion.sede)}</span>` : `${tt('pubOn')} ${C.fmtDate(d.fecha)}`}</small></span>
+      ${admin ? `<button class="icon-btn" data-d-del="${esc(d.id)}" aria-label="✕">✕</button>` : '<span class="mi-go">›</span>'}</div>`;
+  let list = '';
+  if (f.designaciones) {
+    const groups = {};
+    mine.forEach((d) => { const k = d.designacion ? `${d.designacion.fecha || ''}|${d.designacion.comp}` : '|—'; (groups[k] ||= []).push(d); });
+    list = Object.keys(groups).sort().reverse().map((k) => `<h3 class="grp-h">${esc(k.split('|')[1])}${k.split('|')[0] ? ` <small>${dayFmt(k.split('|')[0])}</small>` : ''}</h3>` +
+      groups[k].sort((a, b) => (a.designacion?.sede || '').localeCompare(b.designacion?.sede || '')).map(row).join('')).join('');
+  } else list = mine.map(row).join('');
+  view.innerHTML = back(hIntranet(base)) + `<h1>${f.designaciones ? '📋' : '📘'} ${esc(fname(f))}</h1><p class="fine">${tt('season')} ${esc(st.temporada)}</p>
+    ${admin ? `<button class="btn" id="d-add">＋ ${tt('addDoc')}</button>` : ''}
+    <div class="card idoc-list">${list || `<p class="muted">${tt('emptyFolder')}</p>`}</div>`;
+  view.querySelectorAll('[data-doc]').forEach((el) => { el.onclick = (e) => { if (e.target.closest('[data-d-del]')) return; const d = mine.find((x) => x.id === el.dataset.doc); C.openPdf(d.driveId, d.nombre); }; });
+  if (admin) {
+    view.querySelector('#d-add').onclick = () => docDialog(f, col, st.temporada, () => viewDocs(view, alive, col, folderId, admin));
+    view.querySelectorAll('[data-d-del]').forEach((b) => { b.onclick = async () => { if (!confirm(tt('delDocQ'))) return; await C.api.deleteDocumento(b.dataset.dDel); viewDocs(view, alive, col, folderId, admin); }; });
+  }
+}
+const fname = (f) => (C.S.lang === 'es' ? f.nombre_es || f.nombre_eu : f.nombre_eu || f.nombre_es) || '—';
+
+function modal(html) {
+  const m = document.createElement('div'); m.className = 'sheet-modal'; m.innerHTML = `<div class="sheet">${html}</div>`;
+  document.body.appendChild(m); m.addEventListener('click', (e) => { if (e.target === m) m.remove(); });
+  return m;
+}
+function folderDialog(f, save) {
+  const m = modal(`<h3>📁 ${f ? tt('rename') : tt('newFolder')}</h3><form class="form" id="fd">
+    <label>${tt('folderName')} (EU)<input name="eu" value="${esc(f?.nombre_eu || '')}" maxlength="80" required></label>
+    <label>${tt('folderName')} (ES)<input name="es" value="${esc(f?.nombre_es || '')}" maxlength="80" required></label>
+    <label class="check"><input type="checkbox" name="desig" ${f?.designaciones ? 'checked' : ''}> ${C.S.lang === 'es' ? 'Carpeta de designaciones (pide competición y sede)' : 'Izendapenen karpeta (txapelketa eta egoitza eskatzen ditu)'}</label>
+    <div class="actions"><button class="btn">${C.t('save')}</button><button type="button" class="btn secondary" data-x>${tt('cancel')}</button></div></form>`);
+  m.querySelector('[data-x]').onclick = () => m.remove();
+  m.querySelector('#fd').onsubmit = async (e) => {
+    e.preventDefault(); const fd = new FormData(e.target);
+    try { await save({ nombre_eu: fd.get('eu').trim(), nombre_es: fd.get('es').trim(), designaciones: !!fd.get('desig') }); m.remove(); C.toast(C.t('saved'), 'ok'); }
+    catch (err) { C.toast(C.errMsg(err), 'error'); }
+  };
+}
+const driveIdOf = (u) => { const m = String(u || '').match(/\/d\/([\w-]{20,})|[?&]id=([\w-]{20,})|^([\w-]{25,})$/); return m ? m[1] || m[2] || m[3] : null; };
+
+async function docDialog(f, col, temporada, done) {
+  let src = 'drive'; let comps = [];
+  if (f.designaciones) {
+    try {
+      const idx = await C.api.getCalendarIndex();
+      const cal = idx?.actual ? await C.api.getCalendar(idx.actual) : null;
+      const today = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+      comps = (cal?.competiciones || []).filter((c) => (c.fin || c.inicio) >= today).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    } catch (e) { console.warn(e); }
+  }
+  const compName = (c) => (C.S.lang === 'es' ? (c.nombre_es || C.nombreEs(c.nombre)) : String(c.nombre).split('\n')[0]);
+  const m = modal(`<h3>＋ ${tt('addDoc')} · ${esc(fname(f))}</h3><form class="form" id="dd">
+    <div class="chips"><button type="button" class="chip on" data-src="drive">📁 ${tt('fromDrive')}</button><button type="button" class="chip" data-src="pc">💻 ${tt('fromPc')}</button></div>
+    <label id="d-link">${tt('driveLink')}<input name="link" placeholder="${tt('driveLinkPh')}"></label>
+    <label id="d-file" hidden>${tt('file')}<input name="file" type="file"></label>
+    <p class="fine" id="d-note">${tt('driveNote')}</p>
+    <label>${tt('docName')}<input name="nombre" maxlength="140" required></label>
+    ${f.designaciones ? `<label>${tt('disc')}<select name="disc">${DISC.map((d) => `<option value="${d}">${tt(d)}</option>`).join('')}</select></label><div id="d-cs"></div>` : ''}
+    <label class="check"><input type="checkbox" name="avisar" checked> ${tt('notify')}</label>
+    <div class="actions"><button class="btn">${tt('publish')}</button><button type="button" class="btn secondary" data-x>${tt('cancel')}</button></div></form>`);
+  const form = m.querySelector('#dd');
+  m.querySelector('[data-x]').onclick = () => m.remove();
+  m.querySelectorAll('[data-src]').forEach((b) => { b.onclick = () => {
+    src = b.dataset.src; m.querySelectorAll('[data-src]').forEach((x) => x.classList.toggle('on', x === b));
+    m.querySelector('#d-link').hidden = src !== 'drive'; m.querySelector('#d-file').hidden = src !== 'pc';
+    m.querySelector('#d-note').textContent = src === 'drive' ? tt('driveNote') : tt('pcNote');
+  }; });
+  form.file.onchange = () => { if (!form.nombre.value && form.file.files[0]) form.nombre.value = form.file.files[0].name.replace(/\.\w+$/, ''); };
+  const drawCS = () => {
+    const box = m.querySelector('#d-cs'); if (!box) return;
+    if (form.disc.value === 'nat' && comps.length) {
+      box.innerHTML = `<label>${tt('compNat')}<select name="comp">${comps.map((c, i) => `<option value="${i}">${dayFmt(c.inicio)} · ${esc(compName(c))}</option>`).join('')}</select></label>
+        <label>${tt('sede')}<select name="sede"></select></label>`;
+      const fill = () => { const c = comps[form.comp.value]; const s = (c.sedes || []).map((x) => x.lugar).filter(Boolean); form.sede.innerHTML = (s.length ? s : ['—']).map((x) => `<option>${esc(x)}</option>`).join('');
+        if (!form.nombre.value || form.nombre.dataset.auto) { form.nombre.value = (C.S.lang === 'es' ? 'Designación ' : 'Izendapena ') + compName(c); form.nombre.dataset.auto = '1'; } };
+      form.comp.onchange = fill; fill();
+    } else {
+      box.innerHTML = `<label>${tt('comp')}<input name="compT" maxlength="140" required></label><label>${tt('sede')}<input name="sedeT" maxlength="80" required></label><p class="fine">${tt('manualComp')}</p>`;
+    }
+  };
+  if (f.designaciones) { form.disc.onchange = drawCS; drawCS(); }
+  form.nombre.oninput = () => { delete form.nombre.dataset.auto; };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector('.btn'); btn.disabled = true; btn.textContent = tt('uploading');
+    try {
+      const nombre = form.nombre.value.trim(); if (!nombre) throw new Error(tt('needName'));
+      let driveId; let mime = 'application/pdf';
+      if (src === 'drive') {
+        driveId = driveIdOf(form.link.value); if (!driveId) throw new Error(tt('badLink'));
+        await C.api.callScript('compartir', { fileId: driveId });
+      } else {
+        const file = form.file.files[0]; if (!file) throw new Error(tt('needFile'));
+        const r = await upload(file, { tipo: 'doc', colectivo: col, temporada, carpeta: f.nombre_es || f.nombre_eu });
+        driveId = r.id; mime = r.mime;
+      }
+      const d = { temporada, colectivo: col, carpeta: f.id, nombre, driveId, mime, notificado: !form.avisar.checked };
+      if (f.designaciones) {
+        const disc = form.disc.value;
+        if (disc === 'nat' && comps.length) { const c = comps[form.comp.value]; d.designacion = { disc, comp: compName(c), compId: c.id, fecha: c.inicio, sede: form.sede.value }; }
+        else d.designacion = { disc, comp: form.compT.value.trim(), sede: form.sedeT.value.trim(), fecha: '' };
+      }
+      await C.api.addDocumento(d);
+      m.remove(); C.toast(tt('published'), 'ok'); done();
+    } catch (err) { C.toast(err.message && !err.code ? err.message : C.errMsg(err), 'error'); btn.disabled = false; btn.textContent = tt('publish'); }
+  };
+}
+
+// ---------------------------------------------------------------------
+//  COMUNICACIÓN CON LA FEDERACIÓN (todas las personas)
+// ---------------------------------------------------------------------
+export async function viewConsultas(view, alive, extra) {
+  const parts = String(extra || '').split('/').filter(Boolean);
+  if (parts[0] === 'recibidas') return C.isStaff() ? viewInbox(view, alive, parts[1] || '') : (view.innerHTML = `<div class="card notice">🔒 ${C.t('noAccess')}</div>`);
+  if (parts[0] === 'nueva') return viewNewConsulta(view);
+  if (parts[0]) return viewConsulta(view, alive, parts[0]);
+  const up = C.role() === 'usuario' ? C.href('home', C.S.lang) : hIntranet('gestiones');
+  view.innerHTML = back(up) + `<h1>✉️ ${tt('contact')}</h1><p class="fine">${tt('contactSub')}</p>
+    <a class="btn" href="${hCons('nueva')}">✉️ ${tt('newMsg')}</a><h2>${tt('myMsgs')}</h2><div class="card" id="my-msgs"><p class="muted">${C.t('loading')}</p></div>`;
+  let list = [];
+  try { list = await C.api.listMyConsultas(C.S.user.uid); } catch (e) { console.error(e); }
+  if (!alive()) return;
+  list.sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
+  view.querySelector('#my-msgs').innerHTML = list.length ? list.map((c) => `<a class="msg-row" href="${hCons(c.id)}">
+      <span class="msg-t"><span class="tipo-tag">${esc(tt(c.tipo))}</span><span>${esc((c.texto || fileIcon((c.adjuntos || [])[0]?.mime) + ' …').slice(0, 80))}</span><small>${C.fmtDate(c.fecha)}</small></span>
+      <span class="st-pill ${c.estado === 'respondida' ? 'ok' : 'wait'}">${c.estado === 'respondida' ? tt('answered') : tt('sent')}</span></a>`).join('')
+    : `<p class="muted">${tt('noMsgs')}</p>`;
+}
+
+const DRAFT = { tipo: 'consulta', texto: '', files: [] };
+function viewNewConsulta(view) {
+  const P = C.S.profile;
+  view.innerHTML = back(hCons('')) + `<h1>✉️ ${tt('newMsg')}</h1>
+    <form class="card form" id="cons-form">
+      <p class="fine">${tt('from')}: <strong>${esc(C.fullName(P))}</strong> (${esc(colLabel(C.role()))})</p>
+      <fieldset><legend>${tt('type')}</legend><div class="chips">${TIPOS.map((k) => `<button type="button" class="chip ${DRAFT.tipo === k ? 'on' : ''}" data-tipo="${k}">${tt(k)}</button>`).join('')}</div></fieldset>
+      <label>${tt('msg')}<textarea name="texto" rows="6" maxlength="5000" placeholder="${tt('msgPh')}">${esc(DRAFT.texto)}</textarea></label>
+      <div class="tools3">
+        <button type="button" class="tool" id="c-dict"><b>🎙️</b>${tt('dictate')}</button>
+        <button type="button" class="tool" id="c-rec"><b>🎧</b><span>${tt('audio')}</span></button>
+        <label class="tool"><b>📷</b>${tt('media')}<input type="file" accept="image/*,video/*" id="c-media" hidden></label>
+      </div>
+      <div class="att-list" id="c-att"></div>
+      <p class="fine">${tt('lowRes')}</p>
+      <button class="btn" id="c-send">${tt('sendFed')}</button>
+    </form>`;
+  const form = view.querySelector('#cons-form');
+  const drawAtt = () => { view.querySelector('#c-att').innerHTML = DRAFT.files.map((f, i) => `<span class="att">${fileIcon(f.type)} ${esc(f.name.slice(0, 24))} <button type="button" data-rm="${i}" aria-label="✕">✕</button></span>`).join('');
+    view.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => { DRAFT.files.splice(+b.dataset.rm, 1); drawAtt(); }; }); };
+  drawAtt();
+  form.querySelectorAll('[data-tipo]').forEach((b) => { b.onclick = () => { DRAFT.tipo = b.dataset.tipo; form.querySelectorAll('[data-tipo]').forEach((x) => x.classList.toggle('on', x === b)); }; });
+  form.texto.oninput = () => { DRAFT.texto = form.texto.value; };
+  // Dictado (reconocimiento de voz del navegador)
+  view.querySelector('#c-dict').onclick = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return C.toast(tt('noDictate'), 'error');
+    const r = new SR(); r.lang = C.S.lang === 'es' ? 'es-ES' : 'eu-ES'; r.interimResults = false; r.continuous = false;
+    const btn = view.querySelector('#c-dict'); btn.classList.add('rec');
+    r.onresult = (ev) => { const txt = [...ev.results].map((x) => x[0].transcript).join(' '); form.texto.value = (form.texto.value + ' ' + txt).trim(); DRAFT.texto = form.texto.value; };
+    r.onend = () => btn.classList.remove('rec'); r.onerror = () => { btn.classList.remove('rec'); C.toast(tt('noDictate'), 'error'); };
+    C.toast(tt('listening')); r.start();
+  };
+  // Grabación de audio (máx. 3 minutos)
+  let rec = null; let timer = null;
+  view.querySelector('#c-rec').onclick = async () => {
+    const btn = view.querySelector('#c-rec');
+    if (rec) { rec.stop(); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const chunks = []; rec = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
+      rec.ondataavailable = (e) => chunks.push(e.data);
+      rec.onstop = () => {
+        clearInterval(timer); stream.getTracks().forEach((tr) => tr.stop());
+        const type = rec.mimeType || 'audio/webm'; const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+        DRAFT.files.push(new File(chunks, `audio-${Date.now()}.${ext}`, { type })); rec = null;
+        btn.classList.remove('rec'); btn.querySelector('span').textContent = tt('audio'); drawAtt();
+      };
+      rec.start(); let s = 0; btn.classList.add('rec');
+      timer = setInterval(() => { s++; btn.querySelector('span').textContent = `${tt('stop')} (${s}s)`; if (s >= MAX_AUDIO) rec?.stop(); }, 1000);
+    } catch (e) { C.toast(e.message || 'audio', 'error'); }
+  };
+  view.querySelector('#c-media').onchange = async (e) => {
+    for (const f of e.target.files) { try { DRAFT.files.push(await prepareFile(f)); } catch (err) { C.toast(err.message, 'error'); } }
+    e.target.value = ''; drawAtt();
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!DRAFT.texto.trim() && !DRAFT.files.length) return C.toast(C.S.lang === 'es' ? 'Escribe un mensaje o añade un archivo.' : 'Idatzi mezu bat edo gehitu fitxategi bat.', 'error');
+    const btn = view.querySelector('#c-send'); btn.disabled = true; btn.textContent = tt('uploading');
+    try {
+      const adjuntos = [];
+      for (const f of DRAFT.files) adjuntos.push(await upload(f, { tipo: 'consulta', colectivo: C.role() }));
+      await C.api.addConsulta({ uid: C.S.user.uid, nombre: C.fullName(C.S.profile), email: C.S.user.email, colectivo: C.role(), idioma: C.S.lang,
+        tipo: DRAFT.tipo, texto: DRAFT.texto.trim(), adjuntos });
+      DRAFT.texto = ''; DRAFT.files = []; DRAFT.tipo = 'consulta';
+      C.toast(tt('sentOk'), 'ok'); location.hash = hCons('');
+    } catch (err) { C.toast(err.message && !err.code ? err.message : C.errMsg(err), 'error'); btn.disabled = false; btn.textContent = tt('sendFed'); }
+  };
+}
+
+async function viewConsulta(view, alive, id) {
+  view.innerHTML = `<p class="muted">${C.t('loading')}</p>`;
+  let c = null; try { c = await C.api.getConsulta(id); } catch (e) { console.error(e); }
+  if (!alive()) return;
+  if (!c) { view.innerHTML = `<div class="card notice">${C.t('notFound')}</div>`; return; }
+  const staff = C.isStaff();
+  if (!staff && c.estado === 'respondida' && !c.leida) C.api.markConsultaLeida(id).then(() => { if (C.S.consCount) { C.S.consCount--; document.querySelectorAll('.contact-count').forEach((el) => { el.textContent = C.S.consCount; el.hidden = !C.S.consCount; }); } }).catch(() => {});
+  const atts = (c.adjuntos || []).map((a, i) => `<button class="att" data-att="${i}">${fileIcon(a.mime)} ${esc(a.nombre)}</button>`).join('');
+  view.innerHTML = back(staff ? hCons('recibidas') : hCons('')) + `<h1>${esc(tt(c.tipo))}${staff ? ' · ' + esc(c.nombre) : ''}</h1>
+    ${staff ? `<p class="fine">${esc(colLabel(c.colectivo))} · ${esc(c.email || '')}</p>` : ''}
+    <div class="bubble me">${c.texto ? `<p>${esc(c.texto).replace(/\n/g, '<br>')}</p>` : ''}${atts ? `<div class="att-list">${atts}</div>` : ''}<small>${tt('sentOn')} ${C.fmtDate(c.fecha)}</small></div>
+    ${c.estado === 'respondida'
+      ? `<div class="bubble fed"><strong>GIF-FGN</strong><p>${esc(c.respuesta).replace(/\n/g, '<br>')}</p><small>${tt('answeredOn')} ${C.fmtDate(c.fechaRespuesta)} · ${tt('closed')}</small></div>`
+      : staff ? `<form class="card form" id="ans"><label>${tt('answerOne')}<textarea name="r" rows="5" required maxlength="5000"></textarea></label><button class="btn">${tt('answerBtn')}</button></form>`
+        : `<p class="fine">⏳ ${tt('waitAnswer')}</p>`}`;
+  view.querySelectorAll('[data-att]').forEach((b) => { b.onclick = () => { const a = c.adjuntos[+b.dataset.att]; openPrivate(a.id, { col: 'consultas', id }, a.nombre); }; });
+  const f = view.querySelector('#ans');
+  if (f) f.onsubmit = async (e) => {
+    e.preventDefault(); const r = f.r.value.trim(); if (!r) return;
+    f.querySelector('.btn').disabled = true;
+    try { await C.api.answerConsulta(id, r, C.S.user.uid); C.toast(tt('answeredOk'), 'ok'); viewConsulta(view, alive, id); }
+    catch (err) { C.toast(C.errMsg(err), 'error'); f.querySelector('.btn').disabled = false; }
+  };
+}
+
+async function viewInbox(view, alive, colFilter) {
+  const st = (C.S.inbox ||= { estado: 'pend', tipo: '' });
+  view.innerHTML = `<p class="muted">${C.t('loading')}</p>`;
+  let list = []; try { list = await C.api.listConsultas(); } catch (e) { view.innerHTML = `<div class="card notice">${C.errMsg(e)}</div>`; return; }
+  if (!alive()) return;
+  const cols = ['usuario', ...COLECTIVOS];
+  const draw = () => {
+    const ls = list.filter((c) => (st.estado === 'pend' ? c.estado !== 'respondida' : c.estado === 'respondida') && (!colFilter || c.colectivo === colFilter) && (!st.tipo || c.tipo === st.tipo))
+      .sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
+    const nP = list.filter((c) => c.estado !== 'respondida' && (!colFilter || c.colectivo === colFilter)).length;
+    view.innerHTML = back(colFilter ? hIntranet(`zona/${colFilter}/gestiones`) : hIntranet('')) + `<h1>📥 ${tt('inbox')}${colFilter ? ' · ' + esc(colLabel(colFilter)) : ''}</h1>
+      <div class="seg"><button data-e="pend" class="${st.estado === 'pend' ? 'on' : ''}">${tt('pending')} ${nP ? `(${nP})` : ''}</button><button data-e="ok" class="${st.estado === 'ok' ? 'on' : ''}">${tt('answered')}</button></div>
+      <div class="filters-row">
+        ${colFilter ? '' : `<select id="i-col"><option value="">${tt('all')}</option>${cols.map((r) => `<option value="${r}">${esc(colLabel(r))}</option>`).join('')}</select>`}
+        <select id="i-tipo"><option value="">${tt('allTypes')}</option>${TIPOS.map((k) => `<option value="${k}" ${st.tipo === k ? 'selected' : ''}>${tt(k)}</option>`).join('')}</select>
+      </div>
+      <div class="card">${ls.length ? ls.map((c) => `<a class="msg-row" href="${hCons(c.id)}">
+        <span class="msg-t"><span class="tipo-tag">${esc(tt(c.tipo))} · ${esc(colLabel(c.colectivo))}</span><strong>${esc(c.nombre)}</strong><small>${esc((c.texto || '📎').slice(0, 70))} · ${C.fmtDate(c.fecha)}</small></span>
+        <span class="st-pill ${c.estado === 'respondida' ? 'ok' : 'wait'}">${c.estado === 'respondida' ? tt('answered') : tt('pending')}</span></a>`).join('') : `<p class="muted">—</p>`}</div>`;
+    view.querySelectorAll('[data-e]').forEach((b) => { b.onclick = () => { st.estado = b.dataset.e; draw(); }; });
+    const ic = view.querySelector('#i-col'); if (ic) { ic.value = st.col || ''; ic.onchange = () => { st.col = ic.value; colFilter = ic.value; draw(); }; }
+    view.querySelector('#i-tipo').onchange = (e) => { st.tipo = e.target.value; draw(); };
+  };
+  if (!colFilter && st.col) colFilter = st.col;
+  draw();
+}
+
+// ---------------------------------------------------------------------
+//  LIQUIDACIÓN DE GASTOS DEL EQUIPO ARBITRAL
+// ---------------------------------------------------------------------
+const PROVS = Object.keys(LOCALIDADES);
+const ALL_LOCS = [...new Set(Object.values(LOCALIDADES).flat())].sort((a, b) => a.localeCompare(b, 'es'));
+const draftKey = () => 'gif-liq-' + C.S.user.uid;
+const newDay = (prev) => ({ fecha: new Date().toISOString().slice(0, 10), desde: prev?.desde || '', vuelta: true, kmIda: 0, km: 0, auto: 0, colec: 0, taxi: 0, aloj: 0, diet: 0, arb: 0, otros: 0 });
+const dayTotal = (d) => d.km * KM_EUR + CONCEPTOS.reduce((s, k) => s + num(d[k]), 0);
+const liqTotal = (days) => Math.round(days.reduce((s, d) => s + dayTotal(d), 0) * 100) / 100;
+
+export async function viewLiquidaciones(view, alive, extra) {
+  const staff = C.isStaff();
+  if (!staff && C.role() !== 'juez') { view.innerHTML = `<div class="card notice">🔒 ${tt('onlyJudges')}</div>`; return; }
+  const parts = String(extra || '').split('/').filter(Boolean);
+  if (parts[0] === 'nueva' && !staff) return liqForm(view, null);
+  if (parts[0] === 'entregadas' && !staff) return liqHistory(view, alive);
+  if (parts[0]) return liqDetail(view, alive, parts[0]);
+  if (staff) return liqAdminList(view, alive);
+  view.innerHTML = back(hIntranet('gestiones')) + `<h1>🧾 ${tt('liqs')}</h1><div class="mi-list">
+    ${card(hLiq('nueva'), '🧾', tt('liqNew'), tt('liqNewSub'))}
+    ${card(hLiq('entregadas'), '📂', tt('liqDone'), tt('liqDoneSub'), '<span class="mi-badge" id="corr-n" hidden></span>')}</div>`;
+  C.api.listMyLiqs(C.S.user.uid).then((l) => { const n = l.filter((x) => x.estado === 'correccion').length; const b = view.querySelector('#corr-n'); if (b && n && alive()) { b.textContent = n; b.hidden = false; } }).catch(() => {});
+}
+
+const stPill = (l) => `<span class="st-pill ${l.estado === 'aceptada' ? 'ok' : l.estado === 'correccion' ? 'bad' : 'wait'}">${tt('st_' + l.estado)}</span>`;
+async function liqHistory(view, alive) {
+  view.innerHTML = back(hLiq('')) + `<h1>📂 ${tt('liqDone')}</h1><div class="card" id="lh"><p class="muted">${C.t('loading')}</p></div>`;
+  let list = []; try { list = await C.api.listMyLiqs(C.S.user.uid); } catch (e) { console.error(e); }
+  if (!alive()) return;
+  list.sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
+  view.querySelector('#lh').innerHTML = list.length ? list.map((l) => `<a class="msg-row" href="${hLiq(l.id)}">
+    <span class="msg-t"><strong>${esc(l.motivo)}</strong><small>${tt('number')} ${esc(l.numero)} · ${esc(l.lugar?.loc || '')} · ${l.dias.length} ${C.S.lang === 'es' ? 'día(s)' : 'egun'} · ${eur(l.total)}</small></span>${stPill(l)}</a>`).join('')
+    : `<p class="muted">${tt('noLiqs')}</p>`;
+}
+
+async function liqAdminList(view, alive) {
+  const st = (C.S.liqAdm ||= { tab: 'p' });
+  view.innerHTML = `<p class="muted">${C.t('loading')}</p>`;
+  let list = []; try { list = await C.api.listLiqs(); } catch (e) { view.innerHTML = `<div class="card notice">${C.errMsg(e)}</div>`; return; }
+  if (!alive()) return;
+  const draw = () => {
+    const ls = list.filter((l) => (st.tab === 'p' ? l.estado !== 'aceptada' : l.estado === 'aceptada')).sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
+    const nP = list.filter((l) => l.estado === 'pendiente').length;
+    view.innerHTML = back(hIntranet('zona/juez/gestiones')) + `<h1>🧾 ${tt('liqs')}</h1>
+      <div class="seg"><button data-t="p" class="${st.tab === 'p' ? 'on' : ''}">${tt('pendings')} ${nP ? `(${nP})` : ''}</button><button data-t="a" class="${st.tab === 'a' ? 'on' : ''}">${tt('accepteds')}</button></div>
+      <div class="card">${ls.length ? ls.map((l) => `<a class="msg-row" href="${hLiq(l.id)}"><span class="msg-t"><strong>${esc(l.nombre)}</strong>${l.reenviada && l.estado === 'pendiente' ? ` <span class="tipo-tag">${tt('resent')}</span>` : ''}
+        <small>${tt('number')} ${esc(l.numero)} · ${esc(l.motivo)} · ${eur(l.total)} · ${C.fmtDate(l.fecha)}</small></span>${stPill(l)}</a>`).join('')
+        : `<p class="muted">${st.tab === 'p' ? tt('noPending') : tt('noAccepted')}</p>`}</div>`;
+    view.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { st.tab = b.dataset.t; draw(); }; });
+  };
+  draw();
+}
+
+/** Formulario (nuevo o reenvío tras corrección) */
+function liqForm(view, existing) {
+  const P = C.S.profile; const pay = P.datosPago || {};
+  let D;
+  if (existing) D = { ...JSON.parse(JSON.stringify(existing)), prov: existing.lugar?.prov || 'Gipuzkoa', loc: existing.lugar?.loc || '', guardar: true, files: [] };
+  else {
+    try { D = JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch { D = null; }
+    D = D || { prov: 'Gipuzkoa', loc: '', motivo: '', dias: [newDay()], dni: pay.dni || '', iban: pay.iban || '', guardar: true };
+    D.files = [];
+  }
+  const corr = existing?.correccion?.cambios || {};
+  const saveDraft = () => { if (existing) return; const { files, ...rest } = D; try { localStorage.setItem(draftKey(), JSON.stringify(rest)); } catch {} };
+  const locs = () => LOCALIDADES[D.prov] || [];
+  view.innerHTML = back(existing ? hLiq(existing.id) : hLiq('')) + `<h1>🧾 ${tt('liqNew')}</h1>
+    ${existing ? `<div class="notice card warn">✏️ ${tt('corrBanner')}${existing.correccion?.comentario ? `<br><em>“${esc(existing.correccion.comentario)}”</em>` : ''}</div>` : ''}
+    <form id="liq" class="liq-form" autocomplete="off">
+      <section class="card form"><h3>${tt('personal')}</h3>
+        <label>${tt('fullName')}<input value="${esc(C.fullName(P))}" disabled></label>
+        <label>${tt('dni')}<input name="dni" value="${esc(D.dni)}" maxlength="12" placeholder="12345678Z" required></label>
+        <p class="pills"><span>${tt('estamento')}</span><span>${tt('calidad')}</span></p></section>
+      <section class="card form"><h3>${tt('trip')}</h3>
+        <div class="two"><label>${tt('prov')}<select name="prov">${PROVS.map((p) => `<option ${p === D.prov ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
+        <label>${tt('loc')}<select name="loc"></select></label></div>
+        <label>${tt('motivo')}<input name="motivo" value="${esc(D.motivo)}" maxlength="140" required></label></section>
+      <section class="card form"><h3>${tt('perDay')}</h3><div id="days"></div>
+        <button type="button" class="btn secondary add-day" id="add-day">＋ ${tt('addDay')}</button></section>
+      <div class="total-band"><span>${tt('total')}</span><b id="gt">0,00 €</b></div>
+      <section class="card form"><h3>${tt('just')}</h3><p class="fine">${tt('justHelp')}</p>
+        <div class="two"><label class="btn small turq file-btn">📷 ${tt('photo')}<input type="file" accept="image/*" capture="environment" id="j-cam" hidden></label>
+        <label class="btn small secondary file-btn">📎 ${tt('file')}<input type="file" accept="image/*,application/pdf" multiple id="j-file" hidden></label></div>
+        <div class="att-list" id="j-list"></div>${existing?.justificantes?.length ? `<p class="fine">+ ${existing.justificantes.length} ${tt('just').toLowerCase()}</p>` : ''}</section>
+      <section class="card form"><h3>${tt('pay')}</h3><p class="pills"><span>${tt('transfer')}</span></p>
+        <label>${tt('iban')}<input name="iban" value="${esc(D.iban)}" maxlength="34" placeholder="ES00 0000 0000 0000 0000 0000" required></label>
+        <label class="check"><input type="checkbox" name="guardar" ${D.guardar !== false ? 'checked' : ''}> ${tt('savePay')}</label>
+        <p class="fine">${tt('payNote')}</p></section>
+      <section class="card form"><h3>${tt('sign')}</h3><canvas class="sig" id="sig"></canvas>
+        <div class="sig-bar"><span>${tt('signHelp')}</span><button type="button" class="link" id="sig-clear">${tt('clear')}</button></div></section>
+      <button class="btn" id="liq-send" disabled>${existing ? tt('corrSend') : tt('sendLiq')}</button><p class="fine center">${tt('sendHelp')}</p>
+    </form>`;
+  const form = view.querySelector('#liq');
+  const fillLocs = () => { form.loc.innerHTML = `<option value="">—</option>` + locs().map((l) => `<option ${l === D.loc ? 'selected' : ''}>${esc(l)}</option>`).join(''); };
+  fillLocs();
+  let signed = false;
+  const check = () => { view.querySelector('#gt').textContent = eur(liqTotal(D.dias)); view.querySelector('#liq-send').disabled = !(signed && liqTotal(D.dias) > 0); };
+  const kmTimers = {};
+  const calcKm = (i) => {
+    const d = D.dias[i]; if (!d.desde || !D.loc) return;
+    clearTimeout(kmTimers[i]);
+    kmTimers[i] = setTimeout(async () => {
+      const out = view.querySelector(`[data-kmres="${i}"]`); if (out) out.textContent = '🗺️ ' + tt('kmCalc');
+      try {
+        const r = await C.api.callScript('km', { origen: `${d.desde}, ${provOf(d.desde)}`, destino: `${D.loc}, ${D.prov}` });
+        d.kmIda = Math.round(r.km); d.km = d.vuelta ? d.kmIda * 2 : d.kmIda; drawDays(); saveDraft();
+      } catch (e) { console.warn(e); if (out) out.textContent = '⚠️ ' + tt('kmErr'); }
+    }, 300);
+  };
+  const conc = (d, i, k) => {
+    const was = corr[i]?.[k];
+    return `<label class="${was !== undefined ? 'changed' : ''}">${tt(k)}${was !== undefined ? ` <s>${eur(was)}</s>` : ''}<span class="eur"><input inputmode="decimal" data-i="${i}" data-k="${k}" value="${num(d[k]) || ''}" placeholder="0"></span></label>`;
+  };
+  function drawDays() {
+    view.querySelector('#days').innerHTML = D.dias.map((d, i) => `<div class="day-card">
+      <div class="day-h"><b>${tt('day')} ${i + 1}</b><input type="date" data-i="${i}" data-k="fecha" value="${esc(d.fecha)}">${D.dias.length > 1 ? `<button type="button" class="link danger" data-rm="${i}">${tt('remove')}</button>` : ''}</div>
+      <div class="km-box">
+        <div class="two"><label>${tt('desde')}<input list="all-locs" data-i="${i}" data-k="desde" value="${esc(d.desde)}" placeholder="—"></label><label>${tt('hasta')}<input value="${esc(D.loc || '—')}" disabled></label></div>
+        <label class="check"><input type="checkbox" data-i="${i}" data-k="vuelta" ${d.vuelta ? 'checked' : ''}> ${tt('vuelta')}</label>
+        <div class="km-row ${corr[i]?.km !== undefined ? 'changed' : ''}"><span data-kmres="${i}">🗺️</span><input inputmode="decimal" class="km-in" data-i="${i}" data-k="km" value="${d.km || ''}" placeholder="0"> ${tt('km')} × 0,25 € = <b>${eur(d.km * KM_EUR)}</b>${corr[i]?.km !== undefined ? ` <s>${corr[i].km} km</s>` : ''}</div>
+      </div>
+      <div class="conc-grid">${CONCEPTOS.map((k) => conc(d, i, k)).join('')}</div>
+      <div class="day-total">${tt('dayTotal')}: <b>${eur(dayTotal(d))}</b></div></div>`).join('') + `<datalist id="all-locs">${ALL_LOCS.map((l) => `<option value="${esc(l)}">`).join('')}</datalist>`;
+    check();
+  }
+  drawDays();
+  view.querySelector('#days').addEventListener('change', (e) => {
+    const el = e.target; const i = +el.dataset.i; const k = el.dataset.k; if (k === undefined || !D.dias[i]) return;
+    const d = D.dias[i];
+    if (k === 'vuelta') { d.vuelta = el.checked; d.km = d.kmIda ? (d.vuelta ? d.kmIda * 2 : d.kmIda) : d.km; }
+    else if (k === 'desde') { d.desde = el.value.trim(); calcKm(i); }
+    else if (k === 'fecha') d.fecha = el.value;
+    else if (k === 'km') { d.km = num(el.value); d.kmIda = 0; }
+    else d[k] = num(el.value);
+    drawDays(); saveDraft();
+  });
+  view.querySelector('#days').addEventListener('input', (e) => {
+    const el = e.target; const i = +el.dataset.i; const k = el.dataset.k;
+    if (CONCEPTOS.includes(k) || k === 'km') { D.dias[i][k] = num(el.value); view.querySelector('#gt').textContent = eur(liqTotal(D.dias)); check(); }
+  });
+  view.querySelector('#days').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; D.dias.splice(+b.dataset.rm, 1); drawDays(); saveDraft(); });
+  view.querySelector('#add-day').onclick = () => { const last = D.dias[D.dias.length - 1]; const nd = newDay(last);
+    if (last?.fecha) { const x = new Date(last.fecha); x.setDate(x.getDate() + 1); nd.fecha = x.toISOString().slice(0, 10); }
+    D.dias.push(nd); drawDays(); calcKm(D.dias.length - 1); saveDraft(); };
+  form.prov.onchange = () => { D.prov = form.prov.value; D.loc = ''; fillLocs(); drawDays(); saveDraft(); };
+  form.loc.onchange = () => { D.loc = form.loc.value; D.dias.forEach((_, i) => calcKm(i)); drawDays(); saveDraft(); };
+  ['dni', 'iban', 'motivo'].forEach((k) => { form[k].oninput = () => { D[k] = form[k].value; saveDraft(); }; });
+  form.guardar.onchange = () => { D.guardar = form.guardar.checked; saveDraft(); };
+  // justificantes
+  const drawJ = () => { view.querySelector('#j-list').innerHTML = D.files.map((f, i) => `<span class="att">${fileIcon(f.type)} ${esc(f.name.slice(0, 22))} <button type="button" data-jrm="${i}">✕</button></span>`).join('');
+    view.querySelectorAll('[data-jrm]').forEach((b) => { b.onclick = () => { D.files.splice(+b.dataset.jrm, 1); drawJ(); }; }); };
+  const addJ = async (e) => { for (const f of e.target.files) { try { D.files.push(await prepareFile(f)); } catch (err) { C.toast(err.message, 'error'); } } e.target.value = ''; drawJ(); };
+  view.querySelector('#j-cam').onchange = addJ; view.querySelector('#j-file').onchange = addJ;
+  // firma
+  const sig = signaturePad(view.querySelector('#sig'), () => { signed = true; check(); });
+  view.querySelector('#sig-clear').onclick = () => { sig.clear(); signed = false; check(); };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    D.dni = form.dni.value.trim().toUpperCase(); D.iban = form.iban.value.replace(/\s+/g, ' ').trim().toUpperCase(); D.motivo = form.motivo.value.trim();
+    if (!D.dni) return C.toast(tt('needDni'), 'error');
+    if (!D.loc) return C.toast(tt('needPlace'), 'error');
+    if (!D.iban) return C.toast(tt('needIban'), 'error');
+    if (!liqTotal(D.dias)) return C.toast(tt('needAmount'), 'error');
+    if (!signed) return C.toast(tt('needSign'), 'error');
+    const btn = view.querySelector('#liq-send'); btn.disabled = true; btn.textContent = tt('making');
+    try {
+      const year = new Date().getFullYear();
+      const numero = existing ? existing.numero : await C.api.nextLiqNumber(year);
+      const dias = D.dias.map((d) => ({ fecha: d.fecha, desde: d.desde, vuelta: !!d.vuelta, km: num(d.km), ...Object.fromEntries(CONCEPTOS.map((k) => [k, num(d[k])])) }));
+      const liq = { numero, uid: C.S.user.uid, nombre: C.fullName(P), email: C.S.user.email, dni: D.dni, iban: D.iban,
+        lugar: { prov: D.prov, loc: D.loc }, motivo: D.motivo, dias, total: liqTotal(dias) };
+      const pdf = await buildLiqPdf(liq, sig.toPng(), (existing?.justificantes?.length || 0) + D.files.length);
+      const pdfFile = new File([pdf], `Liquidacion-${numero}-${C.fullName(P).replace(/[^\wÀ-ÿ]+/g, '_')}.pdf`, { type: 'application/pdf' });
+      const up = await upload(pdfFile, { tipo: 'liq', numero });
+      const just = existing?.justificantes ? [...existing.justificantes] : [];
+      for (const f of D.files) just.push(await upload(f, { tipo: 'liqjust', numero }));
+      if (D.guardar) { const datosPago = { dni: D.dni, iban: D.iban }; await C.api.saveMyPayData(C.S.user.uid, datosPago); C.S.profile.datosPago = datosPago; }
+      if (existing) await C.api.resendLiq(existing.id, { ...liq, pdfId: up.id, justificantes: just });
+      else { await C.api.addLiq({ ...liq, pdfId: up.id, justificantes: just }); try { localStorage.removeItem(draftKey()); } catch {} }
+      C.toast(tt('liqSent'), 'ok'); location.hash = hLiq('entregadas');
+    } catch (err) { console.error(err); C.toast(err.message && !err.code ? err.message : C.errMsg(err), 'error'); btn.disabled = false; btn.textContent = existing ? tt('corrSend') : tt('sendLiq'); }
+  };
+}
+const provOf = (loc) => PROVS.find((p) => LOCALIDADES[p].includes(loc)) || '';
+
+function signaturePad(canvas, onDraw) {
+  const ctx = canvas.getContext('2d'); let drawing = false; let has = false;
+  const size = () => { const r = canvas.getBoundingClientRect(); canvas.width = r.width * 2; canvas.height = r.height * 2; ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.strokeStyle = '#0b2f5b'; };
+  requestAnimationFrame(size);
+  const pos = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  canvas.addEventListener('pointerdown', (e) => { drawing = true; canvas.setPointerCapture(e.pointerId); const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); });
+  canvas.addEventListener('pointermove', (e) => { if (!drawing) return; const [x, y] = pos(e); ctx.lineTo(x, y); ctx.stroke(); if (!has) { has = true; onDraw(); } });
+  canvas.addEventListener('pointerup', () => { drawing = false; });
+  return { clear: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); has = false; }, toPng: () => canvas.toDataURL('image/png') };
+}
+
+async function liqDetail(view, alive, id) {
+  view.innerHTML = `<p class="muted">${C.t('loading')}</p>`;
+  let l = null; try { l = await C.api.getLiq(id); } catch (e) { console.error(e); }
+  if (!alive()) return;
+  if (!l) { view.innerHTML = `<div class="card notice">${C.t('notFound')}</div>`; return; }
+  const staff = C.isStaff();
+  if (!staff && l.estado === 'correccion') return liqForm(view, l);
+  const ref = { col: 'liquidaciones', id };
+  const table = (edit) => l.dias.map((d, i) => `<div class="day-card"><div class="day-h"><b>${tt('day')} ${i + 1}</b> <span class="fine">${dayFmt(d.fecha)} · ${esc(d.desde || '')} → ${esc(l.lugar?.loc || '')}${d.vuelta ? ' ⇄' : ''}</span></div>
+    <div class="conc-grid">${['km', ...CONCEPTOS].map((k) => `<label>${k === 'km' ? tt('km') : tt(k)}${edit ? `<input inputmode="decimal" data-i="${i}" data-k="${k}" value="${d[k] || 0}">` : `<span>${k === 'km' ? `${d.km} km · ${eur(d.km * KM_EUR)}` : eur(d[k])}</span>`}</label>`).join('')}</div>
+    <div class="day-total">${tt('dayTotal')}: <b>${eur(dayTotal(d))}</b></div></div>`).join('');
+  view.innerHTML = back(staff ? hLiq('') : hLiq('entregadas')) + `<h1>🧾 ${tt('number')} ${esc(l.numero)}</h1>
+    ${l.estado === 'aceptada' && !staff ? `<div class="notice card ok">✅ ${tt('acceptedBanner')}</div>` : ''}
+    <section class="card"><p><strong>${esc(l.nombre)}</strong> · ${tt('dni')} ${esc(l.dni)} ${stPill(l)}</p>
+      <p>${esc(l.lugar?.loc || '')} (${esc(l.lugar?.prov || '')}) · ${esc(l.motivo)}</p>
+      <p class="fine">${C.fmtDate(l.fecha)}${l.reenviada ? ' · ' + tt('resentNote') : ''}</p>
+      <p class="fine">${tt('iban')}: ${esc(l.iban)}</p></section>
+    <div id="lt">${table(false)}</div>
+    <div class="total-band"><span>${tt('total')}</span><b>${eur(l.total)}</b></div>
+    <section class="card"><button class="btn small secondary" id="v-pdf">📄 ${tt('viewPdf')}</button>
+      ${(l.justificantes || []).map((j, i) => `<button class="btn small secondary" data-j="${i}">${fileIcon(j.mime)} ${esc(j.nombre.slice(0, 20))}</button>`).join('')}</section>
+    ${staff && l.estado === 'pendiente' ? `<div id="adm-act"><button class="btn ok" id="l-ok">✔ ${tt('accept')}</button><button class="btn warn" id="l-corr">✏️ ${tt('correct')}</button></div>` : ''}`;
+  view.querySelector('#v-pdf').onclick = () => openPrivate(l.pdfId, ref, `${tt('number')} ${l.numero}`);
+  view.querySelectorAll('[data-j]').forEach((b) => { b.onclick = () => { const j = l.justificantes[+b.dataset.j]; openPrivate(j.id, ref, j.nombre); }; });
+  if (staff && l.estado === 'pendiente') {
+    view.querySelector('#l-ok').onclick = async (e) => { e.target.disabled = true; try { await C.api.acceptLiq(id, C.S.user.uid); C.toast(tt('acceptedOk'), 'ok'); location.hash = hLiq(''); } catch (err) { C.toast(C.errMsg(err), 'error'); e.target.disabled = false; } };
+    view.querySelector('#l-corr').onclick = () => {
+      view.querySelector('#lt').innerHTML = table(true);
+      view.querySelector('#adm-act').innerHTML = `<form class="card form" id="corr"><label>${tt('comment')}<textarea name="c" rows="3" maxlength="1000"></textarea></label><button class="btn warn">${tt('sendCorr')}</button></form>`;
+      view.querySelector('#corr').onsubmit = async (ev) => {
+        ev.preventDefault();
+        const cambios = {}; const dias = JSON.parse(JSON.stringify(l.dias));
+        view.querySelectorAll('#lt input[data-k]').forEach((inp) => { const i = +inp.dataset.i; const k = inp.dataset.k; const v = num(inp.value);
+          if (v !== num(dias[i][k])) { (cambios[i] ||= {})[k] = num(dias[i][k]); dias[i][k] = v; } });
+        try { await C.api.correctLiq(id, { dias, total: liqTotal(dias), correccion: { cambios, comentario: ev.target.c.value.trim() } }, C.S.user.uid);
+          C.toast(tt('corrOk'), 'ok'); location.hash = hLiq(''); } catch (err) { C.toast(C.errMsg(err), 'error'); }
+      };
+    };
+  }
+}
+
+// ---------------------------------------------------------------------
+//  PDF de la liquidación con el diseño de la GIF-FGN (pdf-lib, en el dispositivo)
+// ---------------------------------------------------------------------
+async function buildLiqPdf(l, firmaPng, nJust) {
+  const { PDFDocument, StandardFonts, rgb } = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
+  const doc = await PDFDocument.create();
+  const F = await doc.embedFont(StandardFonts.Helvetica); const B = await doc.embedFont(StandardFonts.HelveticaBold);
+  const azul = rgb(11 / 255, 47 / 255, 91 / 255); const agua = rgb(10 / 255, 127 / 255, 193 / 255); const turq = rgb(60 / 255, 188 / 255, 180 / 255);
+  const gris = rgb(0.36, 0.42, 0.49); const claro = rgb(0.9, 0.96, 0.98); const linea = rgb(0.89, 0.91, 0.94); const blanco = rgb(1, 1, 1);
+  const safe = (s) => String(s ?? '').replace(/[^\x20-\x7E\xA0-\xFF€–—‘’“”•…]/g, '?');
+  let logo = null;
+  try { logo = await doc.embedPng(await (await fetch('logo-gif-completo.png')).arrayBuffer()); } catch (e) { console.warn(e); }
+  const firma = firmaPng ? await doc.embedPng(firmaPng) : null;
+  const W = 595.28; const H = 841.89; const M = 40;
+  const money = (n) => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
+  const text = (p, s, x, y, o = {}) => { const f = o.bold ? B : F; const size = o.size || 9; let str = safe(s);
+    if (o.max) while (str.length > 1 && f.widthOfTextAtSize(str, size) > o.max) str = str.slice(0, -2) + '…';
+    const w = f.widthOfTextAtSize(str, size); p.drawText(str, { x: o.right ? x - w : o.center ? x - w / 2 : x, y, size, font: f, color: o.color || rgb(0.11, 0.15, 0.2) }); };
+  const head = (p) => {
+    if (logo) { const h = 58; p.drawImage(logo, { x: M, y: H - M - h, width: h * logo.width / logo.height, height: h }); }
+    text(p, 'GASTUEN LIKIDAZIOA', W - M, H - M - 18, { right: true, bold: true, size: 16, color: azul });
+    text(p, 'LIQUIDACIÓN DE GASTOS', W - M, H - M - 33, { right: true, bold: true, size: 10, color: agua });
+    text(p, `Zk. / Nº ${l.numero} · ${new Date().toLocaleDateString('es-ES')}`, W - M, H - M - 47, { right: true, size: 8, color: gris });
+    p.drawRectangle({ x: M, y: H - M - 70, width: W - 2 * M, height: 3, color: turq });
+  };
+  let page = doc.addPage([W, H]); head(page);
+  let y = H - M - 92;
+  const field = (lab, val, x, w) => { text(page, lab, x, y, { size: 6.5, color: gris }); text(page, val, x, y - 12, { bold: true, size: 9, max: w - 6 }); };
+  const cw = (W - 2 * M) / 4;
+  field('IZEN-ABIZENAK / NOMBRE Y APELLIDOS', l.nombre, M, cw * 2); field('NAN / DNI', l.dni, M + cw * 2, cw); field('ESTAMENTUA / ESTAMENTO', 'Arbitrala / Arbitral', M + cw * 3, cw);
+  y -= 30;
+  field('KALITATEAN / EN CALIDAD DE', 'Epailea / Juez/a', M, cw); field('LEKUA / LUGAR', `${l.lugar.loc} (${l.lugar.prov})`, M + cw, cw); field('ARRAZOIA / MOTIVO', l.motivo, M + cw * 2, cw * 2);
+  y -= 34;
+  // Tabla
+  const cols = [['Data', 'Fecha', 52], ['Km', '×0,25 €', 34], ['Km €', '', 42], ['Autobidea', 'Autopista', 46], ['Garraio kol.', 'Transp. col.', 48], ['Taxia', 'Taxi', 40], ['Ostatua', 'Alojamiento', 48], ['Dietak', 'Dietas', 44], ['Arbitrajea', 'Arbitraje', 48], ['Besteak', 'Otros', 44], ['Guztira', 'Total', 0]];
+  const used = cols.reduce((s, c) => s + c[2], 0); cols[10][2] = W - 2 * M - used;
+  const thead = () => {
+    page.drawRectangle({ x: M, y: y - 22, width: W - 2 * M, height: 24, color: azul });
+    let x = M; cols.forEach(([a, b, w], i) => { const r = i > 0; text(page, a, r ? x + w - 3 : x + 4, y - 9, { right: r, bold: true, size: 6.8, color: blanco }); if (b) text(page, b, r ? x + w - 3 : x + 4, y - 18, { right: r, size: 6, color: rgb(0.8, 0.9, 0.97) }); x += w; });
+    y -= 24;
+  };
+  thead();
+  const cell = (vals, bold, bg) => {
+    if (bg) page.drawRectangle({ x: M, y: y - 16, width: W - 2 * M, height: 16, color: bg });
+    let x = M; vals.forEach((v, i) => { const w = cols[i][2]; text(page, v, i ? x + w - 3 : x + 4, y - 11, { right: i > 0, bold: bold || i === 10, size: 7.2, color: bold ? azul : undefined }); x += w; });
+    page.drawLine({ start: { x: M, y: y - 16 }, end: { x: W - M, y: y - 16 }, thickness: 0.5, color: linea });
+    y -= 16;
+  };
+  l.dias.forEach((d, i) => {
+    if (y < 190) { page = doc.addPage([W, H]); head(page); y = H - M - 92; thead(); }
+    const v = (n) => (n ? money(n) : '—');
+    cell([d.fecha.split('-').reverse().join('/'), String(d.km || 0), v(d.km * KM_EUR), v(d.auto), v(d.colec), v(d.taxi), v(d.aloj), v(d.diet), v(d.arb), v(d.otros), money(dayTotal(d))], false, i % 2 ? rgb(0.96, 0.98, 0.99) : null);
+  });
+  const s = (k) => l.dias.reduce((a, d) => a + (Number(d[k]) || 0), 0);
+  cell(['Guztira / Total', String(s('km')), money(s('km') * KM_EUR), money(s('auto')), money(s('colec')), money(s('taxi')), money(s('aloj')), money(s('diet')), money(s('arb')), money(s('otros')), money(l.total)], true, claro);
+  // Cajas finales
+  if (y < 150) { page = doc.addPage([W, H]); head(page); y = H - M - 92; }
+  y -= 18; const bh = 92; const bw = (W - 2 * M - 24) / 3;
+  const ib = l.iban.replace(/\s/g, ''); const ibanM = ib.length > 8 ? `${ib.slice(0, 4)} •••• •••• •••• ${ib.slice(-4)}` : ib;
+  page.drawRectangle({ x: M, y: y - bh, width: bw, height: bh, borderColor: linea, borderWidth: 1.2 });
+  text(page, 'ORDAINKETA / PAGO', M + 8, y - 14, { size: 6.5, color: gris }); text(page, 'Transferentzia / Transferencia', M + 8, y - 30, { size: 8.5 });
+  text(page, ibanM, M + 8, y - 44, { bold: true, size: 9 }); text(page, 'Ordainduta / Pagado: ___/___/______', M + 8, y - 80, { size: 6.5, color: gris });
+  const x2 = M + bw + 12;
+  page.drawRectangle({ x: x2, y: y - bh, width: bw, height: bh, borderColor: linea, borderWidth: 1.2 });
+  text(page, 'INTERESDUNA / INTERESADO/A', x2 + 8, y - 14, { size: 6.5, color: gris });
+  if (firma) { const fh = 58; const fw = Math.min(bw - 16, fh * firma.width / firma.height); page.drawImage(firma, { x: x2 + 8, y: y - bh + 8, width: fw, height: fw * firma.height / firma.width }); }
+  const x3 = x2 + bw + 12;
+  page.drawRectangle({ x: x3, y: y - bh, width: bw, height: bh, color: azul });
+  text(page, 'GUZTIRA / TOTAL', x3 + 8, y - 14, { size: 6.5, color: rgb(0.8, 0.9, 0.97) }); text(page, money(l.total), x3 + 8, y - 44, { bold: true, size: 20, color: blanco });
+  text(page, 'Onarpena / Aprobación: ____________', x3 + 8, y - 80, { size: 6.5, color: rgb(0.8, 0.9, 0.97) });
+  doc.getPages().forEach((p, i, all) => {
+    p.drawLine({ start: { x: M, y: 46 }, end: { x: W - M, y: 46 }, thickness: 0.6, color: linea });
+    text(p, 'Gipuzkoako Igeriketa Federazioa · Federación Gipuzkoana de Natación · Anoeta pasealekua 5, 20014 Donostia · info@gif.eus', M, 34, { size: 6.5, color: gris });
+    text(p, `Egiaztagiriak / Justificantes: ${nJust} · ${i + 1}/${all.length}`, W - M, 22, { right: true, size: 6.5, color: gris });
+  });
+  return doc.save();
+}

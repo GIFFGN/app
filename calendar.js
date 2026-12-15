@@ -7,7 +7,7 @@ const L = {
   eu: {
     season: 'Denboraldia', tabCal: 'Egutegia', tabList: 'Lehiaketak', tabSearch: 'Bilatu',
     today: 'Gaur', noData: 'Egutegia oraindik ez da sinkronizatu. Laster egongo da eskuragarri.',
-    noComps: 'Ez dago lehiaketarik.', pickDay: 'Sakatu egun bat lehiaketak ikusteko.',
+    noComps: 'Ez dago lehiaketarik.', pickDay: 'Sakatu egun bat lehiaketak ikusteko.', next: 'Hurrengo txapelketa', q: 'Izena', qPh: 'Bilatu izenez…',
     updated: 'Azken eguneratzea', crono: 'Kronometrajea', manual: 'Eskuzkoa', electronic: 'Elektronikoa',
     circular: 'Zirkularra', sedes: 'Egoitzak', num: 'Zk.', place: 'Lekua', hour: 'Ordua', referees: 'Epaileen izendapena',
     series: 'Serieak', results: 'Emaitzak', links: 'Estekak', all: 'Guztiak', allSeasons: 'Denboraldi guztiak',
@@ -21,7 +21,7 @@ const L = {
   es: {
     season: 'Temporada', tabCal: 'Calendario', tabList: 'Competiciones', tabSearch: 'Buscar',
     today: 'Hoy', noData: 'El calendario todavía no se ha sincronizado. Estará disponible en breve.',
-    noComps: 'No hay competiciones.', pickDay: 'Pulsa un día para ver sus competiciones.',
+    noComps: 'No hay competiciones.', pickDay: 'Pulsa un día para ver sus competiciones.', next: 'Próxima competición', q: 'Nombre', qPh: 'Buscar por nombre…',
     updated: 'Última actualización', crono: 'Cronometraje', manual: 'Manual', electronic: 'Electrónico',
     circular: 'Circular', sedes: 'Sedes', num: 'Nº', place: 'Lugar', hour: 'Hora', referees: 'Designaciones arbitrales',
     series: 'Series', results: 'Resultados', links: 'Enlaces', all: 'Todos', allSeasons: 'Todas las temporadas',
@@ -32,6 +32,8 @@ const L = {
     mshort: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
   },
 };
+
+import { nombreEs, circularEs, enlaceEs } from './traducir.js';
 
 const cache = { index: null, seasons: {} };
 const pad = (n) => String(n).padStart(2, '0');
@@ -88,7 +90,24 @@ export async function viewCalendar(view, alive, ctx) {
     if (!cache.seasons[id]) cache.seasons[id] = await api.getCalendar(id);
     return cache.seasons[id];
   }
-  const comps = (doc, id) => (doc?.competiciones || []).map((c) => ({ ...c, temporada: id, tipo: c.tipo || competitionType(c.nombre), jornada: c.jornada ?? roundNumber(c.nombre) }));
+  // v11: nombre en euskera (1.ª línea) y en castellano (del Excel o traducido)
+  const comps = (doc, id) => (doc?.competiciones || []).map((c) => {
+    const eu = String(c.nombre || '').split('\n')[0].trim();
+    const es = (c.nombre_es || String(c.nombre || '').split('\n')[1] || '').trim() || nombreEs(eu);
+    const tipo = c.tipo || competitionType(eu);
+    return { ...c, nombre: eu, nombre_es: es, nm: lang === 'es' ? es : eu, temporada: id, tipo, tipoNm: lang === 'es' ? nombreEs(tipo) : tipo, jornada: c.jornada ?? roundNumber(eu) };
+  });
+  // v11: próxima competición (la primera que no ha terminado; el mismo día sigue marcada)
+  const todayKey = iso(new Date());
+  let nextStart = null;
+  const markNext = (list) => {
+    const up = list.filter((c) => (c.fin || c.inicio) >= todayKey).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    nextStart = up.length ? up[0].inicio : null;
+    return list;
+  };
+  const isNext = (c) => nextStart && c.inicio === nextStart && c.temporada === (idx.actual || c.temporada);
+  const tLink = (t) => (lang === 'es' ? enlaceEs(t) : t);
+  const tCirc = (t) => (lang === 'es' ? circularEs(t) : t);
 
   // ---------- formatos ----------
   function fullDate(c) {
@@ -108,7 +127,7 @@ export async function viewCalendar(view, alive, ctx) {
   const cronoTxt = (k) => (k === 'E' ? T.electronic : k === 'M' ? T.manual : '');
   const links = (arr) => (arr || []).map((l) => {
     const u = safeUrl(l.u);
-    return u ? `<a class="chip-link" href="${esc(u)}" target="_blank" rel="noopener">↗ ${esc(l.t || u)}</a>` : `<span class="chip-text">${esc(l.t)}</span>`;
+    return u ? `<a class="chip-link" href="${esc(u)}" target="_blank" rel="noopener">↗ ${esc(tLink(l.t || u))}</a>` : `<span class="chip-text">${esc(tLink(l.t))}</span>`;
   }).join('');
   const badge = (c) => {
     const a = parse(c.inicio); const b = parse(c.fin || c.inicio);
@@ -121,7 +140,7 @@ export async function viewCalendar(view, alive, ctx) {
     const hasSedeLinks = (c.sedes || []).some((s) => s.series?.length || s.resultados?.length);
     return `<div class="comp-detail">
       <p class="comp-date">📅 ${fullDate(c)}${c.crono ? ` · ${cronoChip(c)}` : ''}</p>
-      ${c.circular ? `<p><strong>${T.circular}:</strong> ${links([c.circular])}</p>` : ''}
+      ${c.circular ? `<p><strong>${T.circular}:</strong> ${links([{ ...c.circular, t: tCirc(c.circular.t) }])}</p>` : ''}
       ${(c.sedes || []).length ? `<div class="sedes">
         <h4>📍 ${T.sedes}</h4>
         ${c.sedes.map((s) => `<div class="sede">
@@ -137,11 +156,12 @@ export async function viewCalendar(view, alive, ctx) {
     </div>`;
   }
   const compCard = (c, open) => `
-    <article class="card comp ${open ? 'open' : ''}" data-comp="${esc(c.temporada + '|' + c.id)}">
+    <article class="card comp ${open ? 'open' : ''} ${isNext(c) ? 'next' : ''}" data-comp="${esc(c.temporada + '|' + c.id)}">
+      ${isNext(c) ? `<span class="next-tag">⭐ ${T.next}</span>` : ''}
       <button class="comp-head" data-toggle aria-expanded="${open ? 'true' : 'false'}">
         ${badge(c)}
-        <span class="comp-title"><strong>${esc(c.nombre)}</strong>
-          <small>${[cronoTxt(c.crono), c.circular?.t, (c.sedes || []).map((s) => s.lugar).filter(Boolean).slice(0, 4).join(' · ')].filter(Boolean).map(esc).join(' — ')}</small></span>
+        <span class="comp-title"><strong>${esc(c.nm)}</strong>
+          <small>${[cronoTxt(c.crono), c.circular?.t && tCirc(c.circular.t), (c.sedes || []).map((s) => s.lugar).filter(Boolean).slice(0, 4).join(' · ')].filter(Boolean).map(esc).join(' — ')}</small></span>
         <span class="chev">›</span>
       </button>
       ${open ? detail(c) : ''}
@@ -151,7 +171,7 @@ export async function viewCalendar(view, alive, ctx) {
   async function draw() {
     const seasonDoc = await load(st.season).catch(() => null);
     if (!alive()) return;
-    const list = comps(seasonDoc, st.season).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    const list = markNext(comps(seasonDoc, st.season).sort((a, b) => a.inicio.localeCompare(b.inicio)));
     view.innerHTML = header() + `
       <div class="cal-top">
         <label class="season-pick">${T.season}
@@ -208,7 +228,7 @@ export async function viewCalendar(view, alive, ctx) {
     for (let d = 1; d <= daysIn; d++) {
       const k = `${y}-${pad(m)}-${pad(d)}`; const ev = byDay[k] || [];
       const cr = ev.some((c) => c.crono === 'E') ? 'E' : ev.length ? 'M' : '';
-      cells += `<button class="day ${ev.length ? 'has has-' + cr : ''} ${k === todayIso ? 'today' : ''} ${k === st.day ? 'sel' : ''}" data-day="${k}" ${ev.length ? '' : 'tabindex="-1"'}>
+      cells += `<button class="day ${ev.length ? 'has has-' + cr : ''} ${ev.some(isNext) ? 'next' : ''} ${k === todayIso ? 'today' : ''} ${k === st.day ? 'sel' : ''}" data-day="${k}" ${ev.length ? '' : 'tabindex="-1"'}>
         <span>${d}</span>${ev.length ? `<i>${ev.length > 1 ? ev.length : ''}</i>` : ''}</button>`;
     }
     const sel = st.day && byDay[st.day] ? byDay[st.day] : null;
@@ -221,7 +241,7 @@ export async function viewCalendar(view, alive, ctx) {
         </div>
         <div class="wk">${T.days.map((d) => `<span>${d}</span>`).join('')}</div>
         <div class="days">${cells}</div>
-        <div class="legend"><span class="lg lg-E"></span>${T.electronic} <span class="lg lg-M"></span>${T.manual}
+        <div class="legend"><span class="lg lg-E"></span>${T.electronic} <span class="lg lg-M"></span>${T.manual} ${nextStart ? `<span class="lg lg-next"></span>${T.next}` : ''}
           <button class="link small-link" data-today>${T.today}</button></div>
       </div>
       <div id="day-list">${sel ? sel.map((c) => compCard(c, true)).join('') : `<p class="muted">${T.pickDay}</p>`}</div>`;
@@ -259,9 +279,12 @@ export async function viewCalendar(view, alive, ctx) {
     const docs = await Promise.all(ids.map((id) => load(id).then((d) => comps(d, id)).catch(() => [])));
     if (!alive()) return;
     const all = docs.flat().sort((a, b) => a.inicio.localeCompare(b.inicio));
+    markNext(all);
     const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'eu', { numeric: true }));
     const tipos = uniq(all.map((c) => c.tipo));
+    const tipoNm = (v) => (lang === 'es' ? nombreEs(v) : v);
     const circs = uniq(all.map(circularKey));
+    const qn = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const sedes = uniq(all.flatMap((c) => (c.sedes || []).map((s) => placeKey(s.lugar))));
     const rounds = uniq(all.map((c) => c.jornada && String(c.jornada)));
     const opt = (v, label, cur) => `<option value="${esc(v)}" ${String(cur ?? '') === String(v) ? 'selected' : ''}>${esc(label)}</option>`;
@@ -271,18 +294,20 @@ export async function viewCalendar(view, alive, ctx) {
       (!f.from || (c.fin || c.inicio) >= f.from) && (!f.to || c.inicio <= f.to) &&
       (!f.crono || c.crono === f.crono) && (!f.tipo || c.tipo === f.tipo) &&
       (!f.circ || circularKey(c) === f.circ) &&
+      (!f.q || qn(c.nombre + ' ' + c.nombre_es).includes(qn(f.q))) &&
       (!f.sede || (c.sedes || []).some((s) => placeKey(s.lugar) === f.sede)) &&
       (!f.round || String(c.jornada) === f.round));
 
     body.innerHTML = `
       <form class="card form search-form" id="cal-search">
         <div class="filters">
+          <label class="wide">${T.q}<input type="search" name="q" value="${esc(f.q || '')}" placeholder="${T.qPh}"></label>
           <label>${T.season}<select name="season">${opt('all', T.allSeasons, f.season)}${seasons.map((s) => opt(s.id, s.nombre || s.id, f.season)).join('')}</select></label>
           <label>${T.from}<input type="date" name="from" value="${esc(f.from || '')}"></label>
           <label>${T.to}<input type="date" name="to" value="${esc(f.to || '')}"></label>
           ${sel('crono', T.crono, ['M', 'E'], [T.manual, T.electronic])}
-          ${sel('tipo', T.type, tipos)}
-          ${sel('circ', T.circular, circs)}
+          ${sel('tipo', T.type, tipos, tipos.map(tipoNm))}
+          ${sel('circ', T.circular, circs, circs.map((v) => (lang === 'es' ? (/^\d+\. ZIRKULARRA$/.test(v) ? circularEs(v) : v.replace(/^ZIRKULARRA · /, '').replace(/^ZIRKULARRA/, 'Circular')) : v)))}
           ${sel('sede', T.place2, sedes)}
           ${sel('round', T.round, rounds)}
         </div>
@@ -293,6 +318,8 @@ export async function viewCalendar(view, alive, ctx) {
     drawList(body.querySelector('#search-res'), res);
     const form = body.querySelector('#cal-search');
     form.onchange = () => { Object.assign(f, Object.fromEntries(new FormData(form))); drawSearch(body); };
+    const qi = form.querySelector('[name=q]'); let qt;
+    qi.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { f.q = qi.value; drawSearch(body).then(() => { const n = body.querySelector('[name=q]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 350); };
     form.querySelector('[data-clear]').onclick = () => { st.f = { season: st.season }; drawSearch(body); };
   }
 

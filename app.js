@@ -10,6 +10,10 @@ import { bindWater, releaseWater } from './water.js';
 import { richContent, driveView, driveOpen, driveDownload } from './fed-content.js';
 import { viewCalendar } from './calendar.js';
 import { POLICY_VERSION, LAYER1, ACCESS, POLICY } from './privacy.js';
+import { initGestiones, viewIntranetV11, viewConsultas, viewLiquidaciones } from './gestiones.js';
+import { viewRecords } from './records.js';
+import { viewCirculares } from './circulares.js';
+import { nombreEs } from './traducir.js';
 
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -112,11 +116,14 @@ async function loadMoreComms() {
 function updateBell() {
   const n = unreadCount();
   document.querySelectorAll('.bell-count').forEach((el) => { el.textContent = n; el.hidden = !n; });
+  document.querySelectorAll('.contact-count').forEach((el) => { el.textContent = S.consCount || 0; el.hidden = !S.consCount; });
 }
 
 // ---------- arranque ----------
 async function start() {
   setLang(S.lang);
+  initGestiones({ S, esc, t, href, toast, fmtDate, errMsg, fullName, ROLE_LABELS, ROLE_ONE, nombreEs, role, isStaff,
+    get api() { return api; }, header: (id) => header(BY_ID[id]), openPdf, openBlob });
   root.innerHTML = splash();
   await initApi();
   api.onAuth(async (user) => {
@@ -138,7 +145,13 @@ async function loadProfile() {
     S.profile = await api.getProfile(S.user.uid);
   } catch (e) { console.error(e); S.profile = null; toast(errMsg(e), 'error'); }
   render();
-  if (S.profile && S.profile.consentimiento?.version === POLICY_VERSION) loadComms();
+  if (S.profile && S.profile.consentimiento?.version === POLICY_VERSION) { loadComms(); loadContactCount(); }
+}
+/** v11: respuestas de la federación sin leer (icono ✉️ de las personas usuarias) */
+async function loadContactCount() {
+  if (role() !== 'usuario') return;
+  try { S.consCount = (await api.listMyConsultas(S.user.uid)).filter((c) => c.estado === 'respondida' && !c.leida).length; } catch { S.consCount = 0; }
+  updateBell();
 }
 
 // ---------- pantalla principal ----------
@@ -171,6 +184,7 @@ function renderShell() {
     <header class="topbar">
       <button class="icon-btn menu-btn" data-act="menu" aria-label="${t('menu')}">☰</button>
       <a class="brand" href="${href('home', S.lang)}"><span class="logo"><img src="logo-g.png" alt=""></span><span class="brand-txt">GIF<span>-FGN</span></span></a>
+      ${role() === 'usuario' ? `<a class="bell contact-btn" href="${href('consultas', S.lang)}" aria-label="${esc(BY_ID.consultas.t[S.lang])}" title="${esc(BY_ID.consultas.t[S.lang])}">✉️<span class="contact-count" hidden>0</span></a>` : ''}
       <a class="bell" href="${href('avisos', S.lang)}" aria-label="${t('comms')}">🔔<span class="bell-count" hidden>0</span></a>
       ${langSwitch(href(route.id, 'eu', extra), href(route.id, 'es', extra))}
     </header>
@@ -233,7 +247,11 @@ function renderView() {
   switch (route.id) {
     case 'home': return viewHome(view, alive);
     case 'avisos': return extra ? viewCommDetail(view, alive, extra) : viewComms(view, alive);
-    case 'intranet': return viewIntranet(view, alive);
+    case 'intranet': return viewIntranetV11(view, alive, extra, { html: sendCommForm(), bind: (v) => bindSendComm(v.querySelector('#send-form')) });
+    case 'consultas': return viewConsultas(view, alive, extra);
+    case 'liquidaciones': return viewLiquidaciones(view, alive, extra);
+    case 'nat-records': return viewRecords(view, alive, { lang: S.lang, api, esc, header: () => header(BY_ID['nat-records']), state: (S.rec ||= {}) });
+    case 'nat-circulares': return viewCirculares(view, alive, { lang: S.lang, api, esc, header: () => header(BY_ID['nat-circulares']), state: (S.circ ||= {}), openPdf });
     case 'admin': return viewAdmin(view, alive);
     case 'profile': return viewProfile(view);
     case 'nat-calendario': return viewCalendar(view, alive, calCtx());
@@ -429,15 +447,6 @@ async function viewPage(view, alive, route, intro = '') {
       try { await api.savePage(route.id, nd, S.user.uid); data = nd; toast(t('saved'), 'ok'); show(); }
       catch (err) { toast(errMsg(err), 'error'); }
     };
-  });
-}
-
-function viewIntranet(view, alive) {
-  viewPage(view, alive, BY_ID.intranet, `<p class="lead">${t('intranetIntro')}</p>`).then(() => {
-    if (!alive() || !isStaff()) return;
-    view.querySelector('#page-extra').innerHTML = sendCommForm();
-    bindSendComm(view.querySelector('#send-form'));
-    if (S.scrollSend) { S.scrollSend = false; view.querySelector('#send').scrollIntoView(); }
   });
 }
 
@@ -673,6 +682,7 @@ function downloadMyData() {
     perfil: { nombre: P.nombre, apellidos: P.apellidos, telefono: P.telefono, rol: P.rol, entidad: P.entidad, idioma: P.idioma, foto: P.foto || null },
     avisos: { correo: canPrivate() && P.avisos?.email !== false, notificaciones: !!P.avisos?.push, dispositivos_registrados: (P.tokens || []).length },
     solicitud_intranet: P.solicitud ? { ...P.solicitud, fecha: iso(P.solicitud.fecha) } : null,
+    datos_de_pago_guardados: P.datosPago || null,
     consentimiento: { version: P.consentimiento?.version, fecha: iso(P.consentimiento?.fecha) },
     en_este_dispositivo: { idioma: store.get('gif-lang'), comunicaciones_leidas: [...readSet()] },
   };
@@ -694,6 +704,23 @@ function openPdf(id, title) {
       <a class="btn small secondary" href="${driveOpen(id)}" target="_blank" rel="noopener">↗</a>
       <button class="icon-btn" data-act="close-pdf" aria-label="${t('close')}">✕</button></div>
     <iframe src="${driveView(id)}" title="${esc(title || '')}"></iframe>`;
+  root.appendChild(box);
+}
+
+/** v11: visor de un archivo privado descargado (PDF, imagen, audio o vídeo) */
+function openBlob(blob, title) {
+  document.querySelector('.pdf-overlay')?.remove();
+  const url = URL.createObjectURL(blob);
+  const ty = blob.type || '';
+  const inner = ty.startsWith('image/') ? `<div class="blob-view"><img src="${url}" alt=""></div>`
+    : ty.startsWith('video/') ? `<div class="blob-view"><video src="${url}" controls playsinline></video></div>`
+    : ty.startsWith('audio/') ? `<div class="blob-view"><audio src="${url}" controls></audio></div>`
+    : `<iframe src="${url}" title="${esc(title || '')}"></iframe>`;
+  const box = document.createElement('div');
+  box.className = 'pdf-overlay';
+  box.innerHTML = `<div class="pdf-bar"><strong>${esc(title || '')}</strong>
+      <a class="btn small secondary" href="${url}" download="${esc(title || 'archivo')}">⬇ ${S.lang === 'eu' ? 'Deskargatu' : 'Descargar'}</a>
+      <button class="icon-btn" data-act="close-pdf" aria-label="${t('close')}">✕</button></div>${inner}`;
   root.appendChild(box);
 }
 
@@ -961,7 +988,7 @@ root.addEventListener('click', async (e) => {
       } catch (err) { toast(t({ 'push/denied': 'avDenied', 'push/unsupported': 'avUnsupported', 'push/no-config': 'avNoConfig' }[err.code] || 'avError'), 'error'); }
       const card = root.querySelector('#avisos-card'); if (card) { renderView(); }
     }
-    else if (act === 'go-send') { S.scrollSend = true; location.hash = href('intranet', S.lang); }
+    else if (act === 'go-send') { location.hash = href('intranet', S.lang, 'enviar'); }
     else if (act === 'delete-account') {
       const pass = root.querySelector('#del-pass')?.value;
       if (S.user.provider === 'password' && !pass) return toast(errorText('auth/missing-password', S.lang), 'error');

@@ -10,7 +10,7 @@
 
 const TREE = [
   { id: 'home', eu: 'hasiera', es: 'inicio', t: { eu: 'Hasiera', es: 'Inicio' } },
-  { id: 'avisos', eu: 'jakinarazpenak', es: 'comunicaciones', t: { eu: 'Jakinarazpenak', es: 'Comunicaciones' } },
+  { id: 'avisos', eu: 'jakinarazpenak', es: 'comunicaciones', t: { eu: 'Jakinarazpenak', es: 'Comunicaciones' }, sub: true },
 
   { id: 'federacion', eu: 'federazioa', es: 'federacion', t: { eu: 'Federazioa', es: 'Federación' }, children: [
     { id: 'asamblea', eu: 'batzar-nagusia', es: 'asamblea-general', t: { eu: 'Batzar Nagusia', es: 'Asamblea General' } },
@@ -50,12 +50,15 @@ const TREE = [
   { id: 'contacto', eu: 'kontaktua', es: 'contacto', t: { eu: 'Kontaktua', es: 'Contacto' } },
 
   // --- Zonas con acceso restringido ---
-  { id: 'intranet', eu: 'intranet', es: 'intranet', t: { eu: 'Intranet', es: 'Intranet' }, access: 'private' },
+  { id: 'intranet', eu: 'intranet', es: 'intranet', t: { eu: 'Intranet', es: 'Intranet' }, access: 'private', sub: true },
   { id: 'admin', eu: 'kudeaketa', es: 'administracion', t: { eu: 'Kudeaketa', es: 'Administración' }, access: 'admin' },
 
   // --- Pantallas fuera del menú ---
   { id: 'profile', eu: 'profila', es: 'perfil', t: { eu: 'Nire profila eta datuak', es: 'Mi perfil y mis datos' }, hidden: true },
   { id: 'privacy', eu: 'pribatutasuna', es: 'privacidad', t: { eu: 'Pribatutasun politika', es: 'Política de privacidad' }, hidden: true },
+  // v11: comunicación con la federación (todas las personas) y liquidaciones (equipo arbitral)
+  { id: 'consultas', eu: 'federazioarekin-harremana', es: 'comunicacion-con-la-federacion', t: { eu: 'Federazioarekin harremana', es: 'Comunicación con la federación' }, hidden: true, sub: true },
+  { id: 'liquidaciones', eu: 'likidazioak', es: 'liquidaciones', t: { eu: 'Likidazioak', es: 'Liquidaciones' }, hidden: true, access: 'private', sub: true },
 ];
 
 // ---------------------------------------------------------------------
@@ -75,10 +78,10 @@ export const MENU = TREE;
   }
 })(TREE);
 
-/** Dirección (hash) de una pantalla en un idioma. extra = p.ej. id de comunicación */
+/** Dirección (hash) de una pantalla en un idioma. extra = p.ej. id de comunicación o "zona/juez/docs" */
 export function href(id, lang, extra) {
   const r = BY_ID[id];
-  return '#/' + lang + '/' + r.path[lang] + (extra ? '/' + encodeURIComponent(extra) : '');
+  return '#/' + lang + '/' + r.path[lang] + (extra ? '/' + String(extra).split('/').map(encodeURIComponent).join('/') : '');
 }
 
 /** Lee la dirección actual → { lang, route, extra } */
@@ -89,8 +92,11 @@ export function parseHash(hash) {
   const path = parts.join('/');
   if (!path) return { lang, route: BY_ID.home, extra: null };
   for (const r of Object.values(BY_ID)) if (r.path[L] === path) return { lang, route: r, extra: null };
-  // comunicación concreta: jakinarazpenak/<id> · comunicaciones/<id>
-  const base = BY_ID.avisos.path[L] + '/';
-  if (path.startsWith(base)) return { lang, route: BY_ID.avisos, extra: path.slice(base.length) };
+  // Subpantallas: jakinarazpenak/<id> · intranet/zona/juez/docs · likidazioak/<id>…
+  for (const r of Object.values(BY_ID)) {
+    if (!r.sub) continue;
+    const base = r.path[L] + '/';
+    if (path.startsWith(base)) return { lang, route: r, extra: path.slice(base.length) };
+  }
   return { lang, route: null, extra: null };
 }

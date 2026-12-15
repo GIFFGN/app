@@ -200,3 +200,23 @@ Firebase → **Firestore Database → Índices → Compuesto → Crear índice**
 - Campo 1: `destinatarios` → **Arrays**
 - Campo 2: `fecha` → **Descendente**
 - Ámbito: Colección → **Crear**. Tarda unos minutos. Mientras no exista, la app funciona igual (carga todas).
+
+## Novedades v11 (15/12/2026)
+
+**Intranet por colectivos.** Clubes, personal técnico, directivos/as, deportistas CTGN y equipo arbitral tienen en su Intranet dos carpetas: **Gestiones** y **Documentación**. La administración y el personal GIF ven una zona por colectivo (Intranet › Zonas por colectivo) y pueden crear carpetas, renombrarlas, borrarlas y publicar documentos (desde un enlace de Drive o desde el ordenador). Las carpetas del equipo arbitral (Normativas y reglamentos, Designaciones arbitrales) se crean solas la primera vez que entras en su zona. La documentación va por temporadas (1 de octubre – 30 de septiembre) con selector de temporada.
+
+**Comunicación con la federación.** Todas las personas pueden enviar una pregunta, duda, consulta, sugerencia o reclamación con texto, dictado, audio (3 min) y foto o vídeo (1 min). Las personas usuarias lo hacen desde el icono ✉️ de arriba; los colectivos, desde Intranet › Gestiones. Llega un correo a info@gif.eus; se responde una sola vez desde la app (Intranet › Comunicaciones recibidas) y la persona recibe el aviso en el móvil y por correo.
+
+**Liquidaciones del equipo arbitral.** Intranet › Gestiones › Liquidaciones. El PDF se crea en el móvil con el diseño de la GIF-FGN, llega a info@gif.eus con los justificantes y se guarda en Drive › 2.- KONTABILITATEA › Liquidaciones arbitrales › 2026-2027. Pendientes → Revisar → Aceptar, o Corregir y devolver (la persona acepta la corrección y firma de nuevo).
+
+**Récords** (Natación › Récords): se leen solos cada hora de la hoja «GIF RECORD». Si aparece un récord nuevo de esta temporada (en azul o con fecha desde el 1 de octubre), se avisa a todo el mundo automáticamente.
+
+**Circulares** (Natación › Circulares): se leen solas cada hora de Drive › App GIF-FGN › 2026-2027 › 02 Natación › Circulares (Circulares generales / Circulares de competición). Basta con dejar el PDF; empieza el nombre del archivo por el número. Sin avisos.
+
+**Calendario**: en castellano, nombre de la competición en castellano (2.ª línea de la celda o fila de abajo en cursiva del Excel); circulares, series y resultados traducidos; búsqueda por nombre; la próxima competición se marca en azul.
+
+**Aplicación web de Apps Script (nuevo, imprescindible para subir archivos, ver PDF y calcular km):**
+1. En el proyecto «App GIF» de Apps Script: **Implementar › Nueva implementación** › rueda ⚙️ › **Aplicación web**.
+2. Descripción: «App GIF v11» · Ejecutar como: **Yo (info@gif.eus)** · Quién tiene acceso: **Cualquier usuario**. **Implementar** y autorizar.
+3. Copiar la **URL de la aplicación web** (termina en `/exec`) y pegarla en `firebase-config.js`, en `scriptUrl: ""`.
+4. Cuando cambies el código de Apps Script más adelante: **Implementar › Gestionar implementaciones › ✏️ › Versión: Nueva versión › Implementar** (así la URL no cambia).

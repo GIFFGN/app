@@ -34,6 +34,7 @@ service cloud.firestore {
     // Foto de perfil (reducida), preferencias de avisos y dispositivos con notificaciones
     function validExtras(d) {
       return (!('foto' in d) || (d.foto is string && d.foto.size() <= 60000))
+        && (!('datosPago' in d) || (d.datosPago is map && d.datosPago.keys().hasOnly(['dni', 'iban'])))
         && (!('avisos' in d) || d.avisos is map)
         && (!('tokens' in d) || (d.tokens is list && d.tokens.size() <= 10));
     }
@@ -65,7 +66,7 @@ service cloud.firestore {
       // El rol y el club solo los cambia la administración.
       allow update: if isAdmin() || (verified() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['nombre', 'apellidos', 'telefono', 'idioma', 'consentimiento', 'solicitud', 'foto', 'avisos', 'tokens'])
+             .hasOnly(['nombre', 'apellidos', 'telefono', 'idioma', 'consentimiento', 'solicitud', 'foto', 'avisos', 'tokens', 'datosPago'])
         && validPerson(request.resource.data)
         && validExtras(request.resource.data)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['solicitud'])
@@ -104,6 +105,66 @@ service cloud.firestore {
     match /intranet/{doc=**} {
       allow read: if isPrivate();
       allow write: if isStaff();
+    }
+
+    // =================================================================
+    //  v11
+    // =================================================================
+    // Documentación de cada colectivo: solo ese colectivo la ve; la gestiona la administración
+    match /intranetCarpetas/{id} {
+      allow read: if isStaff() || (isPrivate() && resource.data.colectivo == myRole());
+      allow write: if isStaff();
+    }
+    match /intranetDocs/{id} {
+      allow read: if isStaff() || (isPrivate() && resource.data.colectivo == myRole());
+      allow write: if isStaff();
+    }
+
+    // Comunicación con la federación: cada persona ve las suyas; la administración, todas
+    match /consultas/{id} {
+      allow read: if isStaff() || (verified() && resource.data.uid == request.auth.uid);
+      allow create: if verified() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.tipo in ['pregunta', 'duda', 'consulta', 'sugerencia', 'reclamacion']
+        && request.resource.data.estado == 'enviada'
+        && request.resource.data.avisoAdmin == false
+        && request.resource.data.texto is string && request.resource.data.texto.size() <= 5000
+        && request.resource.data.adjuntos is list && request.resource.data.adjuntos.size() <= 10
+        && request.resource.data.fecha == request.time;
+      allow update: if isStaff() || (verified() && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leida']));
+    }
+
+    // Liquidaciones de gastos: solo el equipo arbitral las crea; cada persona ve las suyas
+    match /liquidaciones/{id} {
+      allow read: if isStaff() || (verified() && resource.data.uid == request.auth.uid);
+      allow create: if verified() && myRole() == 'juez'
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.estado == 'pendiente'
+        && request.resource.data.avisoAdmin == false
+        && request.resource.data.fecha == request.time;
+      // La persona solo puede reenviarla cuando la administración la ha devuelto corregida
+      allow update: if isStaff() || (verified() && resource.data.uid == request.auth.uid
+        && resource.data.estado == 'correccion'
+        && request.resource.data.estado == 'pendiente'
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.numero == resource.data.numero
+        && request.resource.data.avisoAdmin == false);
+    }
+    // Numeración de las liquidaciones (2026-0001, 2026-0002…)
+    match /contadores/{id} {
+      allow read: if verified() && myRole() in ['juez', 'personal', 'admin'];
+      allow create: if verified() && myRole() == 'juez' && request.resource.data.n == 1;
+      allow update: if verified() && myRole() == 'juez' && request.resource.data.n == resource.data.n + 1;
+    }
+
+    // Récords y circulares (los escribe el Apps Script de la GIF)
+    match /records/{doc} {
+      allow read: if verified();
+      allow write: if false;
+    }
+    match /circulares/{doc} {
+      allow read: if verified();
+      allow write: if false;
     }
   }
 }
