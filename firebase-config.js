@@ -14,6 +14,6 @@ export const firebaseConfig = {
   // Certificados push web > "Generar par de claves"). Pégala entre las comillas:
   // v11: dirección de la aplicación web de Apps Script (Implementar > Nueva implementación >
   // Aplicación web). Pégala entre las comillas (termina en /exec):
-  scriptUrl: "",
+  scriptUrl: "https://script.google.com/macros/s/AKfycbwkTfCn-0ix0TAx3MULba68BWctk9dFONJz_Gtl4JtyEeIE41Bk9SEzf_wZ_LjbBSkL/exec",
   vapidKey: "BN2sLsleEF0ZscAyncwiekJ8vvt7uiSaD4mviF1S2ho_ztaX73lx9besMouGTCkBDQYBn7g3-IaDkxvHhH7A1GY",
 };
