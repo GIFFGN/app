@@ -182,7 +182,7 @@ export default {
   async updateUser(u, data) {
     const d = { ...data, clubId: data.club ? clubId(data.club) : '' };
     await updateDoc(doc(db, 'usuarios', u.uid), d);
-    await syncCTGN(u, d.roles);
+    await syncCTGN({ ...u, ...d }, d.roles);
   },
   /** v12: aprueba solo los roles marcados (ok = lista); lista vacía = rechazar */
   async resolveRequest(u, ok) {

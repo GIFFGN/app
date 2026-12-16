@@ -792,3 +792,7 @@ svg.ch { width: 100%; height: auto; }
 .wp-match2 .tiempos div { border-radius: 6px; font-size: .66rem; text-align: center; padding: .18rem 0; font-weight: 700; background: #eef2f6; color: var(--gris); }
 .wp-match2 .tiempos .w { background: #d6ecf8; color: var(--agua); }
 .wp-match2 .mfoot { display: flex; justify-content: space-between; gap: .4rem; font-size: .7rem; color: var(--gris); margin-top: .4rem; flex-wrap: wrap; }
+/* v15 */
+.dl-bar { margin: .3rem 0 .8rem; }
+.media-item { display: inline-flex; align-items: center; gap: .1rem; margin: .15rem .3rem .15rem 0; }
+.media-item .del-x { color: #c62828; font-weight: 800; padding: 0 .3rem; }

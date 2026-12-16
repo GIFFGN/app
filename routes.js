@@ -49,7 +49,8 @@ const TREE = [
   { id: 'contacto', eu: 'kontaktua', es: 'contacto', t: { eu: 'Kontaktua', es: 'Contacto' } },
 
   // --- Zonas con acceso restringido ---
-  { id: 'intranet', eu: 'intranet', es: 'intranet', t: { eu: 'Intranet', es: 'Intranet' }, access: 'private', sub: true },
+  // v15: ya no sale en el menú; cada rol entra por su tarjeta del inicio. Para el personal GIF es «Gestión GIF».
+  { id: 'intranet', eu: 'intranet', es: 'intranet', t: { eu: 'GIF kudeaketa', es: 'Gestión GIF' }, access: 'private', sub: true, hidden: true },
   { id: 'admin', eu: 'kudeaketa', es: 'administracion', t: { eu: 'Kudeaketa', es: 'Administración' }, access: 'admin' },
 
   // --- Pantallas fuera del menú ---

@@ -246,10 +246,9 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
       C.api.listCesiones?.(null).then((l) => badge(view, '#ces-n', l.filter((c) => c.estado === 'pendiente').length, alive)).catch(() => {});
       return;
     }
+    // v15: sin «Intranet»: cada rol entra por su tarjeta del inicio
     if (mine.length === 1) { if (mine[0] === 'ctgn') { location.replace(C.href('ctgn', C.S.lang)); return; } return zoneHome(view, mine[0], false); }
-    view.innerHTML = C.header('intranet') + `<p class="lead">${esc(C.t('intranetIntro'))}</p><div class="mi-list">
-      ${mine.map((r) => card(r === 'ctgn' ? C.href('ctgn', L) : hIntranet('zona/' + r), zoneIcon(r), C.ROLE_LABELS[r][L], tt('zoneSub'))).join('')}</div>`;
-    return;
+    location.replace(C.href('home', C.S.lang)); return;
   }
   if (parts[0] === 'enviar' && staff) { view.innerHTML = back(hIntranet('')) + sendSection.html; sendSection.bind(view); return; }
   // compatibilidad con enlaces antiguos (avisos de documentos)
@@ -269,8 +268,7 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
 }
 function badge(view, sel, n, alive) { const b = view.querySelector(sel); if (b && n && alive()) { b.textContent = n; b.hidden = false; } }
 function zoneHome(view, col, admin) {
-  const multi = !C.isStaff() && ZONAS.filter((r) => C.hasRole(r)).length > 1;
-  view.innerHTML = (admin || multi ? back(hIntranet('')) : '') + `<h1>${zoneIcon(col)} ${esc(C.ROLE_LABELS[col][C.S.lang])}</h1>${admin ? `<p class="fine">${tt('zoneNote')}</p>` : ''}<div class="mi-list">
+  view.innerHTML = back(admin ? hIntranet('') : C.href('home', C.S.lang)) + `<h1>${zoneIcon(col)} ${esc(C.ROLE_LABELS[col][C.S.lang])}</h1>${admin ? `<p class="fine">${tt('zoneNote')}</p>` : ''}<div class="mi-list">
     ${col === 'ctgn' ? card(C.href('ctgn', C.S.lang), '🏅', C.S.lang === 'es' ? 'Zona CTGN' : 'GITZ gunea', tt('ctgnZoneSub')) : ''}
     ${card(hIntranet(`zona/${col}/gestiones`), '🗂️', tt('gestiones'), gestSub(col))}
     ${card(hIntranet(`zona/${col}/docs`), '📚', tt('docs'), tt('docsSub'))}

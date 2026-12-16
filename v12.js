@@ -75,7 +75,7 @@ export function requestFieldsV12() {
   const L = C.S.lang;
   return `<fieldset class="request-box"><legend>🔒 ${tx('reqTitle')}</legend>
     <p class="fine">${tx('reqHelp')}</p>
-    <div class="role-checks">${REQUESTABLE.map((r) => `<label class="check"><input type="checkbox" name="sol_roles" value="${r}"> ${esc(C.ROLE_ONE[r][L])}</label>`).join('')}</div>
+    <div class="role-checks">${REQUESTABLE.filter((r) => !(C.S.profile && C.hasRole(r))).map((r) => `<label class="check"><input type="checkbox" name="sol_roles" value="${r}"> ${esc(C.ROLE_ONE[r][L])}</label>`).join('')}</div>
     <div data-if="club" hidden>
       <label>${tx('club')}<select name="sol_club"><option value="">${tx('clubPick')}</option>${CLUBES.map((c) => `<option>${esc(c)}</option>`).join('')}<option value="${CLUB_FUERA}">${tx('clubOut')}</option></select></label>
       <label data-if="fuera" hidden>${tx('clubOutName')}<input name="sol_club_otro" maxlength="80"></label>
@@ -145,6 +145,7 @@ export function userRowV12(u, me, avatarHtml, fullName) {
         <small>${esc(u.email)}</small><small>${u.telefono ? `<a href="tel:${esc(u.telefono.replace(/\s/g, ''))}">${esc(u.telefono)}</a>` : ''}</small></div></div>
       <fieldset class="role-checks"><legend>${tx('roles')}</legend>${all.map((r) => `<label class="check"><input type="checkbox" name="roles" value="${r}" ${rs.includes(r) ? 'checked' : ''} ${me && r === 'admin' ? 'disabled' : ''}> ${esc(C.ROLE_ONE[r][L])}</label>`).join('')}</fieldset>
       <label class="check gest-ctgn" ${rs.includes('personal') ? '' : 'hidden'}><input type="checkbox" name="gestionCTGN" ${u.gestionCTGN ? 'checked' : ''}> 🏅 <b>${tx('gestionCTGN')}</b><small class="fine"> · ${tx('gestionHelp')}</small></label>
+      <label class="sexo-ctgn" ${rs.includes('ctgn') ? '' : 'hidden'}>${tx('sexo')}<select name="sexo"><option value="">—</option><option value="F" ${u.sexo === 'F' ? 'selected' : ''}>${tx('mujer')}</option><option value="M" ${u.sexo === 'M' ? 'selected' : ''}>${tx('hombre')}</option></select></label>
       ${clubSel}
       <label>${C.t('entity')}<input name="entidad" value="${esc(u.entidad || '')}" maxlength="80"></label>
       <button class="btn small">${C.t('save')}</button>

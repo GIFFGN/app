@@ -1,4 +1,4 @@
-# App GIF-FGN · Guía de puesta en marcha (versión 14)
+# App GIF-FGN · Guía de puesta en marcha (versión 15)
 
 Esta guía te lleva desde los archivos hasta tener la app funcionando en tu móvil.
 Tiempo aproximado: 30–45 minutos. Todo es gratuito.
@@ -272,3 +272,14 @@ Los mismos que la v12, con los archivos v13: `Codigo-v13.gs` (ejecutar `migrarV1
 
 ### Muy importante al instalar
 En Apps Script, después de pegar el código: **Implementar › Gestionar implementaciones › ✏️ › Versión: Nueva versión › Implementar** (paso 1.6). Sin esto la app no puede subir fotos ni traducir.
+
+## Novedades v15 (16/12/2026)
+
+- **Sin «Intranet»:** cada rol entra por su tarjeta del inicio; el personal GIF tiene sus herramientas en «Gestión GIF». Las direcciones antiguas siguen funcionando. Quien ya tiene un rol puede pedir otros desde su perfil.
+- **CTGN · borrar:** el entrenador/a puede borrar un entrenamiento o plan entero, o fotos, vídeos y documentos sueltos (van a la papelera de Drive; acción «papelera» de Apps Script).
+- **CTGN · bloques:** fuera «Nada» (hueco vacío = sin sesión); los bloques creados por el entrenador/a se pueden borrar (⚙️).
+- **CTGN · descargas:** entrenamientos, planes semanales e informes en PDF o JPG.
+- **CTGN · portada:** sin el plan de la semana arriba (está en Mis entrenamientos).
+- **Panel del administrador/a:** campo Sexo en las fichas con rol CTGN (activa «Mi ciclo» si es mujer).
+
+Recuerda el paso 1.6 (Nueva versión de la implementación) también en esta versión.

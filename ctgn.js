@@ -57,8 +57,8 @@ function home(view, alive, mgr, ath) {
   const C = X.C; const fem = C.S.profile.sexo === 'F';
   // v14: la zona CTGN reúne todo: lo del deportista, la gestión, Gestiones y Documentación
   view.innerHTML = `<div class="ctgn-head">${wolfSvg(C.S.lang)}<div><h1>${tx('GITZ', 'CTGN')}</h1><p class="fine">${tx('Gipuzkoako Igeriketa Teknifikazio Zentroa', 'Centro de Tecnificación Guipuzcoana de Natación')}</p></div></div>
-    ${ath ? `<div id="plan-hoy"></div><div class="mi-list">${card(h('bienestar'), '😊', tx('Nire ongizatea', 'Mi bienestar'), tx('Entrenamendua, txapelketa edo atsedena', 'Entrenamiento, competición o descanso'), '<span class="mi-badge" id="b-n" hidden>!</span>')}
-      ${card(h('entrenos'), '🏋️', tx('Entrenamenduak eta asteko plana', 'Entrenamientos y plan semanal'), tx('Lehorrean eta uretan', 'En seco y en agua'))}
+    ${ath ? `<div class="mi-list">${card(h('bienestar'), '😊', tx('Nire ongizatea', 'Mi bienestar'), tx('Entrenamendua, txapelketa edo atsedena', 'Entrenamiento, competición o descanso'), '<span class="mi-badge" id="b-n" hidden>!</span>')}
+      ${card(h('entrenos'), '🏋️', tx('Nire entrenamenduak', 'Mis entrenamientos'), tx('Egunekoak eta asteko planak', 'Diarios y planes semanales'))}
       ${card(h('rm'), '💪', tx('Nire RMak', 'Mis RM'), tx('Errepikapen maximoa (Epley)', 'Repetición máxima (Epley)'))}
       ${fem ? card(h('ciclo'), '🌸', tx('Nire zikloa', 'Mi ciclo'), tx('Hilekoaren egutegia', 'Calendario menstrual')) : ''}
       ${card(h('graficas'), '📈', tx('Nire grafikoak', 'Mis gráficas'), tx('Astea, hilabetea, urtea', 'Semana, mes, año'))}</div>` : ''}
@@ -72,12 +72,6 @@ function home(view, alive, mgr, ath) {
       ${card(C.href('intranet', C.S.lang, 'zona/ctgn/docs'), '📚', tx('Dokumentazioa', 'Documentación'), tx('GITZeko dokumentuak', 'Documentos del CTGN'))}</div>`;
   if (ath) bienDe(C.S.user.uid).then((l) => { const d = isoDay(); const t = l.filter((x) => x.dia === d);
     if ((!t.length || t.some((x) => x.tipo !== 'descanso' && !x.post)) && alive()) { const b = view.querySelector('#b-n'); if (b) b.hidden = false; } }).catch(() => {});
-  // Plan de esta semana, arriba del todo
-  if (ath) Promise.all([api().colList('ctgnEntrenos', [['semana', '==', lunes(isoDay())]]).catch(() => []), bloquesTipos()]).then(([l, tipos]) => {
-    const p = l.find((x) => x.periodo === 'semanal'); const box = view.querySelector('#plan-hoy');
-    if (!p || !box || !alive()) return;
-    box.innerHTML = `<section class="card"><h3>🗓️ ${tx('Aste honetako plana', 'Plan de esta semana')}</h3>${planGrid(p.bloques || [], tipos, p.semana, false)}<a class="link" href="${h('entrenos/' + p.id)}">${tx('Ikusi xehetasunak', 'Ver detalle')} ›</a></section>`;
-  });
 }
 
 // ---------------------------------------------------------------------
@@ -286,14 +280,40 @@ async function entrenos(view, alive, id) {
     const sem = e.periodo === 'semanal';
     view.innerHTML = back(h('entrenos')) + `<h1>${sem ? '🗓️ ' + tx('Asteko plana', 'Plan semanal') : e.tipo === 'seco' ? '🏋️ ' + tx('Lehorrean', 'En seco') : '🏊 ' + tx('Uretan', 'En agua')}</h1>
       <p><b>${semTxt(e)}</b> · <span class="fine">${esc(e.autor)}</span>${C.isCTGNMgr() && sem ? ` · <a href="${h('publicar')}" data-edit-sem>✏️ ${tx('Aldatu', 'Modificar')}</a>` : ''}</p>
-      ${sem && (e.bloques || []).length ? `<section class="card">${planGrid(e.bloques, tipos, e.semana, false)}</section>` : ''}
-      ${e.tipo === 'seco' && (e.ejercicios || []).length ? `<section class="card">${e.ejercicios.map((x, i) => `<div class="ent-ex"><b>${esc(x.e)}</b><span>${x.s} × ${x.r}</span>${x.txt ? `<small>${esc(x.txt)}</small>` : ''}${x.foto ? `<button class="btn small secondary" data-xf="${i}">📷 ${tx('Argazkia', 'Foto')}</button>` : ''}</div>`).join('')}</section>` : ''}
+      <div class="actions dl-bar"><button class="btn small secondary" id="dl-pdf">⬇ ${tx('Deskargatu PDFa', 'Descargar PDF')}</button><button class="btn small secondary" id="dl-jpg">⬇ ${tx('Deskargatu JPGa', 'Descargar JPG')}</button>
+        ${C.isCTGNMgr() ? `<button class="btn small danger" id="del-ent">🗑️ ${tx('Ezabatu', 'Borrar')}</button>` : ''}</div>
+      ${sem && sinNada(e.bloques).length ? `<section class="card">${planGrid(e.bloques, tipos, e.semana, false)}</section>` : ''}
+      ${e.tipo === 'seco' && (e.ejercicios || []).length ? `<section class="card">${e.ejercicios.map((x, i) => `<div class="ent-ex"><b>${esc(x.e)}</b><span>${x.s} × ${x.r}</span>${x.txt ? `<small>${esc(x.txt)}</small>` : ''}${x.foto ? `<span class="media-item"><button class="btn small secondary" data-xf="${i}">📷 ${tx('Argazkia', 'Foto')}</button>${C.isCTGNMgr() ? `<button class="link del-x" data-rxf="${i}" title="${tx('Ezabatu', 'Borrar')}">✕</button>` : ''}</span>` : ''}</div>`).join('')}</section>` : ''}
       ${e.texto ? `<section class="card"><p>${esc(e.texto).replace(/\n/g, '<br>')}</p></section>` : ''}
-      ${(e.docs || []).length || (e.fotos || []).length ? `<section class="card">${(e.docs || []).map((f, i) => `<button class="btn small secondary" data-d="${i}">📄 ${esc(f.nombre.slice(0, 28))}</button>`).join('')}${(e.fotos || []).map((f, i) => `<button class="btn small secondary" data-f="${i}">${(f.mime || '').startsWith('video/') ? '🎬' : '📷'} ${i + 1}</button>`).join('')}</section>` : ''}`;
+      ${(e.docs || []).length || (e.fotos || []).length ? `<section class="card">${(e.docs || []).map((f, i) => `<span class="media-item"><button class="btn small secondary" data-d="${i}">📄 ${esc(f.nombre.slice(0, 28))}</button>${C.isCTGNMgr() ? `<button class="link del-x" data-rd="${i}" title="${tx('Ezabatu', 'Borrar')}">✕</button>` : ''}</span>`).join('')}${(e.fotos || []).map((f, i) => `<span class="media-item"><button class="btn small secondary" data-f="${i}">${(f.mime || '').startsWith('video/') ? '🎬' : '📷'} ${i + 1}</button>${C.isCTGNMgr() ? `<button class="link del-x" data-rf="${i}" title="${tx('Ezabatu', 'Borrar')}">✕</button>` : ''}</span>`).join('')}</section>` : ''}`;
     view.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => openPrivate(e.fotos[+b.dataset.f].id, ref, e.fotos[+b.dataset.f].nombre || 'Foto'); });
     view.querySelector('[data-edit-sem]')?.addEventListener('click', () => { C.S.pubP = 'semanal'; });
     view.querySelectorAll('[data-d]').forEach((b) => { b.onclick = () => { const f = e.docs[+b.dataset.d]; openPrivate(f.id, ref, f.nombre); }; });
     view.querySelectorAll('[data-xf]').forEach((b) => { b.onclick = () => openPrivate(e.ejercicios[+b.dataset.xf].foto.id, ref, e.ejercicios[+b.dataset.xf].e); });
+    // v15: descargar en PDF o JPG
+    const nombre = `CTGN-${sem ? 'plan-' + e.semana : e.dia + '-' + e.tipo}`;
+    view.querySelector('#dl-pdf').onclick = async () => { try { descargar(new Blob([await entrenoPdf(e, tipos)], { type: 'application/pdf' }), nombre + '.pdf'); } catch (err) { toastErr(err); } };
+    view.querySelector('#dl-jpg').onclick = async () => { try { descargar(await entrenoJpg(e, tipos), nombre + '.jpg'); } catch (err) { toastErr(err); } };
+    // v15: borrar (todo o archivos sueltos); los archivos van a la papelera de Drive
+    if (C.isCTGNMgr()) {
+      const papelera = (ids) => api().callScript('papelera', { ids: ids.filter(Boolean), ref }).catch((err) => console.warn('Papelera', err));
+      view.querySelector('#del-ent').onclick = async () => {
+        if (!window.confirm(tx('Hau guztia ezabatu? Ezin da desegin.', '¿Borrar todo esto? No se puede deshacer.'))) return;
+        try { await papelera([e.pdfId, ...(e.fotos || []).map((x) => x.id), ...(e.docs || []).map((x) => x.id), ...(e.ejercicios || []).map((x) => x.foto?.id)]);
+          await api().colDel('ctgnEntrenos', id); C.toast(tx('Ezabatuta', 'Borrado'), 'ok'); location.hash = h('entrenos'); } catch (err) { toastErr(err); }
+      };
+      const quitar = async (campo, i) => {
+        if (!window.confirm(tx('Fitxategi hau ezabatu?', '¿Borrar este archivo?'))) return;
+        try {
+          if (campo === 'ej') { const ej = e.ejercicios.map((x) => ({ ...x })); const fid = ej[i].foto?.id; ej[i].foto = null; await papelera([fid]); await api().colUpdate('ctgnEntrenos', id, { ejercicios: ej }); }
+          else { const l = [...(e[campo] || [])]; const [x] = l.splice(i, 1); await papelera([x?.id]); await api().colUpdate('ctgnEntrenos', id, { [campo]: l }); }
+          C.toast(tx('Ezabatuta', 'Borrado'), 'ok'); entrenos(view, alive, id);
+        } catch (err) { toastErr(err); }
+      };
+      view.querySelectorAll('[data-rf]').forEach((b) => { b.onclick = () => quitar('fotos', +b.dataset.rf); });
+      view.querySelectorAll('[data-rd]').forEach((b) => { b.onclick = () => quitar('docs', +b.dataset.rd); });
+      view.querySelectorAll('[data-rxf]').forEach((b) => { b.onclick = () => quitar('ej', +b.dataset.rxf); });
+    }
     return;
   }
   const st = (C.S.entF ||= { p: 'diario' });
@@ -395,7 +415,7 @@ async function entrenoPdf(d, tipos = BLOQUES_BASE) {
   t('GITZ / CTGN', W - 230, 14, B, rgb(0.04, 0.5, 0.76)); y -= 16;
   t(sem ? 'Asteko plana / Plan semanal' : (d.tipo === 'seco' ? 'Lehorrean / En seco' : 'Uretan / En agua'), W - 230, 9); y -= 13;
   t(sem ? `${dmy(d.semana)} - ${dmy(addDays(d.semana, 6))}` : dmy(d.dia), W - 230, 9, B); y -= 13; t(d.autor, W - 230, 8, F, rgb(0.4, 0.45, 0.5)); y = H - 100;
-  if (sem && d.bloques?.length) {
+  if (sem && sinNada(d.bloques).length) {
     // Cuadrícula: columnas = días, filas = mañana / tarde
     const cw = (W - 2 * M - 60) / 7; const hex = (c) => { const n = parseInt(String(c).slice(1), 16); return rgb((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
     const tp = (id) => tipos.find((x) => x.id === id) || { es: '?', c: '#888888' };
@@ -406,7 +426,7 @@ async function entrenoPdf(d, tipos = BLOQUES_BASE) {
       for (let i = 0; i < 7; i++) {
         page.drawRectangle({ x: M + 60 + i * cw, y: yy - rowH, width: cw - 4, height: rowH - 4, borderColor: rgb(0.85, 0.88, 0.92), borderWidth: 0.8 });
         let by = yy - 8;
-        d.bloques.filter((b) => b.d === i && b.f === f).sort((a, b) => (a.ini || '').localeCompare(b.ini || '')).forEach((b) => {
+        sinNada(d.bloques).filter((b) => b.d === i && b.f === f).sort((a, b) => (a.ini || '').localeCompare(b.ini || '')).forEach((b) => {
           const tt = tp(b.tipo); page.drawRectangle({ x: M + 62 + i * cw, y: by - 28, width: cw - 8, height: 26, color: hex(tt.c) });
           const fg = claroC(tt.c) ? rgb(0.15, 0.15, 0.15) : rgb(1, 1, 1);
           page.drawText(pdfSafe((tt.es || tt.n || '').slice(0, 16)), { x: M + 65 + i * cw, y: by - 13, size: 8, font: B, color: fg });
@@ -433,13 +453,15 @@ async function entrenoPdf(d, tipos = BLOQUES_BASE) {
 // ---------------------------------------------------------------------
 export const BLOQUES_BASE = [
   { id: 'agua', eu: 'Ura', es: 'Agua', c: '#0a7fc1' }, { id: 'gim', eu: 'Gimnasioa', es: 'Gimnasio', c: '#d9342b' },
-  { id: 'nada', eu: 'Ezer ez', es: 'Nada', c: '#9aa7b4' }, { id: 'comp', eu: 'Txapelketa', es: 'Competición', c: '#d4a017' },
+  { id: 'comp', eu: 'Txapelketa', es: 'Competición', c: '#d4a017' },   // v15: sin «Nada» (hueco vacío = sin sesión)
 ];
 const DIAS_EU = ['Astelehena', 'Asteartea', 'Asteazkena', 'Osteguna', 'Ostirala', 'Larunbata', 'Igandea'];
 const DIAS_ES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const FRANJAS = [['m', 'Goiza', 'Mañana'], ['t', 'Arratsaldea', 'Tarde']];
 const DEF_H = { m: ['07:00', '08:30'], t: ['17:30', '19:00'] };
 async function bloquesTipos() { const d = await api().colGet('config', 'bloquesCTGN').catch(() => null); return [...BLOQUES_BASE, ...(d?.lista || [])]; }
+const activos = (tipos) => tipos.filter((t) => !t.borrado);
+const sinNada = (bl) => (bl || []).filter((b) => b.tipo !== 'nada');   // v15: los «Nada» antiguos = sin sesión
 const claroC = (c) => { const n = parseInt(String(c).slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 170; };
 const bNom = (t) => (es() ? t.es || t.n : t.eu || t.n || t.es);
 const sumMin = (hh, m) => { const [h, mi] = hh.split(':').map(Number); const d = h * 60 + mi + m; return `${String(Math.floor(d / 60) % 24).padStart(2, '0')}:${String(d % 60).padStart(2, '0')}`; };
@@ -451,19 +473,20 @@ function planGrid(bloques, tipos, lunesIso, editable, hoyIso = isoDay()) {
     const dia = addDays(lunesIso, d);
     h += `<div class="pg-day ${dia === hoyIso ? 'hoy' : ''}">${(es() ? DIAS_ES : DIAS_EU)[d].slice(0, 3)}<small>${Number(dia.slice(8))}</small></div>`;
     for (const [f] of FRANJAS) {
-      const l = bloques.map((b, i) => ({ ...b, i })).filter((b) => b.d === d && b.f === f).sort((a, b) => (a.ini || '').localeCompare(b.ini || ''));
+      const l = bloques.map((b, i) => ({ ...b, i })).filter((b) => b.tipo !== 'nada' && b.d === d && b.f === f).sort((a, b) => (a.ini || '').localeCompare(b.ini || ''));
       h += `<div class="pg-slot ${l.length ? '' : 'vacio'}" data-slot="${d}${f}">${l.map((b) => { const t = tp(b.tipo);
         return `<div class="pg-blk ${claroC(t.c) ? 'claro' : ''}" style="background:${t.c}" data-bi="${b.i}">${esc(bNom(t))}${b.ini ? `<small>${b.ini}–${b.fin}</small>` : ''}</div>`; }).join('')}</div>`;
     }
   }
-  return h + `</div><p class="fine leyenda">${tipos.map((t) => `<span class="lg" style="background:${t.c}"></span> ${esc(bNom(t))}`).join(' · ')} · <span class="lg rayas"></span> ${tx('Saiorik gabe', 'Sin sesión')}</p>`;
+  const usados = new Set(sinNada(bloques).map((b) => b.tipo));
+  return h + `</div><p class="fine leyenda">${tipos.filter((t) => !t.borrado || usados.has(t.id)).map((t) => `<span class="lg" style="background:${t.c}"></span> ${esc(bNom(t))}`).join(' · ')} · <span class="lg rayas"></span> ${tx('Saiorik gabe', 'Sin sesión')}</p>`;
 }
 /** Editor: devuelve { html, bind(root, onChange) } sobre la lista `bloques` (se modifica en el sitio) */
 function planEditor(bloques, tipos, lunesIso) {
   let sel = null;
   const pal = () => `<div class="plan-paleta"><p class="fine">${tx('Arrastatu bloke bat hutsune batera · edo sakatu blokea eta gero hutsunea', 'Arrastra un bloque a un hueco · o tócalo y luego toca el hueco')}</p>
-    <div class="plan-chips">${tipos.map((t) => `<button type="button" class="plan-chip ${sel === t.id ? 'on' : ''} ${claroC(t.c) ? 'claro' : ''}" style="background:${t.c}" data-pt="${t.id}">${esc(bNom(t))}</button>`).join('')}
-    <button type="button" class="plan-chip nuevo" data-pnew>＋ ${tx('Berria', 'Nuevo')}</button></div></div>`;
+    <div class="plan-chips">${activos(tipos).map((t) => `<button type="button" class="plan-chip ${sel === t.id ? 'on' : ''} ${claroC(t.c) ? 'claro' : ''}" style="background:${t.c}" data-pt="${t.id}">${esc(bNom(t))}</button>`).join('')}
+    <button type="button" class="plan-chip nuevo" data-pnew>＋ ${tx('Berria', 'Nuevo')}</button>${activos(tipos).some((t) => !BLOQUES_BASE.find((b) => b.id === t.id)) ? `<button type="button" class="plan-chip nuevo" data-pman title="${tx('Nire blokeak', 'Mis bloques')}">⚙️</button>` : ''}</div></div>`;
   const html = () => `<div id="plan-box">${planGrid(bloques, tipos, lunesIso, true)}</div>${pal()}`;
   const bind = (root, onChange) => {
     const redraw = () => { root.querySelector('#plan-wrap').innerHTML = html(); wire(); onChange?.(); };
@@ -471,16 +494,16 @@ function planEditor(bloques, tipos, lunesIso) {
     const hoja = (titulo, k, b, borrar, guardar) => {
       let t = b.tipo;
       const m = modal(`<h3>${titulo}</h3><p class="fine">${lugar(k)}</p>
-        <div class="plan-tipos">${tipos.map((x) => `<button type="button" data-tt="${x.id}" class="${x.id === t ? 'on' : ''} ${claroC(x.c) ? 'claro' : ''}" style="background:${x.c}">${esc(bNom(x))}</button>`).join('')}</div>
-        <div class="two" id="ph" ${t === 'nada' ? 'hidden' : ''}><label>${tx('Hasiera-ordua', 'Hora de inicio')}<input type="time" id="hi" value="${b.ini}"></label><label>${tx('Amaiera-ordua', 'Hora de final')}<input type="time" id="hf" value="${b.fin}"></label></div>
+        <div class="plan-tipos">${activos(tipos).map((x) => `<button type="button" data-tt="${x.id}" class="${x.id === t ? 'on' : ''} ${claroC(x.c) ? 'claro' : ''}" style="background:${x.c}">${esc(bNom(x))}</button>`).join('')}</div>
+        <div class="two" id="ph"><label>${tx('Hasiera-ordua', 'Hora de inicio')}<input type="time" id="hi" value="${b.ini}"></label><label>${tx('Amaiera-ordua', 'Hora de final')}<input type="time" id="hf" value="${b.fin}"></label></div>
         <p class="alert-line" id="er"></p>
         <div class="actions"><button type="button" class="btn" id="ok">${tx('Gorde', 'Guardar')}</button>${borrar ? `<button type="button" class="btn danger" id="del">🗑️ ${tx('Ezabatu', 'Borrar')}</button>` : ''}<button type="button" class="btn secondary" data-close>${tx('Utzi', 'Cancelar')}</button></div>`);
-      m.querySelectorAll('[data-tt]').forEach((x) => { x.onclick = () => { t = x.dataset.tt; m.querySelectorAll('[data-tt]').forEach((y) => y.classList.toggle('on', y === x)); m.querySelector('#ph').hidden = t === 'nada'; }; });
+      m.querySelectorAll('[data-tt]').forEach((x) => { x.onclick = () => { t = x.dataset.tt; m.querySelectorAll('[data-tt]').forEach((y) => y.classList.toggle('on', y === x)); }; });
       m.querySelector('#ok').onclick = () => {
         const a = m.querySelector('#hi').value; const f = m.querySelector('#hf').value;
-        if (t !== 'nada') { if (!a || !f) { m.querySelector('#er').textContent = tx('Jarri hasiera- eta amaiera-ordua.', 'Pon la hora de inicio y la de final.'); return; }
+        { if (!a || !f) { m.querySelector('#er').textContent = tx('Jarri hasiera- eta amaiera-ordua.', 'Pon la hora de inicio y la de final.'); return; }
           if (f <= a) { m.querySelector('#er').textContent = tx('Amaiera-orduak hasierakoaren ondoren izan behar du.', 'La hora de final tiene que ser después de la de inicio.'); return; } }
-        guardar({ d: +k[0], f: k[1], tipo: t, ini: t === 'nada' ? '' : a, fin: t === 'nada' ? '' : f }); m.remove(); redraw();
+        guardar({ d: +k[0], f: k[1], tipo: t, ini: a, fin: f }); m.remove(); redraw();
       };
       m.querySelector('#del')?.addEventListener('click', () => { borrar(); m.remove(); redraw(); });
     };
@@ -506,11 +529,26 @@ function planEditor(bloques, tipos, lunesIso) {
         tipos.push(t); sel = t.id; m.remove(); redraw(); X.C.toast(tx('Blokea sortuta: arrastatu hutsune batera', 'Bloque creado: arrástralo a un hueco'), 'ok');
       };
     };
+    // v15: borrar los bloques creados por el entrenador/a (quedan marcados como borrados para los planes antiguos)
+    const gestionarTipos = () => {
+      const propios = activos(tipos).filter((t) => !BLOQUES_BASE.find((b) => b.id === t.id));
+      const m = modal(`<h3>⚙️ ${tx('Nire blokeak', 'Mis bloques')}</h3><p class="fine">${tx('Oinarrizkoak (Ura, Gimnasioa, Txapelketa) ezin dira ezabatu.', 'Los de base (Agua, Gimnasio, Competición) no se pueden borrar.')}</p>
+        ${propios.map((t) => `<div class="msg-row"><span class="pg-blk ${claroC(t.c) ? 'claro' : ''}" style="background:${t.c}">${esc(bNom(t))}</span><button type="button" class="btn small danger" data-bt="${t.id}">🗑️ ${tx('Ezabatu', 'Borrar')}</button></div>`).join('')}
+        <div class="actions"><button type="button" class="btn secondary" data-close>${tx('Itxi', 'Cerrar')}</button></div>`);
+      m.querySelectorAll('[data-bt]').forEach((b) => { b.onclick = async () => {
+        const t = tipos.find((x) => x.id === b.dataset.bt);
+        if (!window.confirm(tx(`«${bNom(t)}» blokea ezabatu? Argitaratutako planetan ikusten jarraituko du.`, `¿Borrar el bloque «${bNom(t)}»? En los planes ya publicados se seguirá viendo.`))) return;
+        try { const d = await api().colGet('config', 'bloquesCTGN').catch(() => null);
+          await api().colSet('config', 'bloquesCTGN', { lista: (d?.lista || []).map((x) => (x.id === t.id ? { ...x, borrado: true } : x)) }, false);
+          t.borrado = true; if (sel === t.id) sel = null; m.remove(); redraw(); X.C.toast(tx('Blokea ezabatuta', 'Bloque borrado'), 'ok'); } catch (e) { toastErr(e); }
+      }; });
+    };
     const wire = () => {
       const w = root.querySelector('#plan-wrap');
       w.querySelectorAll('.pg-slot').forEach((s) => { s.onclick = (e) => { if (e.target.closest('.pg-blk')) return; if (sel) nuevoEn(s.dataset.slot, sel); else X.C.toast(tx('Aukeratu lehenik bloke bat behean', 'Primero elige un bloque abajo')); }; });
       w.querySelectorAll('.pg-blk').forEach((b) => { b.onclick = () => editar(+b.dataset.bi); });
       w.querySelector('[data-pnew]').onclick = crearTipo;
+      w.querySelector('[data-pman]')?.addEventListener('click', gestionarTipos);
       w.querySelectorAll('[data-pt]').forEach((c) => {
         c.onpointerdown = (e) => {
           e.preventDefault(); const id = c.dataset.pt; let g = null; let moved = false; const x0 = e.clientX; const y0 = e.clientY;
@@ -527,6 +565,56 @@ function planEditor(bloques, tipos, lunesIso) {
     wire();
   };
   return { html, bind };
+}
+
+// ---------------------------------------------------------------------
+//  v15 · Descargas (PDF / JPG)
+// ---------------------------------------------------------------------
+function descargar(blob, nombre) {
+  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+const canvasJpg = (cv) => new Promise((r) => cv.toBlob((b) => r(b), 'image/jpeg', 0.92));
+function lineas(ctx, txt, w) { const out = []; for (const p of String(txt || '').split('\n')) { let l = ''; for (const w2 of p.split(/\s+/)) { const t = l ? l + ' ' + w2 : w2; if (ctx.measureText(t).width > w && l) { out.push(l); l = w2; } else l = t; } out.push(l); } return out; }
+async function cabeceraJpg(ctx, W, titulo, sub) {
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 4000);
+  await new Promise((r) => { const im = new Image(); im.onload = () => { ctx.drawImage(im, 40, 24, 64 * im.width / im.height, 64); r(); }; im.onerror = r; im.src = 'logo-gif-completo.png'; });
+  ctx.fillStyle = '#0a7fc1'; ctx.font = '800 30px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.fillText('GITZ / CTGN', W - 40, 52);
+  ctx.fillStyle = '#0b2f5b'; ctx.font = '700 20px system-ui, sans-serif'; ctx.fillText(titulo, W - 40, 80); ctx.fillStyle = '#5f6b7a'; ctx.font = '16px system-ui, sans-serif'; ctx.fillText(sub, W - 40, 102);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#3cbcb4'; ctx.fillRect(40, 118, W - 80, 4);
+}
+async function entrenoJpg(e, tipos) {
+  const sem = e.periodo === 'semanal'; const W = sem ? 1600 : 1200; const cv = document.createElement('canvas'); cv.width = W; cv.height = sem ? 1100 : 1700; const x = cv.getContext('2d');
+  await cabeceraJpg(x, W, sem ? tx('Asteko plana', 'Plan semanal') : (e.tipo === 'seco' ? tx('Lehorrean', 'En seco') : tx('Uretan', 'En agua')), `${semTxt(e)} · ${e.autor || ''}`);
+  let y = 150;
+  if (sem) {
+    const bl = sinNada(e.bloques); const tp = (id) => tipos.find((t) => t.id === id) || { es: '?', c: '#888888' };
+    const cw = (W - 80 - 130) / 7; const rowH = 360;
+    x.font = '700 17px system-ui, sans-serif'; x.fillStyle = '#0b2f5b';
+    for (let i = 0; i < 7; i++) { const d = addDays(e.semana, i); x.fillText(`${(es() ? DIAS_ES : DIAS_EU)[i]} ${Number(d.slice(8))}`, 40 + 130 + i * cw + 8, y + 18); }
+    y += 32;
+    for (const [f, eu, esn] of FRANJAS) {
+      x.fillStyle = '#0b2f5b'; x.font = '800 18px system-ui, sans-serif'; x.fillText(es() ? esn : eu, 40, y + 30);
+      for (let i = 0; i < 7; i++) {
+        const bx = 40 + 130 + i * cw; x.fillStyle = '#f4f7fa'; x.fillRect(bx + 2, y, cw - 6, rowH - 8);
+        let by = y + 8;
+        bl.filter((b) => b.d === i && b.f === f).sort((a, b) => (a.ini || '').localeCompare(b.ini || '')).forEach((b) => {
+          const t = tp(b.tipo); x.fillStyle = t.c; x.fillRect(bx + 8, by, cw - 18, 64);
+          x.fillStyle = claroC(t.c) ? '#2b2b2b' : '#fff'; x.font = '800 17px system-ui, sans-serif'; x.fillText(bNom(t).slice(0, 16), bx + 16, by + 26);
+          x.font = '600 15px system-ui, sans-serif'; if (b.ini) x.fillText(`${b.ini}–${b.fin}`, bx + 16, by + 50); by += 72;
+        });
+        if (!bl.some((b) => b.d === i && b.f === f)) { x.fillStyle = '#9aa7b4'; x.font = 'italic 14px system-ui, sans-serif'; x.fillText(tx('Saiorik gabe', 'Sin sesión'), bx + 14, y + 30); }
+      }
+      y += rowH;
+    }
+  }
+  x.fillStyle = '#14202e';
+  for (const ej of e.ejercicios || []) { x.font = '700 24px system-ui, sans-serif'; x.fillText(ej.e, 40, y + 30); x.textAlign = 'right'; x.fillText(`${ej.s} × ${ej.r}`, W - 40, y + 30); x.textAlign = 'left'; y += 40;
+    if (ej.txt) { x.font = '18px system-ui, sans-serif'; x.fillStyle = '#5f6b7a'; x.fillText(ej.txt, 60, y + 10); x.fillStyle = '#14202e'; y += 32; } }
+  if (e.texto) { x.font = '20px system-ui, sans-serif'; for (const l of lineas(x, e.texto, W - 80)) { x.fillText(l, 40, y + 30); y += 30; } y += 10; }
+  if ((e.docs || []).length) { x.font = '700 18px system-ui, sans-serif'; x.fillText(tx('Dokumentuak:', 'Documentos:') + ' ' + e.docs.map((d) => d.nombre).join(', ').slice(0, 120), 40, y + 30); y += 34; }
+  const out = document.createElement('canvas'); out.width = W; out.height = Math.min(cv.height, Math.max(sem ? 900 : 400, y + 40)); out.getContext('2d').drawImage(cv, 0, 0);
+  return canvasJpg(out);
 }
 
 async function ejerciciosView(view, alive) {
@@ -611,7 +699,7 @@ async function informes(view, alive) {
     <div class="card table-wrap"><table class="t rep"><thead><tr><th></th><th>${tx('Kirolaria', 'Deportista')}</th><th>${tx('Saioak', 'Ses.')}</th><th>${tx('Nekea', 'Cans.')}</th><th>${tx('Aldartea', 'Ánimo')}</th><th>${tx('Esf.', 'Esf.')}</th><th>min</th><th>UA</th><th>ACWR</th><th title="${esc(tdLab('entrenamiento'))}">${TIPOS_DIA.entrenamiento.ic}</th><th title="${esc(tdLab('competicion'))}">${TIPOS_DIA.competicion.ic}</th><th title="${esc(tdLab('descanso'))}">${TIPOS_DIA.descanso.ic}</th><th title="${esc(tdLab('sin'))}">∅</th></tr></thead>
       <tbody>${rows.map(({ a, r }) => `<tr><td>${sem(r.semaforo)}</td><td><a href="${h('deportistas/' + a.id)}">${esc(a.nombre)}</a>${r.alertas.map((x) => `<div class="alert-line">⚠️ ${esc(x)}</div>`).join('')}</td><td>${r.sesiones}</td><td>${r1(r.preC)}→${r1(r.postC)}</td><td>${r1(r.preA)}→${r1(r.postA)}</td><td>${r1(r.esf)}</td><td>${r.min}</td><td>${r.carga}</td><td>${r.acwr ? r1(r.acwr) : '—'}</td><td class="cd e">${r.dias.entrenamiento}</td><td class="cd c">${r.dias.competicion}</td><td class="cd d">${r.dias.descanso}</td><td class="cd s">${r.dias.sin}</td></tr>`).join('')}</tbody></table></div>
     <p class="fine">${Object.keys(TIPOS_DIA).map((k) => `${k === 'sin' ? '∅' : TIPOS_DIA[k].ic} ${esc(tdLab(k))}`).join(' · ')} (${tx('egun kopurua', 'número de días')})</p>
-    <button class="btn secondary" id="i-pdf">📄 ${tx('Deskargatu PDFa', 'Descargar PDF')}</button>
+    <div class="actions"><button class="btn secondary" id="i-pdf">📄 ${tx('Deskargatu PDFa', 'Descargar PDF')}</button><button class="btn secondary" id="i-jpg">🖼️ ${tx('Deskargatu JPGa', 'Descargar JPG')}</button></div>
     <p class="fine">${tx('Eskala 1-5 (5 = primeran). Semaforoa: aldea oinarritik −0,5 (horia) edo −1 (gorria). ACWR > 1,3 eta nekea okertzen = abisua.', 'Escala 1-5 (5 = de maravilla). Semáforo: diferencia con la base de −0,5 (ámbar) o −1 (rojo). ACWR > 1,3 con el cansancio empeorando = aviso.')}</p>`;
   view.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { st.tipo = b.dataset.t; informes(view, alive); }; });
   view.querySelector('#i-h').onchange = (e) => { st.hasta = e.target.value; informes(view, alive); };
@@ -630,6 +718,28 @@ async function informes(view, alive) {
       t(String(r.dias.entrenamiento), 566); t(String(r.dias.competicion), 610); t(String(r.dias.descanso), 670); t(String(r.dias.sin), 735); y -= 12;
       for (const al of r.alertas) { t('  ! ' + al, M + 10, 7.5, F, rgb(0.75, 0.2, 0.15)); y -= 11; }
     }
-    const bytes = await doc.save(); C.openBlob(new Blob([bytes], { type: 'application/pdf' }), `CTGN-${st.tipo}-${st.hasta}.pdf`);
+    const bytes = await doc.save(); descargar(new Blob([bytes], { type: 'application/pdf' }), `CTGN-${st.tipo}-${st.hasta}.pdf`);
+  };
+  // v15: el informe como imagen
+  view.querySelector('#i-jpg').onclick = async () => {
+    const W = 1500; const cv = document.createElement('canvas'); cv.width = W; cv.height = 220 + rows.length * 70 + 120; const x = cv.getContext('2d');
+    await cabeceraJpg(x, W, `${N[st.tipo]} · ${dmy(desde)} – ${dmy(st.hasta)}`, tx('Oinarri-lerroa: aurreko 28 egunak', 'Línea base: los 28 días anteriores'));
+    const cols = [[80, tx('Kirolaria', 'Deportista')], [420, tx('Saioak', 'Ses.')], [500, tx('Nekea', 'Cansancio')], [640, tx('Aldartea', 'Ánimo')], [780, tx('Esf.', 'Esf.')], [850, 'min'], [930, 'UA'], [1010, 'ACWR'],
+      [1100, TIPOS_DIA.entrenamiento.ic], [1190, TIPOS_DIA.competicion.ic], [1280, TIPOS_DIA.descanso.ic], [1370, '∅']];
+    let y = 170; x.font = '700 18px system-ui, sans-serif'; x.fillStyle = '#5f6b7a'; cols.forEach(([cx, t]) => x.fillText(t, cx, y));
+    const SC = { verde: '#2fb36b', ambar: '#f2b316', rojo: '#e0453a', gris: '#c3ccd5' };
+    y += 20;
+    rows.forEach(({ a, r }, i) => {
+      if (i % 2 === 0) { x.fillStyle = '#f4f7fa'; x.fillRect(40, y, W - 80, 66); }
+      x.fillStyle = SC[r.semaforo]; x.beginPath(); x.arc(58, y + 26, 10, 0, 7); x.fill();
+      x.fillStyle = '#14202e'; x.font = '700 20px system-ui, sans-serif'; x.fillText(a.nombre.slice(0, 26), 80, y + 33);
+      x.font = '20px system-ui, sans-serif';
+      [[420, r.sesiones], [500, `${r1(r.preC)} → ${r1(r.postC)}`], [640, `${r1(r.preA)} → ${r1(r.postA)}`], [780, r1(r.esf)], [850, r.min], [930, r.carga], [1010, r.acwr ? r1(r.acwr) : '—']].forEach(([cx, v]) => x.fillText(String(v), cx, y + 33));
+      [[1100, 'entrenamiento', '#0a7fc1'], [1190, 'competicion', '#a77c00'], [1280, 'descanso', '#2e7d32'], [1370, 'sin', '#7a8794']].forEach(([cx, k, c]) => { x.fillStyle = c; x.font = '800 20px system-ui, sans-serif'; x.fillText(String(r.dias[k]), cx + 6, y + 33); });
+      if (r.alertas.length) { x.fillStyle = '#a12a1d'; x.font = '15px system-ui, sans-serif'; x.fillText('⚠ ' + r.alertas.join(' · ').slice(0, 120), 80, y + 56); }
+      y += 70;
+    });
+    x.fillStyle = '#5f6b7a'; x.font = '15px system-ui, sans-serif'; x.fillText(tx('Eskala 1-5 (5 = primeran) · egun motak: entrenamendua, txapelketa, atsedena, daturik gabe', 'Escala 1-5 (5 = de maravilla) · días: entrenamiento, competición, descanso, sin datos'), 40, y + 40);
+    descargar(await canvasJpg(cv), `CTGN-${st.tipo}-${st.hasta}.jpg`);
   };
 }

@@ -592,9 +592,9 @@ function requestFields() { return requestFieldsV12(); }
 function readRequest(f) { return readRequestV12(f); }
 function requestStatusHtml() {
   const sol = S.profile.solicitud;
-  if (canPrivate() && sol?.estado !== 'pendiente') return `<p class="ok-note">✅ ${t('hasIntranet')}</p>`;
   if (sol?.estado === 'pendiente') return `<p class="notice card">⏳ ${t('requestPending')}: <strong>${solRoles(sol).map((r) => esc(ROLE_ONE[r][S.lang])).join(', ')}</strong>${sol.club || sol.entidad ? ' · ' + esc(sol.club || sol.entidad) : ''} (${fmtDate(sol.fecha)})</p>`;
-  return `${sol?.estado === 'rechazada' ? `<p class="notice card">${t('requestRejected')}</p>` : ''}
+  // v15: quien ya tiene un rol puede pedir otros más
+  return `${canPrivate() ? `<p class="ok-note">✅ ${t('hasIntranet')} ${S.lang === 'es' ? 'Si necesitas otro, pídelo aquí:' : 'Beste bat behar baduzu, eskatu hemen:'}</p>` : ''}${sol?.estado === 'rechazada' ? `<p class="notice card">${t('requestRejected')}</p>` : ''}
     <form id="request-form" class="form">${requestFields()}<button class="btn secondary">${t('requestSend')}</button></form>`;
 }
 
@@ -641,7 +641,7 @@ function viewProfile(view) {
           <button type="button" class="btn secondary" data-act="logout">${t('logout')}</button>
         </form>
         <section class="card" id="avisos-card"><h2>🔔 ${t('avTitle')}</h2>${avisosHtml()}</section>
-        <section class="card"><h2>🔒 Intranet</h2>${requestStatusHtml()}</section>
+        <section class="card"><h2>🔒 ${S.lang === 'es' ? 'Roles' : 'Rolak'}</h2>${requestStatusHtml()}</section>
       </div>
       <section class="card">
         <h2>🛡️ ${t('whatStored')}</h2>
@@ -1012,6 +1012,7 @@ root.addEventListener('change', (e) => {
   const cb = e.target.closest('.user-row [name=roles]'); if (!cb) return;
   const row = cb.closest('.user-row'); const g = row.querySelector('.gest-ctgn');
   if (g) g.hidden = !row.querySelector('[name=roles][value=personal]').checked;
+  const sx = row.querySelector('.sexo-ctgn'); if (sx) sx.hidden = !row.querySelector('[name=roles][value=ctgn]').checked;
 });
 root.addEventListener('submit', async (e) => {
   const form = e.target.closest('.user-row');
@@ -1023,6 +1024,7 @@ root.addEventListener('submit', async (e) => {
   let roles = f.getAll('roles'); if (uid === S.user.uid && !roles.includes('admin')) roles.push('admin');
   roles = normRoles(roles);
   const data = { roles, rol: mainRole(roles), entidad: (f.get('entidad') || '').trim(), club: f.get('club') || '', gestionCTGN: roles.includes('personal') && !!f.get('gestionCTGN') };
+  if (roles.includes('ctgn')) data.sexo = f.get('sexo') || '';   // v15: el sexo de deportistas CTGN lo puede corregir el administrador/a
   try { await api.updateUser(u, data); Object.assign(u, data); toast(t('saved'), 'ok'); }
   catch (err) { toast(errMsg(err), 'error'); }
 });
