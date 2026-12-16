@@ -132,10 +132,10 @@ const CLUBS = {
   kairoscore: ['Kairoscore', ['nat'], 'https://kairoscore.com/'],
   konporta: ['Konporta KE', ['adap'], 'https://www.konporta.com/'],
   legazpi: ['Legazpi ITE', ['nat'], 'https://kirolak.gipuzkoa.eus/es/clubes-y-equipos-detalle.asp?deporte=natacion&pagina=1&id=169'],
-  oarsoaldea: ['Oarsoaldea IKE', ['nat'], 'https://www.instagram.com/oarsoaldeaigeriketa/?hl=es'],
   ordizia: ['Ordizia KE', ['nat'], 'https://www.ordiziaigeri.com/index.php'],
   taosa: ['Taosa IK', ['nat'], 'https://taosa7.webnode.es/'],
   tolosaldea: ['Tolosaldea IKT', ['nat'], 'https://www.tolosaldeaikt.eus/es/'],
+  sp3: ['SP3 Training Team', ['nat'], 'https://www.polswim.eus/sp3/', 'sp3', 'info@polswim.eus', '627 690 049'],
   zarautz: ['Zarautz Balea', ['nat'], 'https://zarautzigeriketa.com/', 'zarautz-balea'],
   zubiaurre: ['Zubiaurre IE', ['nat'], 'https://zubiaurreigerielkartea.eus/'],
   urbat: ['Urbat IKT', ['wp'], 'https://www.urbat.eus/'],
@@ -144,7 +144,7 @@ const CLUBS = {
 };
 const DIS = { nat: D.nat, wp: D.wp, art: D.art, adap: { eu: 'Igeriketa egokitua', es: 'Natación adaptada' } };
 const CLUB_SECTIONS = [
-  ['nat', { eu: 'IGERIKETA', es: 'NATACIÓN' }, ['alonamendi', 'atletico', 'bergara', 'buruntzaldea', 'fortuna', 'bidasoa', 'easwim', 'eibar', 'hernani', 'igartza', 'izarraitz', 'kairoscore', 'konporta', 'legazpi', 'oarsoaldea', 'ordizia', 'taosa', 'tolosaldea', 'zarautz', 'zubiaurre']],
+  ['nat', { eu: 'IGERIKETA', es: 'NATACIÓN' }, ['alonamendi', 'atletico', 'bergara', 'buruntzaldea', 'fortuna', 'bidasoa', 'easwim', 'eibar', 'hernani', 'igartza', 'izarraitz', 'kairoscore', 'konporta', 'legazpi', 'ordizia', 'sp3', 'taosa', 'tolosaldea', 'zarautz', 'zubiaurre']],
   ['wp', { eu: 'UR POLOA', es: 'WATERPOLO' }, ['easwim', 'hernani', 'urbat', 'urgara', 'wpdonostia']],
   ['art', { eu: 'IGERIKETA ARTISTIKOA', es: 'NATACIÓN ARTÍSTICA' }, ['easwim']],
 ];
@@ -162,10 +162,11 @@ function clubes(L) {
       <section class="club-section" id="clubs-${k}">
         <h2 class="band">${t[L]}</h2>
         <div class="club-list">${ids.map((id) => {
-          const [name, dis, url, file] = CLUBS[id];
+          const [name, dis, url, file, mail, tel] = CLUBS[id];
           return `<details class="club card">
             <summary><img src="club-${file || id}.webp" alt="" width="56" height="56" loading="lazy"><span>${esc(name)}</span></summary>
             <div class="club-body"><p><strong>${TXT.offers[L]}</strong> ${esc(discList(dis, L))}</p>
+              ${mail ? `<p>✉️ <a href="mailto:${esc(mail)}">${esc(mail)}</a>${tel ? ` · 📞 <a href="tel:${esc(tel.replace(/\s/g, ''))}">${esc(tel)}</a>` : ''}</p>` : ''}
               <a class="btn small secondary" href="${esc(url)}" target="_blank" rel="noopener">↗ ${TXT.web[L]}</a></div>
           </details>`;
         }).join('')}</div>

@@ -14,6 +14,9 @@ import { initGestiones, viewIntranetV11, viewConsultas, viewLiquidaciones } from
 import { viewRecords } from './records.js';
 import { viewCirculares } from './circulares.js';
 import { nombreEs } from './traducir.js';
+import { initV12, rolesOf, mainRole, normRoles, requestFieldsV12, bindRequestFields, readRequestV12, solRoles, requestRowV12, userRowV12,
+  homeRoles, roleTileHtml, fillRoleTiles, pushBannerHtml } from './v12.js';
+import { initExtra, viewCTGN, viewCasos, viewCesiones, viewWaterpolo, viewDirecto, viewDirectosAdmin } from './extra.js';
 
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -37,11 +40,15 @@ let renderToken = 0;
 const t = (k) => T[S.lang][k] ?? k;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const safeUrl = (u) => /^(https?:\/\/|mailto:|tel:)/i.test(String(u || '').trim()) ? String(u).trim() : null;
-const role = () => S.profile?.rol || 'usuario';
-const isAdmin = () => role() === 'admin';
-const isStaff = () => STAFF_ROLES.includes(role());
-const canPrivate = () => PRIVATE_ROLES.includes(role());
-const canAccess = (r) => r.access === 'public' || (r.access === 'private' && canPrivate()) || (r.access === 'admin' && isAdmin());
+const myRoles = () => rolesOf(S.profile);
+const hasRole = (r) => myRoles().includes(r);
+const role = () => mainRole(myRoles());
+const isAdmin = () => hasRole('admin');
+const isStaff = () => STAFF_ROLES.some(hasRole);
+const canPrivate = () => PRIVATE_ROLES.some(hasRole);
+const isCTGNMgr = () => isAdmin() || (hasRole('personal') && !!S.profile?.gestionCTGN);
+const canAccess = (r) => r.access === 'public' || (r.access === 'private' && canPrivate()) || (r.access === 'admin' && isAdmin())
+  || (r.access === 'ctgn' && (hasRole('ctgn') || isCTGNMgr())) || (r.access === 'staff' && isStaff());
 const errMsg = (e) => errorText(e?.code, S.lang);
 const MONTHS_EU = ['urtarrilaren', 'otsailaren', 'martxoaren', 'apirilaren', 'maiatzaren', 'ekainaren', 'uztailaren', 'abuztuaren', 'irailaren', 'urriaren', 'azaroaren', 'abenduaren'];
 function fmtDate(v) {
@@ -103,13 +110,13 @@ function markRead(id) { const s = readSet(); s.add(id); store.set(readKey(), JSO
 const unreadCount = () => { if (!S.comms) return 0; const r = readSet(); return S.comms.filter((c) => !r.has(c.id)).length; };
 const COMMS_PAGE = 20;
 async function loadComms() {
-  try { S.comms = await api.listComms(role(), isStaff(), COMMS_PAGE); } catch (e) { console.error(e); S.comms = []; }
+  try { S.comms = await api.listComms(myRoles(), isStaff(), COMMS_PAGE); } catch (e) { console.error(e); S.comms = []; }
   S.commsMore = S.comms.length === COMMS_PAGE;
   updateBell();
 }
 async function loadMoreComms() {
   const last = S.comms[S.comms.length - 1];
-  const more = await api.listComms(role(), isStaff(), COMMS_PAGE, last ? last.fecha : null);
+  const more = await api.listComms(myRoles(), isStaff(), COMMS_PAGE, last ? last.fecha : null);
   S.comms = S.comms.concat(more.filter((c) => !S.comms.some((x) => x.id === c.id)));
   S.commsMore = more.length === COMMS_PAGE;
 }
@@ -122,8 +129,9 @@ function updateBell() {
 // ---------- arranque ----------
 async function start() {
   setLang(S.lang);
-  initGestiones({ S, esc, t, href, toast, fmtDate, errMsg, fullName, ROLE_LABELS, ROLE_ONE, nombreEs, role, isStaff,
-    get api() { return api; }, header: (id) => header(BY_ID[id]), openPdf, openBlob });
+  const ctx = { S, esc, t, href, toast, fmtDate, errMsg, fullName, ROLE_LABELS, ROLE_ONE, nombreEs, role, isStaff, hasRole, myRoles, isAdmin, isCTGNMgr,
+    get api() { return api; }, header: (id) => header(BY_ID[id]), openPdf, openBlob, BY_ID, bindDisc, render };
+  initGestiones(ctx); initV12(ctx); initExtra(ctx);
   root.innerHTML = splash();
   await initApi();
   api.onAuth(async (user) => {
@@ -162,6 +170,8 @@ function render() {
   if (S.profile === undefined) { root.innerHTML = splash(); return; }
   if (!S.profile) return renderOnboarding();
   if (S.profile.consentimiento?.version !== POLICY_VERSION) return renderConsent();
+  // v13: guarda la zona horaria del dispositivo (recordatorios e informes a la hora local del país donde esté)
+  if (!S.tzDone) { S.tzDone = true; try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (tz && S.profile.tz !== tz) api.updateMyTz(S.user.uid, tz).then(() => { S.profile.tz = tz; }).catch(() => {}); } catch {} }
 
   const p = parseHash(location.hash);
   if (!p.lang || !p.route) {
@@ -194,7 +204,7 @@ function renderShell() {
         ${avatarHtml(S.profile)}
         <div>
           <strong>${esc(fullName(S.profile) || S.user.email)}</strong>
-          <small>${esc(ROLE_ONE[role()][S.lang])}${S.profile.entidad ? ' · ' + esc(S.profile.entidad) : ''}</small>
+          <small>${myRoles().map((r) => esc(ROLE_ONE[r][S.lang])).join(' · ')}${S.profile.club || S.profile.entidad ? ' · ' + esc(S.profile.club || S.profile.entidad) : ''}</small>
         </div>
       </div>
       <div class="drawer-body">${menuHtml(MENU)}</div>
@@ -255,6 +265,13 @@ function renderView() {
     case 'admin': return viewAdmin(view, alive);
     case 'profile': return viewProfile(view);
     case 'nat-calendario': return viewCalendar(view, alive, calCtx());
+    case 'ctgn': return viewCTGN(view, alive, extra);
+    case 'casos': return viewCasos(view, alive, extra);
+    case 'cesiones': return viewCesiones(view, alive, extra);
+    case 'wp-calendario': return viewWaterpolo(view, alive, 'cal');
+    case 'wp-resultados': return viewWaterpolo(view, alive, 'res');
+    case 'nat-resultados': return viewDirecto(view, alive);
+    case 'directos': return viewDirectosAdmin(view, alive);
     case 'privacy': view.innerHTML = header(route) + `<div class="prose card">${POLICY[S.lang]}</div>`; return;
     default: return route.children && !route.page ? viewGroup(view, route) : viewPage(view, alive, route);
   }
@@ -295,7 +312,7 @@ const EXTRA_TILES = [
 const tile = (d) => `<a class="disc wtile" href="${href(d.id, S.lang)}" data-disc data-surf="${d.surf}" data-k="${d.k || 1}">
   <div class="wpic"><img src="${d.img}" alt="" width="480" height="480"><canvas aria-hidden="true"></canvas></div>
   <span>${esc(d.label ? d.label[S.lang] : BY_ID[d.id].t[S.lang])}</span></a>`;
-const discGrid = (withExtra) => `<nav class="disc-grid${withExtra ? ' six' : ''}" aria-label="${esc(BY_ID.disciplinas.t[S.lang])}">${DISCIPLINES.map(tile).join('')}${withExtra ? EXTRA_TILES.map(tile).join('') : ''}</nav>`;
+const discGrid = (withExtra, roleTiles = []) => `<nav class="disc-grid${withExtra ? ' six' : ''}" aria-label="${esc(BY_ID.disciplinas.t[S.lang])}">${roleTiles.map(roleTileHtml).join('')}${DISCIPLINES.map(tile).join('')}${withExtra ? EXTRA_TILES.map(tile).join('') : ''}</nav>`;
 
 function bindDisc(container, intro) {
   const items = [...container.querySelectorAll('[data-disc]')];
@@ -315,6 +332,15 @@ function bindDisc(container, intro) {
   if (intro && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     items.forEach((el, i) => setTimeout(() => el.playFor(1600), 300 + i * 260));
   }
+  // v12: el agua se mueve cuando la tarjeta aparece en pantalla al hacer scroll
+  if ('IntersectionObserver' in window) {
+    S.discIO?.disconnect();
+    S.discIO = new IntersectionObserver((es) => es.forEach((en) => {
+      if (en.isIntersecting && !en.target._seen) { en.target._seen = 1; if (!intro) en.target.playFor(1500); }
+      else if (!en.isIntersecting) en.target._seen = 0;
+    }), { threshold: 0.6 });
+    items.forEach((el) => { el._seen = intro ? 1 : 0; S.discIO.observe(el); });
+  }
 }
 
 function viewHome(view, alive) {
@@ -324,16 +350,15 @@ function viewHome(view, alive) {
       <p class="eyebrow">${t('appName')}</p>
       <h1>${t('hello')}${name ? ', ' + esc(name) : ''} 👋</h1>
     </section>
-    ${discGrid(true)}
+    ${pushBannerHtml(isIOS(), isStandalone())}
+    ${discGrid(true, homeRoles(S.profile))}
     <div id="admin-alert"></div>
-    ${canPrivate() ? `<a class="card intranet-card" href="${href('intranet', S.lang)}">🔒 <strong>Intranet</strong><span>›</span></a>` : ''}
     <section>
       <h2>${t('latestComms')}</h2>
       <div id="home-comms"><p class="muted">${t('loading')}</p></div>
       <a class="more" href="${href('avisos', S.lang)}">${t('allComms')} ›</a>
     </section>`;
-  bindDisc(view, !S.introPlayed);
-  S.introPlayed = true;
+  fillRoleTiles(view).then(() => { if (alive()) bindDisc(view, !S.introPlayed); S.introPlayed = true; });
   withComms(alive, (list) => { document.getElementById('home-comms').innerHTML = commCards(list.slice(0, 3)); });
   if (isAdmin()) api.countPending().then((n) => {
     if (n && alive()) document.getElementById('admin-alert').innerHTML =
@@ -376,7 +401,7 @@ async function viewCommDetail(view, alive, id) {
 }
 
 // Icono de cada subsección (por el final de su id)
-const SECTION_OF = { calendario: 'calendario', circulares: 'circulares', records: 'records', resultados: 'resultados', normativas: 'normativas', liga: 'records' };
+const SECTION_OF = { calendario: 'calendario', circulares: 'circulares', records: 'records', resultados: 'resultados', liga: 'records' };
 function sectionIcon(id) {
   const key = Object.keys(SECTION_OF).find((k) => id.endsWith(k));
   return SECTION_ICONS[key ? SECTION_OF[key] : 'generic'];
@@ -551,28 +576,15 @@ function avisosHtml() {
 }
 
 // ---------- solicitud de acceso a la Intranet ----------
-const REQUESTABLE = ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal'];
 const phoneOk = (p) => /^\+?[0-9 ]+$/.test(p) && p.replace(/\D/g, '').length >= 9 && p.replace(/\D/g, '').length <= 15;
 const fullName = (u) => [u.nombre, u.apellidos].filter(Boolean).join(' ');
 
-function requestFields() {
-  return `<fieldset class="request-box"><legend>🔒 ${t('requestIntranet')}</legend>
-    <p class="fine">${t('requestHelp')}</p>
-    <label>${t('requestAs')}
-      <select name="sol_rol"><option value="">${t('requestNone')}</option>
-        ${REQUESTABLE.map((r) => `<option value="${r}">${esc(ROLE_ONE[r][S.lang])}</option>`).join('')}
-      </select></label>
-    <label>${t('entity')}<input name="sol_entidad" maxlength="80" placeholder="${t('entityPh')}"></label>
-  </fieldset>`;
-}
-function readRequest(f) {
-  const r = f.get('sol_rol');
-  return REQUESTABLE.includes(r) ? { rol: r, entidad: (f.get('sol_entidad') || '').trim(), estado: 'pendiente' } : null;
-}
+function requestFields() { return requestFieldsV12(); }
+function readRequest(f) { return readRequestV12(f); }
 function requestStatusHtml() {
   const sol = S.profile.solicitud;
-  if (canPrivate()) return `<p class="ok-note">✅ ${t('hasIntranet')}</p>`;
-  if (sol?.estado === 'pendiente') return `<p class="notice card">⏳ ${t('requestPending')}: <strong>${esc(ROLE_ONE[sol.rol][S.lang])}</strong>${sol.entidad ? ' · ' + esc(sol.entidad) : ''} (${fmtDate(sol.fecha)})</p>`;
+  if (canPrivate() && sol?.estado !== 'pendiente') return `<p class="ok-note">✅ ${t('hasIntranet')}</p>`;
+  if (sol?.estado === 'pendiente') return `<p class="notice card">⏳ ${t('requestPending')}: <strong>${solRoles(sol).map((r) => esc(ROLE_ONE[r][S.lang])).join(', ')}</strong>${sol.club || sol.entidad ? ' · ' + esc(sol.club || sol.entidad) : ''} (${fmtDate(sol.fecha)})</p>`;
   return `${sol?.estado === 'rechazada' ? `<p class="notice card">${t('requestRejected')}</p>` : ''}
     <form id="request-form" class="form">${requestFields()}<button class="btn secondary">${t('requestSend')}</button></form>`;
 }
@@ -582,8 +594,8 @@ function viewProfile(view) {
   const P = S.profile; const U = S.user; const sol = P.solicitud;
   const rows = [
     [t('name'), P.nombre || '—'], [t('surname'), P.apellidos || '—'], [t('email'), U.email], [t('phone'), P.telefono || '—'],
-    [t('role'), ROLE_ONE[role()][S.lang]], [t('entity'), P.entidad || '—'],
-    [t('requestStatus'), sol ? `${ROLE_ONE[sol.rol]?.[S.lang] || ''} · ${t('st_' + sol.estado)}` : '—'],
+    [t('role'), myRoles().map((r) => ROLE_ONE[r][S.lang]).join(', ')], [t('entity'), P.club || P.entidad || '—'],
+    [t('requestStatus'), sol ? `${solRoles(sol).map((r) => ROLE_ONE[r]?.[S.lang] || r).join(', ')} · ${t('st_' + sol.estado)}` : '—'],
     [t('language'), P.idioma === 'es' ? 'Castellano' : 'Euskara'], [t('provider'), U.provider === 'google' ? 'Google' : t('email')],
     [t('photoTitle'), P.foto ? (P.foto.startsWith('emoji:') ? P.foto.slice(6) : t('photoYes')) : '—'],
     [t('avTitle'), [canPrivate() && P.avisos?.email !== false ? t('avEmailShort') : '', (P.tokens || []).length ? `${t('avPushShort')} (${(P.tokens || []).length})` : ''].filter(Boolean).join(' · ') || '—'],
@@ -660,9 +672,10 @@ function viewProfile(view) {
     try { await api.updateMyAvisos(U.uid, avisos); S.profile.avisos = avisos; toast(t('saved'), 'ok'); }
     catch (err) { e.target.checked = !e.target.checked; toast(errMsg(err), 'error'); }
   });
+  const rqf = view.querySelector('#request-form'); if (rqf) bindRequestFields(rqf);
   view.querySelector('#request-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const sol = readRequest(new FormData(e.target));
+    let sol; try { sol = readRequest(new FormData(e.target)); } catch (err) { return toast(err.message, 'error'); }
     if (!sol) return toast(t('requestPick'), 'error');
     try {
       await api.requestIntranet(U.uid, sol);
@@ -679,7 +692,7 @@ function downloadMyData() {
     exportado: new Date().toISOString(),
     responsable: 'Gipuzkoako Igeriketa Federazioa / Federación Gipuzkoana de Natación (GIF-FGN)',
     cuenta: { uid: U.uid, email: U.email, forma_de_acceso: U.provider, alta: U.created, ultimo_acceso: U.lastLogin },
-    perfil: { nombre: P.nombre, apellidos: P.apellidos, telefono: P.telefono, rol: P.rol, entidad: P.entidad, idioma: P.idioma, foto: P.foto || null },
+    perfil: { nombre: P.nombre, apellidos: P.apellidos, telefono: P.telefono, roles: myRoles(), club: P.club || null, entidad: P.entidad, idioma: P.idioma, foto: P.foto || null, sexo: P.sexo || null, gestionCTGN: !!P.gestionCTGN },
     avisos: { correo: canPrivate() && P.avisos?.email !== false, notificaciones: !!P.avisos?.push, dispositivos_registrados: (P.tokens || []).length },
     solicitud_intranet: P.solicitud ? { ...P.solicitud, fecha: iso(P.solicitud.fecha) } : null,
     datos_de_pago_guardados: P.datosPago || null,
@@ -781,30 +794,8 @@ async function viewAdmin(view, alive) {
   });
   pickGroup('intranet');
 }
-function requestRow(u) {
-  const s = u.solicitud;
-  return `<div class="card request-row">
-    <div class="user-id with-av">${avatarHtml(u, 'sm')}<div><strong>${esc(fullName(u) || '—')}</strong><small>${esc(u.email)} · ${esc(u.telefono || '')}</small></div></div>
-    <p>${t('asks')}: <span class="badge">${esc(ROLE_ONE[s.rol][S.lang])}</span>${s.entidad ? ' · ' + esc(s.entidad) : ''} <small class="muted">(${fmtDate(s.fecha)})</small></p>
-    <div class="actions">
-      <button class="btn small" data-act="approve" data-uid="${esc(u.uid)}">✓ ${t('approve')}</button>
-      <button class="btn small danger" data-act="reject" data-uid="${esc(u.uid)}">✕ ${t('reject')}</button>
-    </div></div>`;
-}
-function userRow(u) {
-  const me = u.uid === S.user.uid;
-  return `
-    <form class="card user-row" data-uid="${esc(u.uid)}" data-search="${esc([fullName(u), u.email, u.telefono, u.entidad].join(' ').toLowerCase())}">
-      <div class="user-id with-av">${avatarHtml(u, 'sm')}<div><strong>${esc(fullName(u) || '—')}${me ? ` <small>(${t('you')})</small>` : ''}</strong>
-        <small>${esc(u.email)}</small><small>${u.telefono ? `<a href="tel:${esc(u.telefono.replace(/\s/g, ''))}">${esc(u.telefono)}</a>` : ''}</small></div></div>
-      <label>${t('role')}
-        <select name="rol" ${me ? 'disabled' : ''}>
-          ${ROLES.map((r) => `<option value="${r}" ${u.rol === r ? 'selected' : ''}>${esc(ROLE_ONE[r][S.lang])}</option>`).join('')}
-        </select></label>
-      <label>${t('entity')}<input name="entidad" value="${esc(u.entidad || '')}" maxlength="80"></label>
-      <button class="btn small">${t('save')}</button>
-    </form>`;
-}
+function requestRow(u) { return requestRowV12(u, avatarHtml, fullName, fmtDate); }
+function userRow(u) { return userRowV12(u, u.uid === S.user.uid, avatarHtml, fullName); }
 
 // ---------- pantallas de acceso ----------
 function authFrame(inner) {
@@ -879,13 +870,14 @@ function renderOnboarding() {
       <button class="btn">${t('accept')}</button>
     </form>
     <button class="link" data-act="logout">${t('decline')}</button>`);
+  bindRequestFields(root.querySelector('#onboard-form'));
   root.querySelector('#onboard-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
     const data = { nombre: f.get('nombre').trim(), apellidos: f.get('apellidos').trim(), telefono: f.get('telefono').trim(), idioma: S.lang, avisos: { email: false } };
     if (!data.nombre || !data.apellidos) return toast(t('nameRequired'), 'error');
     if (!phoneOk(data.telefono)) return toast(t('phoneInvalid'), 'error');
-    const sol = readRequest(f);
+    let sol; try { sol = readRequest(f); } catch (err) { return toast(err.message, 'error'); }
     const btn = e.target.querySelector('button.btn'); btn.disabled = true;
     try {
       S.profile = await api.createProfile(S.user, data, sol, POLICY_VERSION);
@@ -959,9 +951,10 @@ root.addEventListener('click', async (e) => {
     else if (act === 'approve' || act === 'reject') {
       const u = S.uById.get(el.dataset.uid);
       el.disabled = true;
-      // Un administrador nunca pierde su rol al aprobar una solicitud suya
-      const sol = u.rol === 'admin' ? { ...u.solicitud, rol: 'admin' } : u.solicitud;
-      await api.resolveRequest(u.uid, act === 'approve', sol);
+      // v12: se aprueban solo los roles marcados (los que ya tiene se conservan)
+      const box = el.closest('.request-row');
+      const ok = act === 'approve' ? [...box.querySelectorAll('[data-ok-role]:checked')].map((x) => x.dataset.okRole) : [];
+      await api.resolveRequest(u, ok);
       toast(t(act === 'approve' ? 'approved' : 'rejected'), 'ok'); renderView();
     }
     else if (act === 'download') downloadMyData();
@@ -986,7 +979,7 @@ root.addEventListener('click', async (e) => {
         if (act === 'push-on') { await api.enablePush(S.user.uid); S.profile.avisos = { ...(S.profile.avisos || {}), push: true }; toast(t('avPushOn'), 'ok'); }
         else { await api.disablePush(S.user.uid); S.profile.avisos = { ...(S.profile.avisos || {}), push: false }; toast(t('saved'), 'ok'); }
       } catch (err) { toast(t({ 'push/denied': 'avDenied', 'push/unsupported': 'avUnsupported', 'push/no-config': 'avNoConfig' }[err.code] || 'avError'), 'error'); }
-      const card = root.querySelector('#avisos-card'); if (card) { renderView(); }
+      if (root.querySelector('#avisos-card') || root.querySelector('.push-banner')) { renderView(); }
     }
     else if (act === 'go-send') { location.hash = href('intranet', S.lang, 'enviar'); }
     else if (act === 'delete-account') {
@@ -1006,6 +999,11 @@ root.addEventListener('click', async (e) => {
 });
 
 // Guardar rol/entidad de un usuario (panel admin)
+root.addEventListener('change', (e) => {
+  const cb = e.target.closest('.user-row [name=roles]'); if (!cb) return;
+  const row = cb.closest('.user-row'); const g = row.querySelector('.gest-ctgn');
+  if (g) g.hidden = !row.querySelector('[name=roles][value=personal]').checked;
+});
 root.addEventListener('submit', async (e) => {
   const form = e.target.closest('.user-row');
   if (!form) return;
@@ -1013,8 +1011,10 @@ root.addEventListener('submit', async (e) => {
   const f = new FormData(form);
   const uid = form.dataset.uid;
   const u = S.uById.get(uid);
-  const data = { rol: f.get('rol') || u.rol, entidad: (f.get('entidad') || '').trim() };
-  try { await api.updateUser(uid, data); Object.assign(u, data); toast(t('saved'), 'ok'); }
+  let roles = f.getAll('roles'); if (uid === S.user.uid && !roles.includes('admin')) roles.push('admin');
+  roles = normRoles(roles);
+  const data = { roles, rol: mainRole(roles), entidad: (f.get('entidad') || '').trim(), club: f.get('club') || '', gestionCTGN: roles.includes('personal') && !!f.get('gestionCTGN') };
+  try { await api.updateUser(u, data); Object.assign(u, data); toast(t('saved'), 'ok'); }
   catch (err) { toast(errMsg(err), 'error'); }
 });
 

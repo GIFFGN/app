@@ -1,4 +1,4 @@
-# App GIF-FGN · Guía de puesta en marcha (versión 1)
+# App GIF-FGN · Guía de puesta en marcha (versión 13)
 
 Esta guía te lleva desde los archivos hasta tener la app funcionando en tu móvil.
 Tiempo aproximado: 30–45 minutos. Todo es gratuito.
@@ -220,3 +220,41 @@ Firebase → **Firestore Database → Índices → Compuesto → Crear índice**
 2. Descripción: «App GIF v11» · Ejecutar como: **Yo (info@gif.eus)** · Quién tiene acceso: **Cualquier usuario**. **Implementar** y autorizar.
 3. Copiar la **URL de la aplicación web** (termina en `/exec`) y pegarla en `firebase-config.js`, en `scriptUrl: ""`.
 4. Cuando cambies el código de Apps Script más adelante: **Implementar › Gestionar implementaciones › ✏️ › Versión: Nueva versión › Implementar** (así la URL no cambia).
+
+---
+
+## Novedades v12 (16/12/2026)
+
+- **Varios roles por persona** (lista `roles`). La persona pide uno, varios o todos; el administrador/a aprueba rol a rol y puede añadir o quitar cualquiera. Club elegido de la lista de Gipuzkoa o «fuera de Gipuzkoa». El CTGN pide sexo y consentimiento explícito de datos de salud.
+- **Inicio según el rol**: tarjetas con agua, en este orden: CTGN · Estamento arbitral · Club · Personal técnico · Directivos/as · Personal GIF (Gestión GIF) · Administrador/a (Panel). Aviso fijo para activar las notificaciones hasta que se activen.
+- **Gestión CTGN**: casilla en la ficha del personal GIF (solo la marca el administrador/a). Sin la casilla, el CTGN no aparece.
+- **CTGN / GITZ**: bienestar antes/después, esfuerzo 0-10 y minutos (carga), RM (Epley), ciclo, gráficas, entrenamientos (seco/agua, aviso al móvil y copia PDF a quien publica), ejercicios, fichas, semáforo, alertas e informes (PDF). Correos a las 20:00 sin datos de salud.
+- **Liquidaciones** también para directivos/as y personal GIF. Drive: KONTABILITATEA › Liquidaciones › Arbitrales / Directivas / Personal GIF › temporada.
+- **Solicitudes de clubes** (sustituye al buzón para clubes y técnicos): conversación con motivos, competición del calendario y adjuntos; pendiente / resuelta / cerrada.
+- **Cesión de material**: catálogo (`cesion-catalogo.js`), disponibilidad por unidades, contrato bilingüe CES-2026/27-001 con la firma del presidente y el sello, firma del representante, actas de entrega y devolución. Drive: KONTABILITATEA › Cesiones de material › temporada › entidad.
+- **Normativas arbitrales** dentro de la Intranet (por disciplina); se quita Natación › Estamento arbitral: normativas.
+- **Waterpolo**: calendario de la liga escolar y resultados/clasificación leídos de las actas (carpetas JORNADA X).
+- **Resultados en directo**: el personal publica el enlace de Splash; se ve dentro de la app y se retira solo a medianoche.
+
+### Archivos nuevos
+`v12.js`, `extra.js`, `ext-common.js`, `ctgn.js`, `casos.js`, `cesion.js`, `cesion-catalogo.js`, `waterpolo.js`, `Poppins-Bold.ttf` (letra de las tarjetas, licencia libre OFL).
+
+### La firma del presidente
+No está en GitHub. Se sube desde la app: Intranet › Cesión de material › Firma del presidente (solo administrador/a). Se guarda en la base de datos y solo la leen el personal GIF y el administrador/a.
+
+### Pasos para instalar la v12
+1. **Apps Script** (cuenta info@gif.eus): sustituir todo el código por `Codigo-v12.gs` › Guardar › ejecutar `migrarV12` › ejecutar `instalar` › Implementar › Gestionar implementaciones › ✏️ › Nueva versión › Implementar.
+2. **Firebase** › Firestore Database › Reglas: pegar `firestore-reglas-v12.txt` › Publicar.
+3. **GitHub** (giffgn/app): subir todos los archivos de la v12.
+4. **En la app** (administrador/a): subir la firma del presidente, revisar roles y clubes de las fichas, marcar «Gestión CTGN» a quien corresponda y entrar en Intranet › Estamento arbitral › Documentación (se crean solas las normativas).
+
+## Novedades v13 (16/12/2026)
+
+- **CTGN · tipo de día:** antes de los datos, la persona elige Entrenamiento, Competición o No he entrenado. En descanso solo se anotan cansancio y ánimo (una vez al día). Informes, fichas y gráficas muestran cada día en su color: entrenamiento azul, competición dorado, descanso verde claro y sin datos gris rayado.
+- **CTGN · publicar:** pestañas Diario / Semanal. El plan semanal admite texto, fotos y documentos (PDF, Word, Excel). Fotos con botón Cámara y botón Galería; en seco, una foto por ejercicio.
+- **Hora local:** la app guarda la zona horaria del móvil. A las 20:00 de su país, la persona deportista que no haya registrado nada recibe un recordatorio; los informes de Gestión CTGN llegan a las 20:00 del país donde esté cada responsable (disparador `tareasHorariasCTGN`, cada hora).
+- **Clubes:** fuera Oarsoaldea IKE; nuevo SP3 Training Team (logo `club-sp3.webp`, web, correo y teléfono). La lista para elegir club usa los nombres oficiales.
+- Política de privacidad 2026-12-16.2 (zona horaria y tipo de día).
+
+### Pasos para instalar la v13
+Los mismos que la v12, con los archivos v13: `Codigo-v13.gs` (ejecutar `migrarV12` e `instalar`, y nueva versión de la implementación web), `firestore-reglas-v13.txt` y todos los archivos de `app-gif-v13.zip`.

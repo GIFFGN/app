@@ -36,6 +36,14 @@ const userFromDoc = (d) => {
 const commFromDoc = (d) => ({ id: d.id, ...d.data(), fecha: ms(d.data().fecha) });
 const liqFromDoc = (d) => ({ id: d.id, ...d.data(), fecha: ms(d.data().fecha) });
 const consFromDoc = (d) => ({ id: d.id, ...d.data(), fecha: ms(d.data().fecha), fechaRespuesta: ms(d.data().fechaRespuesta) });
+const fromDoc = (d) => { const o = { id: d.id, ...d.data() }; for (const k of ['fecha', 'actualizado', 'cerradoEn', 'firmadoEn']) if (o[k]) o[k] = ms(o[k]); return o; };
+const clubId = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** v12: ficha de deportista del CTGN (la crea/actualiza el administrador/a al aprobar) */
+async function syncCTGN(u, roles) {
+  const ref = doc(db, 'ctgnAtletas', u.uid);
+  if (roles.includes('ctgn')) await setDoc(ref, { nombre: [u.nombre, u.apellidos].filter(Boolean).join(' '), email: u.email || '', sexo: u.sexo || '', club: u.club || '', activo: true, actualizado: serverTimestamp() }, { merge: true });
+  else { const s = await getDoc(ref); if (s.exists()) await updateDoc(ref, { activo: false }); }
+}
 const pageRef = (id) => (id === 'intranet' ? doc(db, 'intranet', 'pagina') : doc(db, 'paginas', id));
 const googleProvider = () => {
   const p = new GoogleAuthProvider();
@@ -93,7 +101,7 @@ export default {
   /** Alta: datos personales + consentimiento + solicitud opcional de Intranet */
   async createProfile(user, { nombre, apellidos, telefono, idioma, avisos }, solicitud, version) {
     const data = {
-      email: user.email, nombre, apellidos, telefono, rol: 'usuario', entidad: '', idioma,
+      email: user.email, nombre, apellidos, telefono, rol: 'usuario', roles: ['usuario'], entidad: '', idioma,
       avisos: { email: !!avisos?.email, push: false },
       consentimiento: { version, fecha: serverTimestamp() },
     };
@@ -108,6 +116,8 @@ export default {
   async updateMyProfile(uid, { nombre, apellidos, telefono, idioma }) {
     await updateDoc(doc(db, 'usuarios', uid), { nombre, apellidos, telefono, idioma });
   },
+  /** v13: zona horaria del dispositivo (recordatorios e informes a la hora local) */
+  async updateMyTz(uid, tz) { await updateDoc(doc(db, 'usuarios', uid), { tz }); },
   async updateMyAvisos(uid, avisos) { await updateDoc(doc(db, 'usuarios', uid), { avisos }); },
   async updateMyPhoto(uid, foto) { await updateDoc(doc(db, 'usuarios', uid), { foto }); },
 
@@ -152,16 +162,14 @@ export default {
     const snap = await getDocs(query(collection(db, 'usuarios'), where('solicitud.estado', '==', 'pendiente')));
     const list = snap.docs.map(userFromDoc);
     // v10: una solicitud de alguien que ya es administrador no tiene sentido: se cierra sola
-    list.filter((u) => u.rol === 'admin').forEach((u) => {
-      updateDoc(doc(db, 'usuarios', u.uid), { 'solicitud.estado': 'aprobada' }).catch(() => {});
-    });
-    return list.filter((u) => u.rol !== 'admin');
+    return list;
   },
   /** v10: cuenta igual que la lista (sin contar solicitudes de administración) */
   async countPending() { return (await this.listPending()).length; },
   /** roles: lista de roles · after: último documento de la página anterior */
   async listUsersBy(roles, after = null, n = 50) {
-    const q = [collection(db, 'usuarios'), where('rol', 'in', roles), limit(n)];  // sin orderBy: no necesita índice
+    // v12: cada ficha tiene una lista de roles
+    const q = [collection(db, 'usuarios'), where('roles', 'array-contains-any', roles.slice(0, 10)), limit(n)];
     if (after) q.push(startAfter(after._snap));
     const snap = await getDocs(query(...q));
     return snap.docs.map(userFromDoc);
@@ -170,33 +178,50 @@ export default {
     const snap = await getDocs(query(collection(db, 'usuarios'), where('email', '==', email.trim()), limit(5)));
     return snap.docs.map(userFromDoc);
   },
-  async updateUser(uid, { rol, entidad }) { await updateDoc(doc(db, 'usuarios', uid), { rol, entidad }); },
-  /** Aprobar (asigna el rol y club solicitados) o rechazar una solicitud de Intranet */
-  async resolveRequest(uid, ok, sol) {
-    await updateDoc(doc(db, 'usuarios', uid), ok
-      ? { rol: sol.rol, entidad: sol.entidad, 'solicitud.estado': 'aprobada', 'avisos.email': true }
-      : { 'solicitud.estado': 'rechazada' });
+  /** v12: guarda roles (lista), rol principal, club, entidad y «Gestión CTGN» */
+  async updateUser(u, data) {
+    const d = { ...data, clubId: data.club ? clubId(data.club) : '' };
+    await updateDoc(doc(db, 'usuarios', u.uid), d);
+    await syncCTGN(u, d.roles);
+  },
+  /** v12: aprueba solo los roles marcados (ok = lista); lista vacía = rechazar */
+  async resolveRequest(u, ok) {
+    const s = u.solicitud || {};
+    if (!ok.length) { await updateDoc(doc(db, 'usuarios', u.uid), { 'solicitud.estado': 'rechazada' }); return; }
+    const prev = Array.isArray(u.roles) && u.roles.length ? u.roles : [u.rol || 'usuario'];
+    const roles = [...new Set([...prev, ...ok])].filter((r) => r !== 'usuario');
+    const PR = ['admin', 'personal', 'directivo', 'club', 'tecnico', 'juez', 'ctgn'];
+    const d = { roles, rol: PR.find((r) => roles.includes(r)), 'solicitud.estado': 'aprobada', 'solicitud.aprobados': ok, 'avisos.email': true };
+    if (s.club && (ok.includes('club') || ok.includes('tecnico'))) { d.club = s.club; d.clubId = clubId(s.club); d.clubFuera = !!s.clubFuera; }
+    if (s.entidad) d.entidad = s.entidad;
+    if (ok.includes('ctgn')) { d.sexo = s.sexo || ''; d.consentSalud = { fecha: serverTimestamp() }; }
+    await updateDoc(doc(db, 'usuarios', u.uid), d);
+    await syncCTGN({ ...u, ...d }, roles);
   },
 
   // ---------- Comunicaciones ----------
   /** v8: solo las últimas n comunicaciones; "before" = fecha (ms) de la última ya cargada */
-  async listComms(role, isStaff, n = 20, before = null) {
+  async listComms(roles, isStaff, n = 20, before = null) {
     const col = collection(db, 'comunicaciones');
-    const parts = isStaff ? [] : [where('destinatarios', 'array-contains', role)];
-    parts.push(orderBy('fecha', 'desc'));
-    if (before) parts.push(startAfter(new Date(before)));
-    parts.push(limit(n));
-    let snap;
-    try { snap = await getDocs(query(col, ...parts)); }
-    catch (e) {
-      // Falta el índice compuesto (ver GUIA.md): se usa la consulta antigua mientras tanto
-      if (e.code !== 'failed-precondition') throw e;
-      console.warn('Crea el índice de comunicaciones:', e.message);
-      snap = await getDocs(isStaff ? col : query(col, where('destinatarios', 'array-contains', role)));
-      const all = snap.docs.map(commFromDoc).sort((a, b) => b.fecha - a.fecha).filter((c) => !before || c.fecha < before);
-      return all.slice(0, n);
-    }
-    return snap.docs.map(commFromDoc);
+    roles = [...new Set(['usuario', ...[].concat(roles)])].filter((r) => !['admin', 'personal'].includes(r));
+    // v12: una consulta por rol (las reglas de seguridad lo comprueban rol a rol) y se juntan
+    const one = async (role) => {
+      const parts = role ? [where('destinatarios', 'array-contains', role)] : [];
+      parts.push(orderBy('fecha', 'desc'));
+      if (before) parts.push(startAfter(new Date(before)));
+      parts.push(limit(n));
+      try { return (await getDocs(query(col, ...parts))).docs.map(commFromDoc); }
+      catch (e) {
+        // Falta el índice compuesto (ver GUIA.md): se usa la consulta antigua mientras tanto
+        if (e.code !== 'failed-precondition') throw e;
+        console.warn('Crea el índice de comunicaciones:', e.message);
+        const snap = await getDocs(role ? query(col, where('destinatarios', 'array-contains', role)) : col);
+        return snap.docs.map(commFromDoc).filter((c) => !before || c.fecha < before);
+      }
+    };
+    const lists = await Promise.all(isStaff ? [one(null)] : roles.map(one));
+    const seen = new Map(); lists.flat().forEach((c) => seen.set(c.id, c));
+    return [...seen.values()].sort((a, b) => b.fecha - a.fecha).slice(0, n);
   },
   async getComm(id) {
     const snap = await getDoc(doc(db, 'comunicaciones', id));
@@ -235,17 +260,20 @@ export default {
     return out;
   },
   async saveMyPayData(uid, datosPago) { await updateDoc(doc(db, 'usuarios', uid), { datosPago }); },
+  async saveMyFiscal(uid, datosFiscales) { await updateDoc(doc(db, 'usuarios', uid), { datosFiscales }); },
 
   // ---------- Liquidaciones (equipo arbitral) ----------
-  async nextLiqNumber(year) {
-    const ref = doc(db, 'contadores', 'liq-' + year);
+  async nextLiqNumber(year) { return `${year}-${String(await this.nextCounter('liq-' + year)).padStart(4, '0')}`; },
+  /** v12: contador genérico (liquidaciones, cesiones CES-2026/27-001…) */
+  async nextCounter(name) {
+    const ref = doc(db, 'contadores', name);
     const n = await runTransaction(db, async (tx) => {
       const s = await tx.get(ref);
       const next = s.exists() ? (s.data().n || 0) + 1 : 1;
       if (s.exists()) tx.update(ref, { n: next }); else tx.set(ref, { n: next });
       return next;
     });
-    return `${year}-${String(n).padStart(4, '0')}`;
+    return n;
   },
   async addLiq(d) {
     const r = await addDoc(collection(db, 'liquidaciones'), { ...d, estado: 'pendiente', reenviada: false, avisoAdmin: false, avisoPersona: false, fecha: serverTimestamp() });
@@ -289,6 +317,25 @@ export default {
   },
   async addDocumento(d) { await addDoc(collection(db, 'intranetDocs'), { ...d, fecha: serverTimestamp() }); },
   async deleteDocumento(id) { await deleteDoc(doc(db, 'intranetDocs', id)); },
+
+  // =================================================================
+  //  v12 · Acceso genérico a las colecciones nuevas (CTGN, cesiones,
+  //  solicitudes de clubes, waterpolo, directos, configuración)
+  //  filtros: [['campo','==',valor], …] · orden opcional ['campo','desc']
+  // =================================================================
+  async colList(name, filtros = [], orden = null, n = 500) {
+    const q = [collection(db, name), ...filtros.map(([a, op, b]) => where(a, op, b))];
+    if (orden) q.push(orderBy(orden[0], orden[1] || 'asc'));
+    q.push(limit(n));
+    return (await getDocs(query(...q))).docs.map(fromDoc);
+  },
+  async colGet(name, id) { const s = await getDoc(doc(db, name, id)); return s.exists() ? fromDoc(s) : null; },
+  async colAdd(name, d) { const r = await addDoc(collection(db, name), { ...d, fecha: serverTimestamp() }); return r.id; },
+  async colSet(name, id, d, merge = true) { await setDoc(doc(db, name, id), { ...d, actualizado: serverTimestamp() }, { merge }); },
+  async colUpdate(name, id, d) { await updateDoc(doc(db, name, id), d); },
+  async colPush(name, id, field, item) { await updateDoc(doc(db, name, id), { [field]: arrayUnion(item) }); },
+  async colDel(name, id) { await deleteDoc(doc(db, name, id)); },
+  now() { return Date.now(); },
 
   // ---------- Récords y circulares (los escribe el Apps Script) ----------
   async getRecords() { const s = await getDoc(doc(db, 'records', 'natacion')); return s.exists() ? { ...s.data(), actualizado: ms(s.data().actualizado) } : null; },

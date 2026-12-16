@@ -9,10 +9,10 @@ let current = null;
 
 const now = Date.now();
 let users = [
-  { uid: 'u2', email: 'kluba@adibidea.eus', nombre: 'Miren', apellidos: 'Larrañaga', telefono: '943 000 000', rol: 'club', entidad: 'Club Natación Ejemplo', idioma: 'es' },
-  { uid: 'u3', email: 'teknikaria@adibidea.eus', nombre: 'Ane', apellidos: 'Etxeberria', telefono: '600 333 444', rol: 'tecnico', entidad: 'Club Natación Ejemplo', idioma: 'eu' },
-  { uid: 'u4', email: 'usuario@ejemplo.com', nombre: 'Jon', apellidos: 'Pérez Agirre', telefono: '600 111 222', rol: 'usuario', entidad: '', idioma: 'es',
-    solicitud: { rol: 'tecnico', entidad: 'Club Natación Ejemplo', estado: 'pendiente', fecha: Date.now() - 7200e3 } },
+  { uid: 'u2', email: 'kluba@adibidea.eus', nombre: 'Miren', apellidos: 'Larrañaga', telefono: '943 000 000', rol: 'club', roles: ['club'], club: 'Zarautz Balea', clubId: 'zarautz-balea', entidad: 'Zarautz Balea', idioma: 'es' },
+  { uid: 'u3', email: 'teknikaria@adibidea.eus', nombre: 'Ane', apellidos: 'Etxeberria', telefono: '600 333 444', rol: 'tecnico', roles: ['tecnico', 'ctgn'], sexo: 'F', club: 'Zarautz Balea', clubId: 'zarautz-balea', entidad: 'Zarautz Balea', idioma: 'eu' },
+  { uid: 'u4', email: 'usuario@ejemplo.com', nombre: 'Jon', apellidos: 'Pérez Agirre', telefono: '600 111 222', rol: 'usuario', roles: ['usuario'], entidad: '', idioma: 'es',
+    solicitud: { roles: ['tecnico', 'ctgn', 'juez'], rol: 'tecnico', club: 'Hernani KE', entidad: 'Hernani KE', sexo: 'M', consentSalud: true, estado: 'pendiente', fecha: Date.now() - 7200e3 } },
 ];
 let comms = [
   { id: 'c1', fecha: now - 3600e3, destinatarios: ['usuario', 'club', 'tecnico', 'directivo', 'personal', 'admin'],
@@ -24,9 +24,12 @@ let comms = [
 ];
 const pages = {};
 // Solo para pruebas en el MODO PRUEBA: cambiar el rol de la cuenta de prueba
-globalThis.__gifDemoRol = (rol) => { const u = users.find((x) => x.uid === 'demo'); if (u) u.rol = rol; };
+globalThis.__gifDemoRol = (rol) => { const u = users.find((x) => x.uid === 'demo'); if (!u) return; const rs = String(rol).split(','); u.roles = rs; u.rol = rs[0]; if (rs.includes('club') || rs.includes('tecnico')) { u.club = 'Zarautz Balea'; u.clubId = 'zarautz-balea'; } };
+globalThis.__gifDemoSet = (d) => { const u = users.find((x) => x.uid === 'demo'); if (u) Object.assign(u, d); };
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const files = {}; let fileN = 0; let liqN = 0;
+const cnt = {}; const cols = { ctgnAtletas: [{ id: 'u3', nombre: 'Ane Etxeberria', sexo: 'F', club: 'Zarautz Balea', activo: true }],
+  waterpolo: [], directos: [] };
 let liqs = []; let consultas = []; let carpetas = []; let documentos = [];
 const wait = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 
@@ -46,16 +49,19 @@ export default {
   async resetPassword() { await wait(); },
   async logout() { current = null; listener(null); },
 
-  async getProfile(uid) { const u = users.find((x) => x.uid === uid); return u ? { ...u } : null; },
+  async getProfile(uid) { const u = users.find((x) => x.uid === uid); return u || null; },
   async createProfile(user, data, solicitud, version) {
     // en modo prueba el primer usuario es administrador para poder ver todo
     let rol = 'admin'; try { rol = localStorage.getItem('gif-demo-rol') || 'admin'; } catch {}
-    const p = { uid: user.uid, email: user.email, ...data, avisos: { email: !!data.avisos?.email, push: false }, rol, entidad: 'GIF-FGN', solicitud: null,
+    const rs = rol.split(',');
+    const p = { uid: user.uid, email: user.email, ...data, avisos: { email: !!data.avisos?.email, push: false }, rol: rs[0], roles: rs, entidad: 'GIF-FGN', solicitud: null,
+      ...(rs.includes('club') || rs.includes('tecnico') ? { club: 'Zarautz Balea', clubId: 'zarautz-balea' } : {}), ...(rs.includes('ctgn') ? { sexo: 'F' } : {}),
       consentimiento: { version, fecha: Date.now() } };
     users.unshift(p);
-    return { ...p };
+    return p;   // misma ficha: las pruebas pueden cambiarla en caliente
   },
   async updateConsent(uid, version) { users.find((u) => u.uid === uid).consentimiento = { version, fecha: Date.now() }; },
+  async updateMyTz(uid, tz) { users.find((u) => u.uid === uid).tz = tz; },
   async updateMyAvisos(uid, avisos) { users.find((u) => u.uid === uid).avisos = avisos; },
   async updateMyPhoto(uid, foto) { await wait(); users.find((u) => u.uid === uid).foto = foto; },
   async enablePush(uid) { await wait(); this._push = true; users.find((u) => u.uid === uid).avisos.push = true; return 'demo'; },
@@ -64,26 +70,31 @@ export default {
   async updateMyProfile(uid, data) { Object.assign(users.find((u) => u.uid === uid), data); },
   async deleteMyAccount() { users = users.filter((u) => u.uid !== current.uid); current = null; listener(null); },
 
-  async listPending() { await wait(); return users.filter((u) => u.solicitud?.estado === 'pendiente' && u.rol !== 'admin').map((u) => ({ ...u })); },
+  async listPending() { await wait(); return users.filter((u) => u.solicitud?.estado === 'pendiente').map((u) => ({ ...u })); },
   async countPending() { return (await this.listPending()).length; },
   async listUsersBy(roles, after = null, n = 50) {
     await wait();
-    const all = users.filter((u) => roles.includes(u.rol));
+    const all = users.filter((u) => (u.roles || [u.rol]).some((r) => roles.includes(r)));
     const i = after ? all.findIndex((u) => u.uid === after.uid) + 1 : 0;
     return all.slice(i, i + n).map((u) => ({ ...u }));
   },
   async findUserByEmail(email) { await wait(); return users.filter((u) => u.email === email.trim()).map((u) => ({ ...u })); },
-  async updateUser(uid, data) { await wait(); Object.assign(users.find((u) => u.uid === uid), data); },
+  async updateUser(u, data) { await wait(); Object.assign(users.find((x) => x.uid === u.uid), data); },
   async requestIntranet(uid, sol) { users.find((u) => u.uid === uid).solicitud = { ...sol, fecha: Date.now() }; },
-  async resolveRequest(uid, ok, sol) {
-    await wait(); const u = users.find((x) => x.uid === uid);
-    if (ok) Object.assign(u, { rol: sol.rol, entidad: sol.entidad, avisos: { ...(u.avisos || {}), email: true } });
-    u.solicitud = { ...u.solicitud, estado: ok ? 'aprobada' : 'rechazada' };
+  async resolveRequest(x, ok) {
+    await wait(); const u = users.find((y) => y.uid === x.uid); const s = u.solicitud || {};
+    if (ok.length) {
+      const roles = [...new Set([...(u.roles || [u.rol]), ...ok])].filter((r) => r !== 'usuario');
+      Object.assign(u, { roles, rol: roles[0], entidad: s.entidad || u.entidad, avisos: { ...(u.avisos || {}), email: true } });
+      if (s.club) Object.assign(u, { club: s.club, clubId: s.club.toLowerCase().replace(/[^a-z0-9]+/g, '-') });
+      if (ok.includes('ctgn')) u.sexo = s.sexo;
+    }
+    u.solicitud = { ...s, estado: ok.length ? 'aprobada' : 'rechazada' };
   },
 
-  async listComms(role, isStaff, n = 20, before = null) {
-    await wait();
-    return comms.filter((c) => (isStaff || c.destinatarios.includes(role)) && (!before || c.fecha < before))
+  async listComms(roles, isStaff, n = 20, before = null) {
+    await wait(); roles = ['usuario', ...[].concat(roles)];
+    return comms.filter((c) => (isStaff || c.destinatarios.some((d) => roles.includes(d))) && (!before || c.fecha < before))
       .sort((a, b) => b.fecha - a.fecha).slice(0, n);
   },
   async getComm(id) { return comms.find((c) => c.id === id) || null; },
@@ -107,6 +118,25 @@ export default {
     return { ok: true };
   },
   async saveMyPayData(uid, datosPago) { users.find((u) => u.uid === uid).datosPago = datosPago; },
+  async saveMyFiscal(uid, datosFiscales) { users.find((u) => u.uid === uid).datosFiscales = datosFiscales; },
+  async nextCounter(name) { cnt[name] = (cnt[name] || 0) + 1; return cnt[name]; },
+  async colList(name, filtros = [], orden = null) {
+    await wait(60);
+    const ok = (o, [a, op, b]) => { const v = a.split('.').reduce((x, k) => x?.[k], o);
+      return op === '==' ? v === b : op === 'in' ? b.includes(v) : op === 'array-contains' ? (v || []).includes(b) : op === '>=' ? v >= b : op === '<=' ? v <= b : op === '!=' ? v !== b : true; };
+    let l = (cols[name] || []).filter((o) => filtros.every((f) => ok(o, f)));
+    if (orden) l = l.sort((a, b) => (a[orden[0]] > b[orden[0]] ? 1 : -1) * (orden[1] === 'desc' ? -1 : 1));
+    return clone(l);
+  },
+  async colGet(name, id) { await wait(40); return clone((cols[name] || []).find((o) => o.id === id) || null); },
+  async colAdd(name, d) { const id = name.slice(0, 3) + (++fileN); (cols[name] ||= []).push({ id, ...clone(d), fecha: Date.now() }); return id; },
+  async colSet(name, id, d, merge = true) { const l = (cols[name] ||= []); const o = l.find((x) => x.id === id);
+    if (o && merge) Object.assign(o, clone(d), { actualizado: Date.now() }); else { if (o) l.splice(l.indexOf(o), 1); l.push({ id, ...clone(d), actualizado: Date.now() }); } },
+  async colUpdate(name, id, d) { const o = (cols[name] || []).find((x) => x.id === id);
+    for (const [k, v] of Object.entries(clone(d))) { const ks = k.split('.'); let t = o; while (ks.length > 1) { const kk = ks.shift(); t = t[kk] ||= {}; } t[ks[0]] = v; } },
+  async colPush(name, id, field, item) { const o = (cols[name] || []).find((x) => x.id === id); (o[field] ||= []).push(clone(item)); },
+  async colDel(name, id) { cols[name] = (cols[name] || []).filter((x) => x.id !== id); },
+  now() { return Date.now(); },
   async nextLiqNumber(year) { liqN++; return `${year}-${String(liqN).padStart(4, '0')}`; },
   async addLiq(d) { const id = 'l' + Date.now(); liqs.push({ id, ...d, estado: 'pendiente', reenviada: false, fecha: Date.now() }); return id; },
   async resendLiq(id, d) { Object.assign(liqs.find((x) => x.id === id), d, { estado: 'pendiente', reenviada: true, fecha: Date.now() }); },

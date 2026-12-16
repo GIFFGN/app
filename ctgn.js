@@ -1,0 +1,476 @@
+// =====================================================================
+//  v12 · CTGN · Centro de Tecnificación Guipuzcoana de Natación
+//          GITZ · Gipuzkoako Igeriketa Teknifikazio Zentroa
+//  Deportistas: bienestar (antes/después), esfuerzo 0-10 (CR-10) y minutos,
+//  RM (fórmula de Epley), ciclo menstrual, entrenamientos y gráficas.
+//  Gestión (admin + personal GIF con «Gestión CTGN»): deportistas, publicar
+//  entrenamientos (seco/agua), ejercicios, informes y documentos.
+//  Datos de salud (art. 9 RGPD): solo la propia persona, gestión CTGN y admin.
+// =====================================================================
+import { X, tx, esc, back, card, loading, notice, toastErr, isoDay, addDays, dmy, pdfLib, fetchBytes, pdfSafe, wrap, es } from './ext-common.js';
+import { prepareFile, upload, openPrivate } from './gestiones.js';
+import { wolfSvg } from './v12.js';
+
+export const EJ_BASE = ['Press banca', 'Press banca inclinado', 'Remo tumbado', 'Remo mancuerna', 'Dominadas', 'Hip thruster', 'Peso muerto', 'Sentadilla búlgara', 'Sentadilla', 'Power clean', 'Press hombro sentado', 'Face pull', 'Bíceps', 'Tríceps'];
+const FACES = [null, ['#e0453a', 'sad', 'Oso txarto', 'Muy mal'], ['#f08bb0', 'flat', 'Erdipurdi', 'Regular'], ['#f5c518', 'meh', 'Normal', 'Normal'], ['#5cc96b', 'smile', 'Ondo', 'Bien'], ['#1e9e4a', 'star', 'Primeran!', '¡De maravilla!']];
+const CR10 = { 0: ['Atsedena', 'Reposo'], 1: ['Oso-oso arina', 'Muy, muy suave'], 2: ['Arina', 'Suave'], 3: ['Moderatua', 'Moderado'], 4: ['Nahiko gogorra', 'Algo duro'], 5: ['Gogorra', 'Duro'], 7: ['Oso gogorra', 'Muy duro'], 10: ['Maximoa', 'Máximo'] };
+const effColor = (n) => `hsl(${130 - n * 13},70%,${n > 7 ? 45 : 50}%)`;
+const h = (x) => X.C.href('ctgn', X.C.S.lang, x);
+const lab = (a) => (es() ? a[3] ?? a[1] : a[2] ?? a[0]);
+function face(n) {
+  const f = FACES[n]; if (!f) return '';
+  const eye = f[1] === 'star' ? '<path d="M18 20l1.6 3.4 3.7.4-2.8 2.5.8 3.7-3.3-1.9-3.3 1.9.8-3.7-2.8-2.5 3.7-.4z" fill="#ffe25c"/><path d="M34 20l1.6 3.4 3.7.4-2.8 2.5.8 3.7-3.3-1.9-3.3 1.9.8-3.7-2.8-2.5 3.7-.4z" fill="#ffe25c"/>' : '<circle cx="19" cy="23" r="2.8" fill="#2b2b2b"/><circle cx="33" cy="23" r="2.8" fill="#2b2b2b"/>';
+  const mouth = { sad: '<path d="M17 38q9-8 18 0" stroke="#2b2b2b" stroke-width="2.6" fill="none" stroke-linecap="round"/>', flat: '<path d="M18 36h16" stroke="#2b2b2b" stroke-width="2.6" stroke-linecap="round"/>', meh: '<path d="M18 35q8 3 16 0" stroke="#2b2b2b" stroke-width="2.6" fill="none" stroke-linecap="round"/>', smile: '<path d="M16 33q10 10 20 0" stroke="#2b2b2b" stroke-width="2.8" fill="none" stroke-linecap="round"/>', star: '<path d="M15 32q11 13 22 0z" fill="#2b2b2b"/>' }[f[1]];
+  return `<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="${f[0]}"/>${eye}${mouth}</svg>`;
+}
+const epley = (kg, reps) => (reps <= 1 ? kg : Math.round(kg * (1 + reps / 30) * 10) / 10);
+const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
+const r1 = (x) => (x == null ? '—' : (Math.round(x * 10) / 10).toLocaleString('es-ES'));
+
+// ---------- Datos ----------
+const api = () => X.C.api;
+async function ejercicios() { const d = await api().colGet('config', 'ejerciciosCTGN').catch(() => null); return d?.lista?.length ? d.lista : EJ_BASE; }
+const bienDe = (uid) => api().colList('ctgnBienestar', [['uid', '==', uid]], null, 1500);
+const rmDe = (uid) => api().colList('ctgnRM', [['uid', '==', uid]], null, 1000);
+const cicloDe = (uid) => api().colGet('ctgnCiclo', uid).catch(() => null);
+
+export async function viewCTGN(view, alive, extra) {
+  const C = X.C; const mgr = C.isCTGNMgr(); const ath = C.hasRole('ctgn');
+  if (!mgr && !ath) { view.innerHTML = notice('🔒 ' + C.t('noAccess')); return; }
+  const p = String(extra || '').split('/').filter(Boolean);
+  const me = C.S.user.uid;
+  switch (p[0]) {
+    case 'bienestar': return ath ? bienestar(view, alive) : null;
+    case 'ciclo': return ath ? ciclo(view, alive, me, true) : null;
+    case 'rm': return ath ? rmView(view, alive, me, true) : null;
+    case 'graficas': return ath ? graficas(view, alive, me, h('')) : null;
+    case 'entrenos': return entrenos(view, alive, p[1]);
+    case 'publicar': return mgr ? publicar(view, alive) : null;
+    case 'ejercicios': return mgr ? ejerciciosView(view, alive) : null;
+    case 'deportistas': return mgr ? (p[1] ? ficha(view, alive, p[1], p[2]) : deportistas(view, alive)) : null;
+    case 'informes': return mgr ? informes(view, alive) : null;
+    default: return home(view, alive, mgr, ath);
+  }
+}
+
+function home(view, alive, mgr, ath) {
+  const C = X.C; const fem = C.S.profile.sexo === 'F';
+  view.innerHTML = `<div class="ctgn-head">${wolfSvg(C.S.lang)}<div><h1>${tx('GITZ', 'CTGN')}</h1><p class="fine">${tx('Gipuzkoako Igeriketa Teknifikazio Zentroa', 'Centro de Tecnificación Guipuzcoana de Natación')}</p></div></div>
+    ${ath ? `<div class="mi-list">${card(h('bienestar'), '😊', tx('Nire ongizatea', 'Mi bienestar'), tx('Nekea eta aldartea, aurretik eta ondoren', 'Cansancio y ánimo, antes y después'), '<span class="mi-badge" id="b-n" hidden>!</span>')}
+      ${card(h('entrenos'), '🏋️', tx('Entrenamenduak', 'Entrenamientos'), tx('Lehorrean eta uretan', 'En seco y en agua'))}
+      ${card(h('rm'), '💪', tx('Nire RMak', 'Mis RM'), tx('Errepikapen maximoa (Epley)', 'Repetición máxima (Epley)'))}
+      ${fem ? card(h('ciclo'), '🌸', tx('Nire zikloa', 'Mi ciclo'), tx('Hilekoaren egutegia', 'Calendario menstrual')) : ''}
+      ${card(h('graficas'), '📈', tx('Nire grafikoak', 'Mis gráficas'), tx('Astea, hilabetea, urtea', 'Semana, mes, año'))}</div>` : ''}
+    ${mgr ? `<h2>${tx('Kudeaketa', 'Gestión')}</h2><div class="mi-list">${card(h('deportistas'), '🧑‍🤝‍🧑', tx('Kirolariak', 'Deportistas'), tx('Fitxak, semaforoa eta abisuak', 'Fichas, semáforo y avisos'))}
+      ${card(h('publicar'), '📣', tx('Argitaratu entrenamendua', 'Publicar entrenamiento'), tx('Lehorrean edo uretan', 'En seco o en agua'))}
+      ${card(h('informes'), '📊', tx('Txostenak', 'Informes'), tx('Egunekoa, astekoa, hilekoa, urtekoa', 'Diario, semanal, mensual, anual'))}
+      ${card(h('ejercicios'), '📝', tx('Ariketen zerrenda', 'Lista de ejercicios'), '')}
+      ${card(C.href('intranet', C.S.lang, 'zona/ctgn/docs'), '📚', tx('Dokumentazioa', 'Documentación'), '')}</div>` : ''}`;
+  if (ath) bienDe(C.S.user.uid).then((l) => { const d = isoDay(); const t = l.filter((x) => x.dia === d);
+    if ((!t.length || t.some((x) => x.tipo !== 'descanso' && !x.post)) && alive()) { const b = view.querySelector('#b-n'); if (b) b.hidden = false; } }).catch(() => {});
+}
+
+// ---------------------------------------------------------------------
+//  Bienestar (deportista) · v13: primero el tipo de día
+//  Entrenamiento o competición → antes/después + esfuerzo + minutos
+//  No he entrenado (descanso) → cansancio y ánimo una vez, sin esfuerzo ni minutos
+// ---------------------------------------------------------------------
+export const TIPOS_DIA = {
+  entrenamiento: { c: '#0a7fc1', ic: '🏊', eu: 'Entrenamendua', es: 'Entrenamiento' },
+  competicion: { c: '#d4a017', ic: '🏅', eu: 'Txapelketa', es: 'Competición' },
+  descanso: { c: '#a8e6a1', ic: '🌿', eu: 'Ez dut entrenatu', es: 'No he entrenado' },
+  sin: { c: '#c3ccd5', ic: '·', eu: 'Daturik gabe', es: 'Sin datos' },
+};
+const tdLab = (k) => (es() ? TIPOS_DIA[k].es : TIPOS_DIA[k].eu);
+async function bienestar(view, alive) {
+  const C = X.C; const uid = C.S.user.uid; const st = (C.S.bien ||= { s: 1, dia: isoDay(), tipo: null });
+  if (!st.tipo) {
+    view.innerHTML = back(h('')) + `<h1>😊 ${tx('Nire ongizatea', 'Mi bienestar')}</h1>
+      <label>${tx('Eguna', 'Día')}<input type="date" id="b-dia" value="${st.dia}" max="${isoDay()}"></label>
+      <h3>${tx('Zer egin duzu egun honetan?', '¿Qué has hecho este día?')}</h3>
+      <div class="dia-tipos">${['entrenamiento', 'competicion', 'descanso'].map((k) => `<button type="button" class="dia-tipo" data-t="${k}" style="--c:${TIPOS_DIA[k].c}"><span>${TIPOS_DIA[k].ic}</span><b>${esc(tdLab(k))}</b></button>`).join('')}</div>
+      <p class="fine">${tx('Ezer adierazten ez baduzu, egun hori «daturik gabe» agertuko da (ez atseden gisa).', 'Si no indicas nada, ese día aparecerá como «sin datos» (no como descanso).')}</p>`;
+    view.querySelector('#b-dia').onchange = (e) => { st.dia = e.target.value; };
+    view.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { st.tipo = b.dataset.t; st.dia = view.querySelector('#b-dia').value || isoDay(); bienestar(view, alive); }; });
+    return;
+  }
+  view.innerHTML = loading();
+  const rest = st.tipo === 'descanso';
+  const id = rest ? `${uid}_${st.dia}_d` : `${uid}_${st.dia}_${st.s}`;
+  const cur = (await api().colGet('ctgnBienestar', id).catch(() => null)) || {};
+  if (!alive()) return;
+  const D = { pre: { ...(cur.pre || {}) }, post: { ...(cur.post || {}) }, rest: { ...(cur.rest || {}) } };
+  const faces = (k, f) => `<div class="faces" data-k="${k}" data-f="${f}">${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="${D[k][f] === n ? 'on' : ''}" data-n="${n}" title="${esc(lab(FACES[n]))}">${face(n)}<small>${esc(lab(FACES[n]))}</small></button>`).join('')}</div>`;
+  const head = back(h('')) + `<h1>😊 ${tx('Nire ongizatea', 'Mi bienestar')}</h1>
+    <p class="dia-sel"><span class="dia-chip" style="--c:${TIPOS_DIA[st.tipo].c}">${TIPOS_DIA[st.tipo].ic} ${esc(tdLab(st.tipo))}</span> ${dmy(st.dia)} <button class="link" id="b-chg">${tx('Aldatu', 'Cambiar')}</button></p>`;
+  if (rest) {
+    view.innerHTML = head + `<section class="card"><h3>🌿 ${tx('Gaur nola zaude?', '¿Cómo estás hoy?')}</h3>
+      <label>${tx('Nekea', 'Cansancio')} <span class="fine">(${tx('fisikoa edo mentala, sentitzen duzun bezala', 'físico o mental, como lo sientas')})</span></label>${faces('rest', 'c')}
+      <label>${tx('Aldartea', 'Estado de ánimo')}</label>${faces('rest', 'a')}
+      <button class="btn" id="s-rest">${tx('Gorde', 'Guardar')}</button></section>`;
+  } else {
+    view.innerHTML = head + `<label>${tx('Saioa', 'Sesión')}<select id="b-s"><option value="1" ${st.s === 1 ? 'selected' : ''}>1</option><option value="2" ${st.s === 2 ? 'selected' : ''}>2</option></select></label>
+    <section class="card"><h3>⏱️ ${st.tipo === 'competicion' ? tx('Txapelketa aurretik', 'Antes de la competición') : tx('Entrenamendu aurretik', 'Antes del entrenamiento')}</h3>
+      <label>${tx('Nekea', 'Cansancio')} <span class="fine">(${tx('fisikoa edo mentala, sentitzen duzun bezala', 'físico o mental, como lo sientas')})</span></label>${faces('pre', 'c')}
+      <label>${tx('Aldartea', 'Estado de ánimo')}</label>${faces('pre', 'a')}
+      <button class="btn" id="s-pre">${tx('Gorde «aurretik»', 'Guardar «antes»')}</button></section>
+    <section class="card"><h3>🏁 ${st.tipo === 'competicion' ? tx('Txapelketa ondoren', 'Después de la competición') : tx('Entrenamendu ondoren', 'Después del entrenamiento')}</h3>
+      <label>${tx('Nekea', 'Cansancio')}</label>${faces('post', 'c')}<label>${tx('Aldartea', 'Estado de ánimo')}</label>${faces('post', 'a')}
+      <label>${tx('Sumatutako esfortzua (0-10)', 'Esfuerzo percibido (0-10)')}</label>
+      <div class="eff10">${Array.from({ length: 11 }, (_, n) => `<button type="button" data-e="${n}" class="${D.post.e === n ? 'on' : ''}" style="--c:${effColor(n)}"><b>${n}</b>${CR10[n] ? `<small>${esc(CR10[n][es() ? 1 : 0])}</small>` : ''}</button>`).join('')}</div>
+      <label>${tx('Iraupena (minutuak)', 'Duración (minutos)')}<input type="number" id="b-m" min="5" max="600" step="5" value="${D.post.m || ''}" inputmode="numeric"></label>
+      <p class="fine" id="b-carga"></p>
+      <button class="btn" id="s-post">${tx('Gorde «ondoren»', 'Guardar «después»')}</button></section>`;
+  }
+  view.innerHTML += `<p class="fine">🔒 ${tx('Zuk, GITZeko kudeatzaileek eta administratzaileak bakarrik ikusten dituzte datu hauek.', 'Solo los ves tú, la gestión del CTGN y el administrador/a.')}</p>`;
+  view.querySelector('#b-chg').onclick = () => { st.tipo = null; bienestar(view, alive); };
+  view.querySelectorAll('.faces button').forEach((b) => { b.onclick = () => { const w = b.parentElement; D[w.dataset.k][w.dataset.f] = +b.dataset.n; w.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }; });
+  const save = async (k) => {
+    if (!D[k].c || !D[k].a) return C.toast(tx('Aukeratu nekea eta aldartea.', 'Elige cansancio y ánimo.'), 'error');
+    if (k === 'post') { D.post.m = +view.querySelector('#b-m').value || 0; if (D.post.e == null || !D.post.m) return C.toast(tx('Adierazi esfortzua eta minutuak.', 'Indica el esfuerzo y los minutos.'), 'error'); D.post.carga = D.post.e * D.post.m; }
+    try { await api().colSet('ctgnBienestar', id, { uid, dia: st.dia, s: rest ? 0 : st.s, tipo: st.tipo, [k]: D[k] }); C.toast(C.t('saved'), 'ok'); } catch (e) { toastErr(e); }
+  };
+  if (rest) { view.querySelector('#s-rest').onclick = () => save('rest'); return; }
+  const carga = () => { const m = +view.querySelector('#b-m').value || 0; view.querySelector('#b-carga').textContent = D.post.e != null && m ? `${tx('Karga', 'Carga')}: ${D.post.e} × ${m} = ${D.post.e * m} UA` : ''; };
+  view.querySelectorAll('[data-e]').forEach((b) => { b.onclick = () => { D.post.e = +b.dataset.e; view.querySelectorAll('[data-e]').forEach((x) => x.classList.toggle('on', x === b)); carga(); }; });
+  view.querySelector('#b-m').oninput = carga; carga();
+  view.querySelector('#b-s').onchange = (e) => { st.s = +e.target.value; bienestar(view, alive); };
+  view.querySelector('#s-pre').onclick = () => save('pre'); view.querySelector('#s-post').onclick = () => save('post');
+}
+/** Tipo de un día: competición > entrenamiento > descanso > sin datos */
+export function tipoDia(regs) {
+  if (!regs.length) return 'sin';
+  if (regs.some((x) => x.tipo === 'competicion')) return 'competicion';
+  if (regs.some((x) => x.tipo === 'entrenamiento' || (!x.tipo && (x.pre || x.post)))) return 'entrenamiento';
+  if (regs.some((x) => x.tipo === 'descanso')) return 'descanso';
+  return 'sin';
+}
+/** Bienestar «de partida» de un registro: el «antes» de la sesión o el valor del día de descanso */
+const ini = (x, f) => x.pre?.[f] ?? x.rest?.[f];
+/** Franja de colores por día (entrenamiento, competición, descanso, sin datos) */
+function franja(list, days, hasta = isoDay()) {
+  const by = {}; for (const x of list) (by[x.dia] ||= []).push(x);
+  const W = 320; const n = days; const w = (W - 2) / n;
+  let svg = `<svg viewBox="0 0 ${W} 22" class="ch franja"><defs><pattern id="rayas" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#e6ebf0"/><line x1="0" y1="0" x2="0" y2="4" stroke="#b4bec8" stroke-width="2"/></pattern></defs>`;
+  const cnt = { entrenamiento: 0, competicion: 0, descanso: 0, sin: 0 };
+  for (let i = 0; i < n; i++) {
+    const d = addDays(hasta, -n + 1 + i); const t = tipoDia(by[d] || []); cnt[t]++;
+    svg += `<rect x="${1 + i * w}" y="2" width="${Math.max(1, w - (n > 60 ? 0 : 1.5))}" height="18" rx="${n > 60 ? 0 : 3}" fill="${t === 'sin' ? 'url(#rayas)' : TIPOS_DIA[t].c}"><title>${dmy(d)} · ${esc(tdLab(t))}</title></rect>`;
+  }
+  return svg + `</svg><p class="fine leyenda">${Object.keys(TIPOS_DIA).map((k) => `<span class="lg ${k === 'sin' ? 'rayas' : ''}" style="background:${k === 'sin' ? '' : TIPOS_DIA[k].c}"></span> ${esc(tdLab(k))} ${cnt[k]}`).join(' · ')}</p>`;
+}
+// ---------------------------------------------------------------------
+//  Ciclo menstrual: pre (amarillo) · inicio (rojo) · días (rojo claro) · fin (verde)
+// ---------------------------------------------------------------------
+export function cicloColores(dias = {}) {
+  const out = { ...dias }; const keys = Object.keys(dias).sort();
+  for (const k of keys) if (dias[k] === 'reg') { const fin = keys.find((x) => x > k && dias[x] === 'fin'); if (!fin) continue; for (let d = addDays(k, 1); d < fin; d = addDays(d, 1)) if (!out[d]) out[d] = 'dia'; }
+  return out;
+}
+async function ciclo(view, alive, uid, editable, backHref) {
+  const C = X.C; const st = (C.S.ciclo ||= { mes: isoDay().slice(0, 7) });
+  view.innerHTML = loading();
+  const doc = await cicloDe(uid); if (!alive()) return;
+  const dias = { ...(doc?.dias || {}) }; const col = cicloColores(dias);
+  const [y, m] = st.mes.split('-').map(Number); const first = (new Date(y, m - 1, 1).getDay() + 6) % 7; const n = new Date(y, m, 0).getDate();
+  const MES = es() ? ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'] : ['Urtarrila', 'Otsaila', 'Martxoa', 'Apirila', 'Maiatza', 'Ekaina', 'Uztaila', 'Abuztua', 'Iraila', 'Urria', 'Azaroa', 'Abendua'];
+  let cells = (es() ? ['L', 'M', 'X', 'J', 'V', 'S', 'D'] : ['Al', 'Ar', 'Az', 'Og', 'Or', 'Lr', 'Ig']).map((d) => `<span class="wd">${d}</span>`).join('') + '<span></span>'.repeat(first);
+  for (let d = 1; d <= n; d++) { const k = `${st.mes}-${String(d).padStart(2, '0')}`; cells += `<button type="button" class="d cy-${col[k] || ''}" data-d="${k}" ${editable ? '' : 'disabled'}>${d}</button>`; }
+  view.innerHTML = back(backHref || h('')) + `<h1>🌸 ${tx('Zikloa', 'Ciclo')}</h1>
+    <section class="card"><div class="cal-nav"><button class="link" id="cm-p">‹</button><b>${MES[m - 1]} ${y}</b><button class="link" id="cm-n">›</button></div><div class="ces-cal cyc">${cells}</div>
+      <p class="fine"><span class="lg cy-pre"></span> ${tx('Aurreko egunak', 'Días previos')} · <span class="lg cy-reg"></span> ${tx('Hasiera', 'Inicio')} · <span class="lg cy-dia"></span> ${tx('Hilekoa', 'Menstruación')} · <span class="lg cy-fin"></span> ${tx('Amaiera', 'Fin')}</p>
+      ${editable ? `<p class="fine">${tx('Sakatu egun bat behin eta berriz: aurreko eguna → hasiera → amaiera → hutsik.', 'Pulsa un día varias veces: día previo → inicio → fin → vacío.')}</p>` : ''}</section>`;
+  const mv = (k) => { const d = new Date(y, m - 1 + k, 1); st.mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; ciclo(view, alive, uid, editable, backHref); };
+  view.querySelector('#cm-p').onclick = () => mv(-1); view.querySelector('#cm-n').onclick = () => mv(1);
+  if (editable) view.querySelectorAll('[data-d]').forEach((b) => { b.onclick = async () => {
+    const k = b.dataset.d; const nx = { undefined: 'pre', pre: 'reg', reg: 'fin', fin: undefined }[dias[k]];
+    if (nx) dias[k] = nx; else delete dias[k];
+    try { await api().colSet('ctgnCiclo', uid, { uid, dias }, false); ciclo(view, alive, uid, editable, backHref); } catch (e) { toastErr(e); }
+  }; });
+}
+
+// ---------------------------------------------------------------------
+//  RM (Epley) y previsión
+// ---------------------------------------------------------------------
+function rmTable(list) {
+  const by = {}; for (const r of list) (by[r.ejercicio] ||= []).push(r);
+  return Object.keys(by).sort().map((e) => { const l = by[e].sort((a, b) => b.dia.localeCompare(a.dia)); const best = Math.max(...l.map((x) => x.rm)); const fc = forecast(l);
+    return `<details class="rm-ex"><summary><b>${esc(e)}</b><span>1RM ${r1(best)} kg${fc ? ` · ${tx('4 aste barru', 'en 4 semanas')} ≈ ${r1(fc)} kg` : ''}</span></summary>
+      ${l.map((x) => `<div class="rm-row"><span>${dmy(x.dia)}</span><span>${x.kg} kg × ${x.reps}</span><b>${r1(x.rm)} kg</b></div>`).join('')}</details>`; }).join('') || `<p class="muted">${tx('Oraindik ez dago daturik.', 'Todavía no hay datos.')}</p>`;
+}
+/** Regresión lineal de los últimos 90 días → 1RM previsto dentro de 28 días */
+function forecast(l) {
+  const from = addDays(isoDay(), -90); const pts = l.filter((x) => x.dia >= from).map((x) => [(new Date(x.dia) - new Date(from)) / 864e5, x.rm]);
+  if (pts.length < 2) return null; const mx = mean(pts.map((p) => p[0])); const my = mean(pts.map((p) => p[1]));
+  const den = pts.reduce((s, p) => s + (p[0] - mx) ** 2, 0); if (!den) return null;
+  const b = pts.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / den; const x = (new Date(isoDay()) - new Date(from)) / 864e5 + 28;
+  return Math.max(0, my + b * (x - mx));
+}
+async function rmView(view, alive, uid, editable, backHref) {
+  const C = X.C; view.innerHTML = loading();
+  const [list, ejs] = await Promise.all([rmDe(uid).catch(() => []), ejercicios()]); if (!alive()) return;
+  view.innerHTML = back(backHref || h('')) + `<h1>💪 RM</h1>
+    ${editable ? `<form class="card form" id="rmf"><label>${tx('Ariketa', 'Ejercicio')}<select name="e">${ejs.map((e) => `<option>${esc(e)}</option>`).join('')}</select></label>
+      <div class="two"><label>kg<input name="kg" type="number" step="0.5" min="0" max="400" required inputmode="decimal"></label><label>${tx('Errepikapenak', 'Repeticiones')}<input name="r" type="number" min="1" max="30" value="1" required></label></div>
+      <label>${tx('Eguna', 'Día')}<input name="d" type="date" value="${isoDay()}" max="${isoDay()}"></label><p class="fine" id="rm-p"></p><button class="btn">${tx('Gorde', 'Guardar')}</button></form>` : ''}
+    <section class="card"><h3>${tx('Historia', 'Historial')}</h3>${rmTable(list)}<p class="fine">1RM = kg × (1 + ${tx('errep.', 'reps')} / 30) · Epley</p></section>`;
+  const f = view.querySelector('#rmf'); if (!f) return;
+  const prev = () => { const kg = +f.kg.value; const r = +f.r.value; view.querySelector('#rm-p').textContent = kg && r ? `1RM ≈ ${r1(epley(kg, r))} kg` : ''; };
+  f.kg.oninput = prev; f.r.oninput = prev;
+  f.onsubmit = async (e) => { e.preventDefault();
+    try { await api().colAdd('ctgnRM', { uid, dia: f.d.value, ejercicio: f.e.value, kg: +f.kg.value, reps: +f.r.value, rm: epley(+f.kg.value, +f.r.value) }); C.toast(C.t('saved'), 'ok'); rmView(view, alive, uid, editable, backHref); } catch (err) { toastErr(err); } };
+}
+
+// ---------------------------------------------------------------------
+//  Gráficas: líneas antes (azul claro) / después (morado claro); zona verde
+//  si la persona termina mejor que empieza y roja si termina peor.
+// ---------------------------------------------------------------------
+const PERIOD = { sem: 7, mes: 30, ano: 365 };
+function serie(list, f, days) {
+  const from = addDays(isoDay(), -days + 1); const by = {};
+  for (const x of list) if (x.dia >= from) (by[x.dia] ||= []).push(x);
+  return Object.keys(by).sort().map((d) => ({ d, pre: mean(by[d].map((x) => ini(x, f)).filter(Boolean)), post: mean(by[d].map((x) => x.post?.[f]).filter(Boolean)), carga: by[d].reduce((s, x) => s + (x.post?.carga || 0), 0) }));
+}
+function lineChart(pts, days) {
+  const W = 320; const H = 150; const P = 22; const from = new Date(addDays(isoDay(), -days + 1)); const X0 = (d) => P + ((new Date(d) - from) / 864e5) / Math.max(1, days - 1) * (W - P - 6); const Y = (v) => H - 16 - (v - 1) / 4 * (H - 30);
+  const ok = pts.filter((p) => p.pre != null && p.post != null);
+  let areas = '';
+  for (let i = 0; i < ok.length - 1; i++) { const a = ok[i]; const b = ok[i + 1]; const good = (a.post - a.pre + b.post - b.pre) >= 0;
+    areas += `<path d="M${X0(a.d)},${Y(a.pre)} L${X0(b.d)},${Y(b.pre)} L${X0(b.d)},${Y(b.post)} L${X0(a.d)},${Y(a.post)}Z" fill="${good ? '#3cb371' : '#e0453a'}" opacity=".28"/>`; }
+  const line = (k, c) => { const l = pts.filter((p) => p[k] != null); return l.length ? `<polyline points="${l.map((p) => `${X0(p.d)},${Y(p[k])}`).join(' ')}" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round"/>${l.length < 40 ? l.map((p) => `<circle cx="${X0(p.d)}" cy="${Y(p[k])}" r="2.4" fill="${c}"/>`).join('') : ''}` : ''; };
+  const grid = [1, 2, 3, 4, 5].map((v) => `<line x1="${P}" x2="${W - 4}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e6edf3"/><text x="4" y="${Y(v) + 3}" font-size="9" fill="#8796a5">${v}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="ch">${grid}${areas}${line('pre', '#6cbcec')}${line('post', '#a98be0')}</svg>
+    <p class="fine"><span class="lg" style="background:#6cbcec"></span> ${tx('Aurretik', 'Antes')} · <span class="lg" style="background:#a98be0"></span> ${tx('Ondoren', 'Después')} · <span class="lg" style="background:#3cb371;opacity:.5"></span> ${tx('Hobeto amaitzen du', 'Termina mejor')} · <span class="lg" style="background:#e0453a;opacity:.5"></span> ${tx('Okerrago', 'Termina peor')}</p>`;
+}
+function cargaChart(pts) {
+  const W = 320; const H = 110; const mx = Math.max(1, ...pts.map((p) => p.carga)); const bw = Math.max(2, (W - 10) / Math.max(1, pts.length) - 2);
+  return `<svg viewBox="0 0 ${W} ${H}" class="ch">${pts.map((p, i) => { const hh = p.carga / mx * (H - 18); return `<rect x="${5 + i * (bw + 2)}" y="${H - 12 - hh}" width="${bw}" height="${hh}" rx="2" fill="#0a7fc1"><title>${dmy(p.d)} · ${p.carga} UA</title></rect>`; }).join('')}</svg><p class="fine">${tx('Karga = esfortzua × minutuak (UA)', 'Carga = esfuerzo × minutos (UA)')} · máx. ${mx} UA</p>`;
+}
+async function graficas(view, alive, uid, backHref, list) {
+  const C = X.C; const st = (C.S.gr ||= { per: 'mes' });
+  if (!list) { view.innerHTML = loading(); list = await bienDe(uid).catch(() => []); if (!alive()) return; }
+  const days = PERIOD[st.per];
+  view.innerHTML = back(backHref) + `<h1>📈 ${tx('Grafikoak', 'Gráficas')}</h1>
+    <div class="seg">${Object.keys(PERIOD).map((k) => `<button data-p="${k}" class="${st.per === k ? 'on' : ''}">${{ sem: tx('Astea', 'Semana'), mes: tx('Hilabetea', 'Mes'), ano: tx('Urtea', 'Año') }[k]}</button>`).join('')}</div>
+    <section class="card"><h3>📅 ${tx('Egun mota', 'Tipo de día')}</h3>${franja(list, days)}</section>
+    <section class="card"><h3>😮‍💨 ${tx('Nekea', 'Cansancio')}</h3>${lineChart(serie(list, 'c', days), days)}</section>
+    <section class="card"><h3>🙂 ${tx('Aldartea', 'Estado de ánimo')}</h3>${lineChart(serie(list, 'a', days), days)}</section>
+    <section class="card"><h3>🔥 ${tx('Entrenamendu-karga', 'Carga de entrenamiento')}</h3>${cargaChart(serie(list, 'c', days))}</section>`;
+  view.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => { st.per = b.dataset.p; graficas(view, alive, uid, backHref, list); }; });
+}
+
+// ---------------------------------------------------------------------
+//  Entrenamientos (lectura para deportistas; publicar para gestión)
+//  v13: diario o semanal · fotos de cámara o galería · foto por ejercicio
+//       · documentos (PDF, Word, Excel) en el plan semanal
+// ---------------------------------------------------------------------
+const lunes = (iso) => { const d = new Date(iso + 'T12:00:00'); const k = (d.getDay() + 6) % 7; return addDays(iso, -k); };
+const semTxt = (e) => (e.periodo === 'semanal' ? `${tx('Astea', 'Semana')} ${dmy(e.semana)}–${dmy(addDays(e.semana, 6))}` : dmy(e.dia));
+const DOCS = 'application/pdf,.doc,.docx,.xls,.xlsx,.odt,.ods,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+async function entrenos(view, alive, id) {
+  const C = X.C; view.innerHTML = loading();
+  if (id) {
+    const e = await api().colGet('ctgnEntrenos', id).catch(() => null); if (!alive()) return;
+    if (!e) { view.innerHTML = notice(C.t('notFound')); return; }
+    const ref = { col: 'ctgnEntrenos', id };
+    view.innerHTML = back(h('entrenos')) + `<h1>${e.tipo === 'seco' ? '🏋️ ' + tx('Lehorrean', 'En seco') : '🏊 ' + tx('Uretan', 'En agua')}</h1>
+      <p>${e.periodo === 'semanal' ? `<span class="tipo-tag">${tx('Asteko plana', 'Plan semanal')}</span> ` : ''}<b>${semTxt(e)}</b> · <span class="fine">${esc(e.autor)}</span></p>
+      ${e.tipo === 'seco' && (e.ejercicios || []).length ? `<section class="card">${e.ejercicios.map((x, i) => `<div class="ent-ex"><b>${esc(x.e)}</b><span>${x.s} × ${x.r}</span>${x.txt ? `<small>${esc(x.txt)}</small>` : ''}${x.foto ? `<button class="btn small secondary" data-xf="${i}">📷 ${tx('Argazkia', 'Foto')}</button>` : ''}</div>`).join('')}</section>` : ''}
+      ${e.texto ? `<section class="card"><p>${esc(e.texto).replace(/\n/g, '<br>')}</p></section>` : ''}
+      ${(e.docs || []).length || (e.fotos || []).length ? `<section class="card">${(e.docs || []).map((f, i) => `<button class="btn small secondary" data-d="${i}">📄 ${esc(f.nombre.slice(0, 28))}</button>`).join('')}${(e.fotos || []).map((f, i) => `<button class="btn small secondary" data-f="${i}">📷 ${i + 1}</button>`).join('')}</section>` : ''}`;
+    view.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => openPrivate(e.fotos[+b.dataset.f].id, ref, 'Foto'); });
+    view.querySelectorAll('[data-d]').forEach((b) => { b.onclick = () => { const f = e.docs[+b.dataset.d]; openPrivate(f.id, ref, f.nombre); }; });
+    view.querySelectorAll('[data-xf]').forEach((b) => { b.onclick = () => openPrivate(e.ejercicios[+b.dataset.xf].foto.id, ref, e.ejercicios[+b.dataset.xf].e); });
+    return;
+  }
+  const st = (C.S.entF ||= { p: 'diario' });
+  const list = await api().colList('ctgnEntrenos', [], ['dia', 'desc'], 60).catch(() => []); if (!alive()) return;
+  const ls = list.filter((e) => (e.periodo || 'diario') === st.p);
+  view.innerHTML = back(h('')) + `<h1>🏋️ ${tx('Entrenamenduak', 'Entrenamientos')}</h1>${C.isCTGNMgr() ? `<a class="btn" href="${h('publicar')}">＋ ${tx('Argitaratu', 'Publicar')}</a>` : ''}
+    <div class="seg"><button data-p="diario" class="${st.p === 'diario' ? 'on' : ''}">${tx('Egunekoak', 'Diarios')}</button><button data-p="semanal" class="${st.p === 'semanal' ? 'on' : ''}">${tx('Asteko planak', 'Planes semanales')}</button></div>
+    <div class="card">${ls.length ? ls.map((e) => `<a class="msg-row" href="${h('entrenos/' + e.id)}"><span class="msg-t"><span class="tipo-tag">${e.tipo === 'seco' ? tx('Lehorrean', 'Seco') : tx('Uretan', 'Agua')}</span><strong>${semTxt(e)}</strong><small>${esc(e.autor)}${e.tipo === 'seco' && (e.ejercicios || []).length ? ' · ' + e.ejercicios.length + ' ' + tx('ariketa', 'ejercicios') : ''}${(e.docs || []).length ? ' · 📄 ' + e.docs.length : ''}</small></span><span class="mi-go">›</span></a>`).join('') : `<p class="muted">${tx('Oraindik ez dago bat ere.', 'Todavía no hay ninguno.')}</p>`}</div>`;
+  view.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => { st.p = b.dataset.p; entrenos(view, alive); }; });
+}
+async function publicar(view, alive) {
+  const C = X.C; const ejs = await ejercicios(); if (!alive()) return;
+  const rows = [{ e: ejs[0], s: 3, r: 10, txt: '', foto: null }]; const fotos = []; const docs = [];
+  let tipo = 'seco'; let periodo = 'diario'; let dia = isoDay(); let texto = '';
+  const fotoBtns = (id, multi) => `<span class="foto-btns"><label class="btn small secondary file-btn">📷 ${tx('Kamera', 'Cámara')}<input type="file" id="${id}-c" accept="image/*" capture="environment" hidden></label>
+    <label class="btn small secondary file-btn">🖼️ ${tx('Galeria', 'Galería')}<input type="file" id="${id}-g" accept="image/*" ${multi ? 'multiple' : ''} hidden></label></span>`;
+  const draw = () => {
+    const semanal = periodo === 'semanal';
+    view.innerHTML = back(h('')) + `<h1>📣 ${tx('Argitaratu entrenamendua', 'Publicar entrenamiento')}</h1>
+      <div class="seg"><button data-t="seco" class="${tipo === 'seco' ? 'on' : ''}">🏋️ ${tx('Lehorrean', 'En seco')}</button><button data-t="agua" class="${tipo === 'agua' ? 'on' : ''}">🏊 ${tx('Uretan', 'En agua')}</button></div>
+      <div class="seg"><button data-pp="diario" class="${!semanal ? 'on' : ''}">📅 ${tx('Egunekoa', 'Diario')}</button><button data-pp="semanal" class="${semanal ? 'on' : ''}">🗓️ ${tx('Astekoa', 'Semanal')}</button></div>
+      <form class="card form" id="pf">
+        <label>${semanal ? tx('Asteko edozein egun (astelehenetik igandera hartzen da)', 'Cualquier día de la semana (se toma de lunes a domingo)') : tx('Entrenamenduaren eguna', 'Día del entrenamiento')}<input type="date" name="dia" value="${dia}"></label>
+        ${semanal ? `<p class="fine" id="pf-sem">${tx('Astea', 'Semana')}: ${dmy(lunes(dia))}–${dmy(addDays(lunes(dia), 6))}</p>` : ''}
+        ${tipo === 'seco' && !semanal ? `<div id="rows">${rows.map((r, i) => `<div class="ent-row"><select data-i="${i}" data-k="e">${ejs.map((e) => `<option ${r.e === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
+          <input data-i="${i}" data-k="s" type="number" min="1" max="20" value="${r.s}" title="${tx('Serieak', 'Series')}"><span>×</span><input data-i="${i}" data-k="r" type="number" min="1" max="100" value="${r.r}" title="${tx('Errep.', 'Reps')}">
+          <input data-i="${i}" data-k="txt" maxlength="120" placeholder="${tx('Oharra', 'Nota')}" value="${esc(r.txt)}"><button type="button" class="link" data-rm="${i}">✕</button>
+          <span class="ent-foto">${r.foto ? `📷 ${esc(r.foto.name.slice(0, 16))} <button type="button" class="link" data-rf="${i}">✕</button>` : fotoBtns('xf' + i, false)}</span></div>`).join('')}</div>
+          <button type="button" class="btn small secondary" id="add">＋ ${tx('Ariketa', 'Ejercicio')}</button>` : ''}
+        <label>${semanal ? tx('Asteko plana (testua)', 'Plan de la semana (texto)') : tipo === 'seco' ? tx('Ohar orokorrak', 'Notas generales') : tx('Entrenamendua', 'Entrenamiento')}<textarea name="texto" rows="${tipo === 'seco' && !semanal ? 2 : 7}" maxlength="4000">${esc(texto)}</textarea></label>
+        <p class="fine">${tx('Argazkiak (aukerakoa)', 'Fotos (opcional)')}</p>${fotoBtns('pf', true)}
+        <div class="att-list">${fotos.map((f, i) => `<span class="att">📷 ${esc(f.name.slice(0, 18))} <button type="button" data-rph="${i}">✕</button></span>`).join('')}</div>
+        ${semanal ? `<label class="btn small secondary file-btn">📄 ${tx('Dokumentuak (PDF, Word, Excel)', 'Documentos (PDF, Word, Excel)')}<input type="file" id="pf-d" accept="${DOCS}" multiple hidden></label>
+          <div class="att-list">${docs.map((f, i) => `<span class="att">📄 ${esc(f.name.slice(0, 22))} <button type="button" data-rd="${i}">✕</button></span>`).join('')}</div>` : ''}
+        <p class="fine">${tx('Kirolariei mugikorrean abisatuko zaie. PDF kopia bat jasoko duzu posta elektronikoz.', 'Se avisará al móvil a las y los deportistas. Recibirás una copia en PDF por correo.')}</p>
+        <button class="btn" id="pf-b">${tx('Argitaratu', 'Publicar')}</button></form>`;
+    const f = view.querySelector('#pf');
+    const keep = () => { dia = f.dia.value || dia; texto = f.texto.value; };
+    view.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { keep(); tipo = b.dataset.t; draw(); }; });
+    view.querySelectorAll('[data-pp]').forEach((b) => { b.onclick = () => { keep(); periodo = b.dataset.pp; draw(); }; });
+    f.dia.onchange = () => { keep(); if (periodo === 'semanal') view.querySelector('#pf-sem').textContent = `${tx('Astea', 'Semana')}: ${dmy(lunes(dia))}–${dmy(addDays(lunes(dia), 6))}`; };
+    view.querySelectorAll('[data-k]').forEach((inp) => { inp.onchange = () => { const r = rows[+inp.dataset.i]; r[inp.dataset.k] = inp.dataset.k === 's' || inp.dataset.k === 'r' ? +inp.value : inp.value; }; });
+    view.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => { keep(); rows.splice(+b.dataset.rm, 1); draw(); }; });
+    view.querySelectorAll('[data-rf]').forEach((b) => { b.onclick = () => { keep(); rows[+b.dataset.rf].foto = null; draw(); }; });
+    view.querySelectorAll('[data-rph]').forEach((b) => { b.onclick = () => { keep(); fotos.splice(+b.dataset.rph, 1); draw(); }; });
+    view.querySelectorAll('[data-rd]').forEach((b) => { b.onclick = () => { keep(); docs.splice(+b.dataset.rd, 1); draw(); }; });
+    view.querySelector('#add')?.addEventListener('click', () => { keep(); rows.push({ e: ejs[0], s: 3, r: 10, txt: '', foto: null }); draw(); });
+    const addFotos = async (e) => { keep(); for (const x of e.target.files) { try { fotos.push(await prepareFile(x)); } catch (err) { C.toast(err.message, 'error'); } } draw(); };
+    view.querySelector('#pf-c').onchange = addFotos; view.querySelector('#pf-g').onchange = addFotos;
+    rows.forEach((r, i) => { ['c', 'g'].forEach((k) => { const inp = view.querySelector(`#xf${i}-${k}`); if (inp) inp.onchange = async (e) => { keep(); if (e.target.files[0]) r.foto = await prepareFile(e.target.files[0]); draw(); }; }); });
+    view.querySelector('#pf-d')?.addEventListener('change', (e) => { keep(); for (const x of e.target.files) { if (x.size > 20 * 1024 * 1024) C.toast(tx('Fitxategia handiegia da.', 'El archivo es demasiado grande.'), 'error'); else docs.push(x); } draw(); });
+    f.onsubmit = async (e) => {
+      e.preventDefault(); keep(); const btn = view.querySelector('#pf-b');
+      if (semanal && !texto.trim() && !fotos.length && !docs.length) return C.toast(tx('Gehitu testua, argazkiak edo dokumentuak.', 'Añade texto, fotos o documentos.'), 'error');
+      if (!semanal && tipo === 'agua' && !texto.trim()) return C.toast(tx('Idatzi entrenamendua.', 'Escribe el entrenamiento.'), 'error');
+      btn.disabled = true; btn.textContent = tx('Igotzen…', 'Subiendo…');
+      try {
+        const autor = C.fullName(C.S.profile);
+        const fs = []; for (const ph of fotos) fs.push(await upload(ph, { tipo: 'ctgn' }));
+        const ds = []; for (const d of docs) ds.push(await upload(d, { tipo: 'ctgn' }));
+        const ejercicios = tipo === 'seco' && !semanal ? [] : null;
+        if (ejercicios) for (const r of rows) ejercicios.push({ e: r.e, s: r.s, r: r.r, txt: r.txt, foto: r.foto ? await upload(r.foto, { tipo: 'ctgn' }) : null });
+        const d = { tipo, periodo, dia: semanal ? lunes(dia) : dia, semana: semanal ? lunes(dia) : '', autor, uid: C.S.user.uid, email: C.S.user.email,
+          ejercicios: ejercicios || [], texto: texto.trim(), fotos: fs, docs: ds, avisado: false };
+        const pdf = await entrenoPdf(d); const up = await upload(new File([pdf], `CTGN-${d.dia}-${periodo}-${tipo}.pdf`, { type: 'application/pdf' }), { tipo: 'ctgn' });
+        await api().colAdd('ctgnEntrenos', { ...d, pdfId: up.id });
+        C.S.entF = { p: periodo };
+        C.toast(tx('Argitaratuta.', 'Publicado.'), 'ok'); location.hash = h('entrenos');
+      } catch (err) { toastErr(err); btn.disabled = false; btn.textContent = tx('Argitaratu', 'Publicar'); }
+    };
+  };
+  draw();
+}
+async function entrenoPdf(d) {
+  const { PDFDocument, StandardFonts, rgb } = await pdfLib(); const doc = await PDFDocument.create(); const F = await doc.embedFont(StandardFonts.Helvetica); const B = await doc.embedFont(StandardFonts.HelveticaBold);
+  let page = doc.addPage([595.28, 841.89]); let y = 790; const M = 46;
+  try { const logo = await doc.embedPng(await fetchBytes('logo-gif-completo.png')); page.drawImage(logo, { x: M, y: 770, width: 44 * logo.width / logo.height, height: 44 }); } catch {}
+  const t = (s, x, size, f = F, c = rgb(0.1, 0.15, 0.2)) => { page.drawText(pdfSafe(s), { x, y, size, font: f, color: c }); };
+  const sem = d.periodo === 'semanal';
+  t('GITZ / CTGN', 380, 14, B, rgb(0.04, 0.5, 0.76)); y -= 16;
+  t(`${d.tipo === 'seco' ? 'Lehorrean / En seco' : 'Uretan / En agua'}${sem ? ' · Asteko plana / Plan semanal' : ''}`, 380, 9); y -= 13;
+  t(sem ? `${dmy(d.semana)} - ${dmy(addDays(d.semana, 6))}` : dmy(d.dia), 380, 9, B); y -= 13; t(d.autor, 380, 8, F, rgb(0.4, 0.45, 0.5)); y = 720;
+  const np = () => { if (y < 70) { page = doc.addPage([595.28, 841.89]); y = 790; } };
+  for (const x of d.ejercicios) { np(); t(`${x.e}`, M, 11, B); t(`${x.s} x ${x.r}`, 380, 11, B); y -= 14; if (x.txt) { t(x.txt, M + 10, 9); y -= 13; } if (x.foto) { t('Argazkia / Foto: app', M + 10, 8, F, rgb(0.4, 0.45, 0.5)); y -= 12; } y -= 4; }
+  if (d.texto) for (const l of wrap(F, d.texto, 10, 500)) { np(); t(l, M, 10); y -= 14; }
+  if (d.docs?.length) { y -= 8; np(); t('Dokumentuak / Documentos:', M, 9, B); y -= 13; for (const f of d.docs) { np(); t('- ' + f.nombre, M + 8, 9); y -= 12; } }
+  if (d.fotos?.length) { np(); t(`Argazkiak / Fotos: ${d.fotos.length} (app)`, M, 9, F, rgb(0.4, 0.45, 0.5)); }
+  return doc.save();
+}
+async function ejerciciosView(view, alive) {
+  const C = X.C; const lista = await ejercicios(); if (!alive()) return;
+  view.innerHTML = back(h('')) + `<h1>📝 ${tx('Ariketak', 'Ejercicios')}</h1><section class="card">${lista.map((e, i) => `<div class="msg-row"><span class="msg-t"><strong>${esc(e)}</strong></span>${EJ_BASE.includes(e) ? '' : `<button class="link" data-rm="${i}">✕</button>`}</div>`).join('')}</section>
+    <form class="card form" id="ef"><label>${tx('Ariketa berria', 'Nuevo ejercicio')}<input name="n" maxlength="60" required></label><button class="btn small">${tx('Gehitu', 'Añadir')}</button></form>`;
+  const save = async (l) => { try { await api().colSet('config', 'ejerciciosCTGN', { lista: l }, false); ejerciciosView(view, alive); } catch (e) { toastErr(e); } };
+  view.querySelector('#ef').onsubmit = (e) => { e.preventDefault(); const n = e.target.n.value.trim(); if (n && !lista.includes(n)) save([...lista, n]); };
+  view.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => save(lista.filter((_, i) => i !== +b.dataset.rm)); });
+}
+
+// ---------------------------------------------------------------------
+//  Gestión: deportistas, semáforo, alertas e informes
+// ---------------------------------------------------------------------
+/** Resumen de una persona en un periodo, comparado con la línea base de los 28 días anteriores */
+export function resumen(list, desde, hasta) {
+  const per = list.filter((x) => x.dia >= desde && x.dia <= hasta); const base = list.filter((x) => x.dia >= addDays(desde, -28) && x.dia < desde);
+  const m = (l, k, f) => mean(l.map((x) => x[k]?.[f]).filter((v) => v != null));
+  const mi = (l, f) => mean(l.map((x) => ini(x, f)).filter((v) => v != null));
+  const ses = per.filter((x) => x.tipo !== 'descanso');
+  const r = { sesiones: ses.length, preC: mi(per, 'c'), preA: mi(per, 'a'), postC: m(ses, 'post', 'c'), postA: m(ses, 'post', 'a'), esf: m(ses, 'post', 'e'), min: ses.reduce((s, x) => s + (x.post?.m || 0), 0), carga: ses.reduce((s, x) => s + (x.post?.carga || 0), 0), baseC: mi(base, 'c'), baseA: mi(base, 'a') };
+  // v13: días por tipo (entrenamiento, competición, descanso, sin datos)
+  const by = {}; for (const x of per) (by[x.dia] ||= []).push(x);
+  r.dias = { entrenamiento: 0, competicion: 0, descanso: 0, sin: 0 };
+  for (let d = desde; d <= hasta; d = addDays(d, 1)) r.dias[tipoDia(by[d] || [])]++;
+  const d = (v, b) => (v == null || b == null ? 0 : v - b); const worst = Math.min(d(r.preC, r.baseC), d(r.preA, r.baseA));
+  r.semaforo = !per.length ? 'gris' : worst < -1 ? 'rojo' : worst < -0.5 ? 'ambar' : 'verde';
+  // Índice de carga aguda:crónica (7 días / media semanal de 28 días)
+  const ag = list.filter((x) => x.dia > addDays(hasta, -7) && x.dia <= hasta).reduce((s, x) => s + (x.post?.carga || 0), 0);
+  const cr = list.filter((x) => x.dia > addDays(hasta, -28) && x.dia <= hasta).reduce((s, x) => s + (x.post?.carga || 0), 0) / 4;
+  r.acwr = cr ? ag / cr : null;
+  const last7 = list.filter((x) => x.dia > addDays(hasta, -7) && x.dia <= hasta && ini(x, 'c')).sort((a, b) => a.dia.localeCompare(b.dia));
+  const half = Math.floor(last7.length / 2); const trend = last7.length >= 4 ? mean(last7.slice(half).map((x) => ini(x, 'c'))) - mean(last7.slice(0, half).map((x) => ini(x, 'c'))) : 0;
+  r.alertas = [];
+  if (r.acwr && r.acwr > 1.3 && trend < 0) r.alertas.push(tx(`Karga-indizea ${r1(r.acwr)} eta nekea okertzen`, `Índice de carga ${r1(r.acwr)} y cansancio empeorando`));
+  if (r.semaforo === 'rojo') r.alertas.push(tx('Ongizatea oinarri-lerroaren azpitik (−1 baino gehiago)', 'Bienestar por debajo de su línea base (más de −1)'));
+  if (!per.length && hasta === isoDay()) r.alertas.push(tx('Gaur ez du ezer erregistratu', 'Hoy no ha registrado nada'));
+  return r;
+}
+const diaIc = (t) => `<span class="dia-mini" style="background:${t === 'sin' ? '' : TIPOS_DIA[t].c}" title="${esc(tdLab(t))}">${t === 'sin' ? '' : TIPOS_DIA[t].ic}</span>`;
+const sem = (s) => `<span class="sem ${s}" title="${s}"></span>`;
+async function deportistas(view, alive) {
+  const C = X.C; view.innerHTML = loading();
+  const [ath, bien] = await Promise.all([api().colList('ctgnAtletas', [['activo', '==', true]]).catch(() => []), api().colList('ctgnBienestar', [['dia', '>=', addDays(isoDay(), -35)]], null, 5000).catch(() => [])]);
+  if (!alive()) return;
+  const today = isoDay();
+  ath.sort((a, b) => a.nombre.localeCompare(b.nombre));
+  view.innerHTML = back(h('')) + `<h1>🧑‍🤝‍🧑 ${tx('Kirolariak', 'Deportistas')} (${ath.length})</h1>
+    <div class="card">${ath.length ? ath.map((a) => { const r = resumen(bien.filter((x) => x.uid === a.id), today, today);
+      const td = Object.keys(r.dias).find((k) => r.dias[k]);
+      return `<a class="msg-row" href="${h('deportistas/' + a.id)}">${sem(r.semaforo)}${diaIc(td)}<span class="msg-t"><strong>${esc(a.nombre)}</strong><small>${esc(a.club || '')}${r.alertas.length ? ' · ⚠️ ' + esc(r.alertas[0]) : ''}</small></span><span class="mi-go">›</span></a>`; }).join('') : `<p class="muted">${tx('Ez dago kirolaririk. Administratzaileak GITZ rola onartzean agertzen dira.', 'No hay deportistas. Aparecen cuando el administrador/a aprueba el rol CTGN.')}</p>`}</div>
+    <p class="fine"><span class="sem verde"></span> ${tx('Ondo', 'Bien')} · <span class="sem ambar"></span> ${tx('−0,5 oinarritik', '−0,5 respecto a su base')} · <span class="sem rojo"></span> ${tx('−1 oinarritik', '−1 respecto a su base')} · <span class="sem gris"></span> ${tx('Daturik gabe', 'Sin datos')}</p>`;
+}
+async function ficha(view, alive, uid, sub) {
+  const C = X.C; const base = h('deportistas/' + uid);
+  if (sub === 'graficas') return graficas(view, alive, uid, base);
+  if (sub === 'rm') return rmView(view, alive, uid, false, base);
+  if (sub === 'ciclo') return ciclo(view, alive, uid, false, base);
+  view.innerHTML = loading();
+  const [a, bien] = await Promise.all([api().colGet('ctgnAtletas', uid), bienDe(uid).catch(() => [])]); if (!alive()) return;
+  if (!a) { view.innerHTML = notice(C.t('notFound')); return; }
+  const t = isoDay(); const rs = { d: resumen(bien, t, t), s: resumen(bien, addDays(t, -6), t), m: resumen(bien, addDays(t, -29), t) };
+  view.innerHTML = back(h('deportistas')) + `<h1>${esc(a.nombre)}</h1><p class="fine">${esc(a.club || '')}${a.sexo ? ' · ' + (a.sexo === 'F' ? tx('Emakumea', 'Mujer') : tx('Gizona', 'Hombre')) : ''}</p>
+    <section class="card">${[['d', tx('Gaur', 'Hoy')], ['s', tx('7 egun', '7 días')], ['m', tx('30 egun', '30 días')]].map(([k, l]) => { const r = rs[k];
+      return `<div class="rep-row">${sem(r.semaforo)}<b>${l}</b><small>${r.sesiones} ${tx('saio', 'ses.')} · ${tx('nekea', 'cans.')} ${r1(r.preC)}→${r1(r.postC)} · ${tx('aldartea', 'ánimo')} ${r1(r.preA)}→${r1(r.postA)} · ${tx('esf.', 'esf.')} ${r1(r.esf)} · ${r.carga} UA${r.acwr ? ` · ACWR ${r1(r.acwr)}` : ''}</small></div>${r.alertas.map((x) => `<p class="alert-line">⚠️ ${esc(x)}</p>`).join('')}`; }).join('')}</section>
+    <section class="card"><h3>📅 ${tx('Azken 30 egunak', 'Últimos 30 días')}</h3>${franja(bien, 30)}</section>
+    <div class="mi-list">${card(base + '/graficas', '📈', tx('Grafikoak', 'Gráficas'), '')}${card(base + '/rm', '💪', 'RM', '')}${a.sexo === 'F' ? card(base + '/ciclo', '🌸', tx('Zikloa', 'Ciclo'), '') : ''}</div>`;
+}
+async function informes(view, alive) {
+  const C = X.C; const st = (C.S.inf ||= { tipo: 'semanal', hasta: isoDay() });
+  const span = { diario: 1, semanal: 7, mensual: 30, anual: 365 }[st.tipo]; const desde = addDays(st.hasta, -span + 1);
+  view.innerHTML = loading();
+  const [ath, bien] = await Promise.all([api().colList('ctgnAtletas', [['activo', '==', true]]).catch(() => []), api().colList('ctgnBienestar', [['dia', '>=', addDays(desde, -28)]], null, 20000).catch(() => [])]);
+  if (!alive()) return;
+  ath.sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const rows = ath.map((a) => ({ a, r: resumen(bien.filter((x) => x.uid === a.id && x.dia <= st.hasta), desde, st.hasta) }));
+  const N = { diario: tx('Egunekoa', 'Diario'), semanal: tx('Astekoa', 'Semanal'), mensual: tx('Hilekoa', 'Mensual'), anual: tx('Urtekoa', 'Anual') };
+  view.innerHTML = back(h('')) + `<h1>📊 ${tx('Txostenak', 'Informes')}</h1>
+    <div class="seg">${Object.keys(N).map((k) => `<button data-t="${k}" class="${st.tipo === k ? 'on' : ''}">${N[k]}</button>`).join('')}</div>
+    <label>${tx('Amaiera-eguna', 'Día final')}<input type="date" id="i-h" value="${st.hasta}" max="${isoDay()}"></label>
+    <p class="fine">${dmy(desde)} – ${dmy(st.hasta)} · ${tx('Oinarri-lerroa: aurreko 28 egunak', 'Línea base: los 28 días anteriores')}</p>
+    <div class="card table-wrap"><table class="t rep"><thead><tr><th></th><th>${tx('Kirolaria', 'Deportista')}</th><th>${tx('Saioak', 'Ses.')}</th><th>${tx('Nekea', 'Cans.')}</th><th>${tx('Aldartea', 'Ánimo')}</th><th>${tx('Esf.', 'Esf.')}</th><th>min</th><th>UA</th><th>ACWR</th><th title="${esc(tdLab('entrenamiento'))}">${TIPOS_DIA.entrenamiento.ic}</th><th title="${esc(tdLab('competicion'))}">${TIPOS_DIA.competicion.ic}</th><th title="${esc(tdLab('descanso'))}">${TIPOS_DIA.descanso.ic}</th><th title="${esc(tdLab('sin'))}">∅</th></tr></thead>
+      <tbody>${rows.map(({ a, r }) => `<tr><td>${sem(r.semaforo)}</td><td><a href="${h('deportistas/' + a.id)}">${esc(a.nombre)}</a>${r.alertas.map((x) => `<div class="alert-line">⚠️ ${esc(x)}</div>`).join('')}</td><td>${r.sesiones}</td><td>${r1(r.preC)}→${r1(r.postC)}</td><td>${r1(r.preA)}→${r1(r.postA)}</td><td>${r1(r.esf)}</td><td>${r.min}</td><td>${r.carga}</td><td>${r.acwr ? r1(r.acwr) : '—'}</td><td class="cd e">${r.dias.entrenamiento}</td><td class="cd c">${r.dias.competicion}</td><td class="cd d">${r.dias.descanso}</td><td class="cd s">${r.dias.sin}</td></tr>`).join('')}</tbody></table></div>
+    <p class="fine">${Object.keys(TIPOS_DIA).map((k) => `${k === 'sin' ? '∅' : TIPOS_DIA[k].ic} ${esc(tdLab(k))}`).join(' · ')} (${tx('egun kopurua', 'número de días')})</p>
+    <button class="btn secondary" id="i-pdf">📄 ${tx('Deskargatu PDFa', 'Descargar PDF')}</button>
+    <p class="fine">${tx('Eskala 1-5 (5 = primeran). Semaforoa: aldea oinarritik −0,5 (horia) edo −1 (gorria). ACWR > 1,3 eta nekea okertzen = abisua.', 'Escala 1-5 (5 = de maravilla). Semáforo: diferencia con la base de −0,5 (ámbar) o −1 (rojo). ACWR > 1,3 con el cansancio empeorando = aviso.')}</p>`;
+  view.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { st.tipo = b.dataset.t; informes(view, alive); }; });
+  view.querySelector('#i-h').onchange = (e) => { st.hasta = e.target.value; informes(view, alive); };
+  view.querySelector('#i-pdf').onclick = async () => {
+    const { PDFDocument, StandardFonts, rgb } = await pdfLib(); const doc = await PDFDocument.create(); const F = await doc.embedFont(StandardFonts.Helvetica); const B = await doc.embedFont(StandardFonts.HelveticaBold);
+    let p = doc.addPage([841.89, 595.28]); let y = 550; const M = 36;
+    const t = (s, x, size = 8, f = F, c = rgb(0.1, 0.15, 0.2)) => p.drawText(pdfSafe(s), { x, y, size, font: f, color: c });
+    t(`GITZ / CTGN · ${N[st.tipo]} · ${dmy(desde)} - ${dmy(st.hasta)}`, M, 13, B, rgb(0.04, 0.5, 0.76)); y -= 26;
+    const cols = [[M, 'Kirolaria / Deportista'], [230, 'Ses.'], [262, 'Nekea / Cans.'], [332, 'Aldartea / Animo'], [410, 'Esf.'], [442, 'min'], [480, 'UA'], [520, 'ACWR'], [562, 'Entr.'], [600, 'Txap./Comp.'], [660, 'Atsed./Desc.'], [722, 'Daturik gabe / Sin datos']];
+    cols.forEach(([x, s]) => t(s, x, 7.5, B)); y -= 14;
+    const SC = { verde: rgb(0.2, 0.7, 0.4), ambar: rgb(0.95, 0.7, 0.1), rojo: rgb(0.88, 0.27, 0.23), gris: rgb(0.6, 0.6, 0.6) };
+    for (const { a, r } of rows) {
+      if (y < 50) { p = doc.addPage([841.89, 595.28]); y = 550; }
+      p.drawCircle({ x: M - 10, y: y + 3, size: 4, color: SC[r.semaforo] });
+      t(a.nombre.slice(0, 34), M); t(String(r.sesiones), 230); t(`${r1(r.preC)} > ${r1(r.postC)}`, 262); t(`${r1(r.preA)} > ${r1(r.postA)}`, 332); t(r1(r.esf), 410); t(String(r.min), 442); t(String(r.carga), 480); t(r.acwr ? r1(r.acwr) : '-', 520);
+      t(String(r.dias.entrenamiento), 566); t(String(r.dias.competicion), 610); t(String(r.dias.descanso), 670); t(String(r.dias.sin), 735); y -= 12;
+      for (const al of r.alertas) { t('  ! ' + al, M + 10, 7.5, F, rgb(0.75, 0.2, 0.15)); y -= 11; }
+    }
+    const bytes = await doc.save(); C.openBlob(new Blob([bytes], { type: 'application/pdf' }), `CTGN-${st.tipo}-${st.hasta}.pdf`);
+  };
+}

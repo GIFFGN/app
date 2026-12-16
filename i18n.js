@@ -18,7 +18,7 @@ export const ROLE_LABELS = {
   juez:      { eu: 'Epaile taldea',         es: 'Equipo arbitral' },
   ctgn:      { eu: 'GITZ kirolariak',       es: 'Deportistas CTGN' },
   personal:  { eu: 'GIFeko langileak',      es: 'Personal GIF' },
-  admin:     { eu: 'Administrazioa',        es: 'Administración' },
+  admin:     { eu: 'Administratzailea',     es: 'Administrador/a' },
 };
 export const ROLE_ONE = {
   usuario:   { eu: 'Erabiltzailea',        es: 'Persona usuaria registrada' },
@@ -28,8 +28,10 @@ export const ROLE_ONE = {
   juez:      { eu: 'Epaile taldea',        es: 'Equipo arbitral' },
   ctgn:      { eu: 'GITZ kirolaria',       es: 'Deportista CTGN' },
   personal:  { eu: 'GIFeko langilea',      es: 'Personal GIF' },
-  admin:     { eu: 'Administrazioa',       es: 'Administración' },
+  admin:     { eu: 'Administratzailea',    es: 'Administrador/a' },
 };
+// v12: orden fijo de las tarjetas de inicio y de prioridad de roles
+export const ROLE_ORDER = ['ctgn', 'juez', 'club', 'tecnico', 'directivo', 'personal', 'admin'];
 
 export const T = {
   eu: {

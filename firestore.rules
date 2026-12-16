@@ -17,12 +17,19 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     function verified() { return signedIn() && request.auth.token.email_verified == true; }
-    function myRole() {
-      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol;
-    }
-    function isAdmin()   { return verified() && myRole() == 'admin'; }
-    function isStaff()   { return verified() && myRole() in ['admin', 'personal']; }
-    function isPrivate() { return verified() && myRole() in ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal', 'admin']; }
+    function me() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    // v12: una persona puede tener varios roles (lista "roles"); las fichas antiguas solo tienen "rol"
+    function myRoles() { let d = me(); return ('roles' in d && d.roles is list && d.roles.size() > 0) ? d.roles : [d.rol]; }
+    function myRole()  { return me().rol; }
+    function has(r)    { return verified() && r in myRoles(); }
+    function hasAny(l) { return verified() && myRoles().hasAny(l); }
+    function isAdmin()   { return has('admin'); }
+    function isStaff()   { return hasAny(['admin', 'personal']); }
+    function isPrivate() { return hasAny(['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal', 'admin']); }
+    function myClub()    { let d = me(); return ('clubId' in d) ? d.clubId : '__sin_club__'; }
+    function clubish()   { return hasAny(['club', 'tecnico']); }
+    // Gestión CTGN: administración o personal GIF con la casilla marcada
+    function isCTGNMgr() { return isAdmin() || (has('personal') && me().get('gestionCTGN', false) == true); }
 
     // ---------- Fichas de usuario ----------
     function validPerson(d) {
@@ -35,13 +42,18 @@ service cloud.firestore {
     function validExtras(d) {
       return (!('foto' in d) || (d.foto is string && d.foto.size() <= 60000))
         && (!('datosPago' in d) || (d.datosPago is map && d.datosPago.keys().hasOnly(['dni', 'iban'])))
+        && (!('datosFiscales' in d) || (d.datosFiscales is map && d.datosFiscales.keys().hasOnly(['tipo', 'nom', 'nif', 'dir', 'cp', 'loc', 'tel', 'mail'])))
         && (!('avisos' in d) || d.avisos is map)
-        && (!('tokens' in d) || (d.tokens is list && d.tokens.size() <= 10));
+        && (!('tokens' in d) || (d.tokens is list && d.tokens.size() <= 10))
+        && (!('tz' in d) || (d.tz is string && d.tz.size() <= 60));
     }
     // Solicitud de Intranet hecha por el propio usuario: siempre "pendiente"
     function validRequest(d) {
       return !('solicitud' in d) || (
         d.solicitud.rol in ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal']
+        && (!('roles' in d.solicitud) || (d.solicitud.roles is list && d.solicitud.roles.size() <= 6
+             && d.solicitud.roles.toSet().difference(['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal'].toSet()).size() == 0))
+        && (!('club' in d.solicitud) || (d.solicitud.club is string && d.solicitud.club.size() <= 80))
         && d.solicitud.estado == 'pendiente'
         && d.solicitud.entidad is string && d.solicitud.entidad.size() <= 80
         && d.solicitud.fecha == request.time);
@@ -52,8 +64,9 @@ service cloud.firestore {
 
       // Alta libre e inmediata: siempre como "usuario", con datos y consentimiento
       allow create: if verified() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['email', 'nombre', 'apellidos', 'telefono', 'rol', 'entidad', 'idioma', 'consentimiento', 'solicitud', 'avisos'])
+        && request.resource.data.keys().hasOnly(['email', 'nombre', 'apellidos', 'telefono', 'rol', 'roles', 'entidad', 'idioma', 'consentimiento', 'solicitud', 'avisos'])
         && request.resource.data.rol == 'usuario'
+        && (!('roles' in request.resource.data) || request.resource.data.roles == ['usuario'])
         && request.resource.data.entidad == ''
         && request.resource.data.email == request.auth.token.email
         && validPerson(request.resource.data)
@@ -66,7 +79,7 @@ service cloud.firestore {
       // El rol y el club solo los cambia la administración.
       allow update: if isAdmin() || (verified() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['nombre', 'apellidos', 'telefono', 'idioma', 'consentimiento', 'solicitud', 'foto', 'avisos', 'tokens', 'datosPago'])
+             .hasOnly(['nombre', 'apellidos', 'telefono', 'idioma', 'consentimiento', 'solicitud', 'foto', 'avisos', 'tokens', 'datosPago', 'datosFiscales', 'tz'])
         && validPerson(request.resource.data)
         && validExtras(request.resource.data)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['solicitud'])
@@ -79,7 +92,11 @@ service cloud.firestore {
     // ---------- Comunicaciones ----------
     // Cada persona solo puede leer las dirigidas a su colectivo
     match /comunicaciones/{id} {
-      allow read: if isStaff() || (verified() && myRole() in resource.data.destinatarios);
+      // v12: la app hace una consulta por cada rol de la persona
+      allow read: if isStaff() || (verified() && ('usuario' in resource.data.destinatarios
+        || (has('club') && 'club' in resource.data.destinatarios) || (has('tecnico') && 'tecnico' in resource.data.destinatarios)
+        || (has('directivo') && 'directivo' in resource.data.destinatarios) || (has('juez') && 'juez' in resource.data.destinatarios)
+        || (has('ctgn') && 'ctgn' in resource.data.destinatarios)));
       allow create: if isStaff()
         && request.resource.data.autor == request.auth.uid
         && request.resource.data.destinatarios is list
@@ -112,11 +129,11 @@ service cloud.firestore {
     // =================================================================
     // Documentación de cada colectivo: solo ese colectivo la ve; la gestiona la administración
     match /intranetCarpetas/{id} {
-      allow read: if isStaff() || (isPrivate() && resource.data.colectivo == myRole());
+      allow read: if isStaff() || (isPrivate() && resource.data.colectivo in myRoles());
       allow write: if isStaff();
     }
     match /intranetDocs/{id} {
-      allow read: if isStaff() || (isPrivate() && resource.data.colectivo == myRole());
+      allow read: if isStaff() || (isPrivate() && resource.data.colectivo in myRoles());
       allow write: if isStaff();
     }
 
@@ -134,10 +151,10 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leida']));
     }
 
-    // Liquidaciones de gastos: solo el equipo arbitral las crea; cada persona ve las suyas
+    // Liquidaciones de gastos: equipo arbitral, directivos/as y personal GIF (v12); cada persona ve las suyas
     match /liquidaciones/{id} {
       allow read: if isStaff() || (verified() && resource.data.uid == request.auth.uid);
-      allow create: if verified() && myRole() == 'juez'
+      allow create: if hasAny(['juez', 'directivo', 'personal'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.estado == 'pendiente'
         && request.resource.data.avisoAdmin == false
@@ -150,11 +167,12 @@ service cloud.firestore {
         && request.resource.data.numero == resource.data.numero
         && request.resource.data.avisoAdmin == false);
     }
-    // Numeración de las liquidaciones (2026-0001, 2026-0002…)
+    // Numeración: liquidaciones (liq-2026) y contratos de cesión (ces-2026-27)
+    function canCount(id) { return (id.matches('liq-[0-9]{4}') && hasAny(['juez', 'directivo', 'personal', 'admin'])) || (id.matches('ces-.*') && isStaff()); }
     match /contadores/{id} {
-      allow read: if verified() && myRole() in ['juez', 'personal', 'admin'];
-      allow create: if verified() && myRole() == 'juez' && request.resource.data.n == 1;
-      allow update: if verified() && myRole() == 'juez' && request.resource.data.n == resource.data.n + 1;
+      allow read: if canCount(id);
+      allow create: if canCount(id) && request.resource.data.n == 1;
+      allow update: if canCount(id) && request.resource.data.n == resource.data.n + 1;
     }
 
     // Récords y circulares (los escribe el Apps Script de la GIF)
@@ -165,6 +183,88 @@ service cloud.firestore {
     match /circulares/{doc} {
       allow read: if verified();
       allow write: if false;
+    }
+
+    // =================================================================
+    //  v12
+    // =================================================================
+    // Configuración: firma del presidente (solo personal GIF y admin; la cambia admin)
+    // y lista de ejercicios del CTGN (la ven deportistas y gestión; la cambia gestión)
+    match /config/firmaPresidente {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /config/ejerciciosCTGN {
+      allow read: if has('ctgn') || isCTGNMgr();
+      allow write: if isCTGNMgr();
+    }
+
+    // ---------- CTGN (datos de salud, art. 9 RGPD) ----------
+    match /ctgnAtletas/{uid} {
+      allow read: if isCTGNMgr() || (verified() && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+    match /ctgnBienestar/{id} {
+      allow read: if isCTGNMgr() || (has('ctgn') && resource.data.uid == request.auth.uid);
+      allow create, update: if has('ctgn') && request.resource.data.uid == request.auth.uid
+        && id.matches(request.auth.uid + '_.*');
+      allow delete: if (has('ctgn') && resource.data.uid == request.auth.uid) || isAdmin();
+    }
+    match /ctgnRM/{id} {
+      allow read: if isCTGNMgr() || (has('ctgn') && resource.data.uid == request.auth.uid);
+      allow create: if has('ctgn') && request.resource.data.uid == request.auth.uid;
+      allow delete: if (has('ctgn') && resource.data.uid == request.auth.uid) || isAdmin();
+    }
+    match /ctgnCiclo/{uid} {
+      allow read: if isCTGNMgr() || (has('ctgn') && request.auth.uid == uid);
+      allow write: if has('ctgn') && request.auth.uid == uid;
+    }
+    match /ctgnEntrenos/{id} {
+      allow read: if has('ctgn') || isCTGNMgr();
+      allow write: if isCTGNMgr();
+    }
+
+    // ---------- Solicitudes de clubes (casos) ----------
+    // Las ven todas las cuentas del club (club + personal técnico) y la federación
+    match /casos/{id} {
+      allow read: if isStaff() || (clubish() && resource.data.clubId == myClub());
+      allow create: if clubish() && request.resource.data.clubId == myClub()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.estado == 'pendiente'
+        && request.resource.data.motivo in ['sedes', 'licencias', 'certificados', 'competicion']
+        && request.resource.data.mensajes is list && request.resource.data.mensajes.size() == 1;
+      // El club solo añade mensajes, cierra o lee; una solicitud cerrada no se reabre
+      allow update: if resource.data.estado != 'cerrada' && (isStaff() || (clubish() && resource.data.clubId == myClub()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mensajes', 'ultimo', 'avisoFed', 'estado', 'leidoClub', 'cerradoPor', 'cerradoEn'])
+        && request.resource.data.estado in ['pendiente', 'cerrada']));
+    }
+
+    // ---------- Cesión de material ----------
+    match /cesiones/{id} {
+      allow read: if isStaff() || (clubish() && resource.data.clubId == myClub());
+      allow create: if clubish() && request.resource.data.clubId == myClub()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.estado == 'pendiente'
+        && request.resource.data.items is map;
+      // La entidad solo firma el contrato cuando está listo
+      allow update: if isStaff() || (clubish() && resource.data.clubId == myClub()
+        && resource.data.estado == 'firma' && request.resource.data.estado == 'firmada'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'rep', 'contratoPdfId', 'avisoFed', 'avisoClub']));
+    }
+    // Unidades ocupadas (sin datos de la entidad): la ve toda la Intranet; la escribe la federación
+    match /cesionOcupacion/{id} {
+      allow read: if isPrivate();
+      allow write: if isStaff();
+    }
+
+    // ---------- Waterpolo (lo escribe el Apps Script) y resultados en directo ----------
+    match /waterpolo/{doc} {
+      allow read: if verified();
+      allow write: if false;
+    }
+    match /directos/{id} {
+      allow read: if verified();
+      allow write: if isStaff();
     }
   }
 }

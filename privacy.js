@@ -6,7 +6,7 @@
 //  pedirá a cada persona usuaria que lo acepte de nuevo.
 // =====================================================================
 
-export const POLICY_VERSION = '2026-12-15.1';
+export const POLICY_VERSION = '2026-12-16.2';
 
 const ORG = {
   eu: 'Gipuzkoako Igeriketa Federazioa',
@@ -66,10 +66,12 @@ export const POLICY = {
     <li>Identifikazio- eta harreman-datuak: izena, abizenak, posta elektronikoa eta telefonoa.</li>
     <li>Google-rekin sartzen bazara, Google-k zure izena, posta eta argazkia ematen dizkigu; izena eta posta bakarrik gordetzen ditugu.</li>
     <li>Federazio-datuak: Intranetera sartzeko eskaera (kolektiboa eta kluba) eta GIFek esleitutako rola (erabiltzailea, kluba, teknikaria, zuzendaritzako kidea, epaile taldea, GITZeko kirolaria, GIFeko langilea) eta kluba edo erakundea.</li>
-    <li>Datu teknikoak: erabiltzaile-identifikatzailea, alta-data, azken sarbidea, hizkuntza eta baimenaren data eta bertsioa.</li>
+    <li>Datu teknikoak: erabiltzaile-identifikatzailea, alta-data, azken sarbidea, hizkuntza, gailuaren ordu-eremua (oroigarriak eta txostenak zure tokiko orduan bidaltzeko) eta baimenaren data eta bertsioa.</li>
     <li>Aukerakoak: profileko irudia (argazki txikitua edo ikonoa), abisuen hobespenak eta, jakinarazpenak aktibatzen badituzu, gailuaren jakinarazpen-kodea.</li>
     <li>Federazioari bidaltzen dizkiozun mezuak: mota (galdera, zalantza, kontsulta, iradokizuna, erreklamazioa), testua eta erantsitako audio, argazki edo bideoak, eta federazioaren erantzuna.</li>
-    <li>Epaile taldea bakarrik: gastuen likidazioak (NANa, banku-kontua, joan-etorrien herriak eta km, zenbatekoak, egiaztagiriak eta sinadura duen PDFa). NANa eta kontua hurrengo likidaziorako gorde daitezke, zuk hala aukeratzen baduzu.</li>
+    <li>Epaile taldea, zuzendaritzako kideak eta GIFeko langileak: gastuen likidazioak (NANa, banku-kontua, joan-etorrien herriak eta km, zenbatekoak, egiaztagiriak eta sinadura duen PDFa). NANa eta kontua hurrengo likidaziorako gorde daitezke, zuk hala aukeratzen baduzu.</li>
+    <li>Klubak eta teknikariak: federazioari egindako eskaerak (arrazoia, txapelketa, mezuak eta eranskinak, klubeko kontu guztiek ikusten dituztenak) eta materialaren lagapenak (erakundearen datu fiskalak, ekitaldia, materiala, kontratua, ordezkariaren izena, NANa, kargua eta sinadura, eta entrega- eta itzultze-akten argazkiak).</li>
+    <li>GITZeko kirolariak, berariazko baimenarekin: sexua, egun mota (entrenamendua, txapelketa edo atsedena), nekea eta aldartea entrenamenduaren aurretik eta ondoren, sumatutako esfortzua (0-10) eta iraupena, errepikapen maximoak (RM) eta, emakumeen kasuan, hilekoaren egutegia. Osasun-datuak dira (DBEO, 9. art.).</li>
   </ul>
   <p>Ez dugu kokapena edo kontaktuak erabiltzen. Kamera, mikrofonoa edo fitxategiak zuk zerbait bidaltzen duzunean bakarrik erabiltzen dira (profileko irudia, federazioarentzako mezua edo likidazioaren egiaztagiriak), eta bidaltzen duzuna bakarrik gordetzen da. Distantziak kalkulatzeko herrien izenak Google Maps-era bidaltzen dira (ez zure izena).</p>
   <h3>3. Zertarako?</h3>
@@ -79,17 +81,19 @@ export const POLICY = {
     <li>Zurekin harremanetan jartzeko (posta edo telefonoa) zure kontuari edo Intranetari buruz.</li>
     <li>Federazioaren jakinarazpenak aplikazioaren barruan bidaltzeko eta horien abisua gailuko jakinarazpen gisa bidaltzeko (zuk aktibatzen badituzu) eta, Intranetera sarbidea baduzu, posta elektronikoz ere. Abisuak edozein unetan desaktiba ditzakezu <em>Nire profila eta datuak</em> atalean.</li>
     <li>Federazioari bidaltzen dizkiozun mezuak kudeatu eta erantzuteko, eta erantzunaren abisua mugikorrean eta posta elektronikoz bidaltzeko.</li>
-    <li>Epaile taldearen gastuen likidazioak tramitatu, berrikusi eta ordaintzeko (PDFa info@gif.eus helbidera bidaltzen da eta federazioaren kontabilitateko Drive karpetan gordetzen da).</li>
+    <li>Gastuen likidazioak tramitatu, berrikusi eta ordaintzeko (PDFa info@gif.eus helbidera bidaltzen da eta federazioaren kontabilitateko Drive karpetan gordetzen da).</li>
+    <li>Kluben eskaerak kudeatu eta erantzuteko, eta materialaren lagapenak kudeatzeko (kontratua, proforma eta aktak kontabilitateko Drive karpetan gordetzen dira).</li>
+    <li>GITZ: kirolari bakoitzaren jarraipen teknikoa egiteko eta entrenamenduak egokitzeko. Datuak kirolariak berak, GITZeko kudeaketa duten GIFeko langileek eta administratzaileak bakarrik ikusten dituzte. Posta bidezko txostenek ez dute osasun-daturik.</li>
   </ul>
   <p>Ez da profilik egiten eta ez da erabaki automatizaturik hartzen.</p>
   <h3>4. Legitimazioa</h3>
-  <p>Zure baimena (DBEO, 6.1.a art.). Intranetari dagokionez, klub edo estamentu bateko kide gisa federazioarekin duzun harremana ere bai. Baimena edozein unetan kendu dezakezu kontua ezabatuz. Likidazioak: epaile taldearekin dagoen harremana betetzea eta lege-betebeharrak (kontabilitatea eta zergak) (DBEO, 6.1.b eta 6.1.c art.).</p>
+  <p>Zure baimena (DBEO, 6.1.a art.). Intranetari dagokionez, klub edo estamentu bateko kide gisa federazioarekin duzun harremana ere bai. Baimena edozein unetan kendu dezakezu kontua ezabatuz. Likidazioak eta lagapenak: harremana edo kontratua betetzea eta lege-betebeharrak (kontabilitatea eta zergak) (DBEO, 6.1.b eta 6.1.c art.). GITZeko osasun-datuak: zure berariazko baimena (DBEO, 9.2.a art.), edozein unetan kendu dezakezuna; kenduz gero, GITZeko rola kentzen da eta datu horiek ezabatzen dira.</p>
   <h3>5. Adingabeak</h3>
-  <p>14 urtetik beherakoek gurasoen edo legezko tutoreen baimena behar dute (3/2018 LO, 7. art.).</p>
+  <p>14 urtetik beherakoek gurasoen edo legezko tutoreen baimena behar dute (3/2018 LO, 7. art.). 14 urtetik beherakoek ezin dute GITZeko osasun-datuen baimena eman aplikazioan.</p>
   <h3>6. Hartzaileak eta nazioarteko transferentziak</h3>
   <p>Ez zaizkio inori lagako, legezko betebeharrik ez badago. Tratamendu-eragile gisa Google Ireland Ltd.-ren Firebase zerbitzua (jakinarazpenetarako Firebase Cloud Messaging barne) eta Google Workspace (abisu-mezuak bidaltzeko eta salaketa kanalaren inprimakia, Google Forms) erabiltzen ditugu; datuak Europar Batasuneko zerbitzarietan gordetzen dira. Google LLC-ra (AEB) transferentziarik egonez gero, EB-AEB Datu Pribatutasun Esparruaren eta Europako Batzordearen klausula kontraktual estandarren babesean egingo dira.</p>
   <h3>7. Zenbat denbora?</h3>
-  <p>Kontua mantentzen duzun bitartean. Ezabatzen duzunean, zure datuak aplikaziotik berehala ezabatzen dira. Salbuespena: gastuen likidazioak eta haien egiaztagiriak legeak eskatzen duen denboran gordetzen dira (kontabilitate- eta zerga-betebeharrak, gutxienez 6 urte). Federazioarekiko mezuak eta haien eranskinak kontua mantentzen duzun bitartean.</p>
+  <p>Kontua mantentzen duzun bitartean. Ezabatzen duzunean, zure datuak aplikaziotik berehala ezabatzen dira. Salbuespena: gastuen likidazioak eta haien egiaztagiriak legeak eskatzen duen denboran gordetzen dira (kontabilitate- eta zerga-betebeharrak, gutxienez 6 urte). Federazioarekiko mezuak eta haien eranskinak kontua mantentzen duzun bitartean. Lagapen-kontratuak eta aktak: lege-epean (gutxienez 6 urte). GITZeko datuak: GITZeko kirolari zaren bitartean eta gehienez 2 denboraldi gehiago.</p>
   <h3>8. Zure eskubideak</h3>
   <p>Sarbidea, zuzenketa, ezabaketa, aurkaratzea, mugaketa eta eramangarritasuna. Aplikaziotik bertatik egin dezakezu (<em>Nire profila eta datuak</em>) edo ${ORG.mail} helbidera idatziz. Erreklamazioa ere aurkez dezakezu Datuak Babesteko Espainiako Agentzian (www.aepd.es).</p>
   <h3>9. Gailuan gordetako informazioa</h3>
@@ -107,10 +111,12 @@ export const POLICY = {
     <li>Datos identificativos y de contacto: nombre, apellidos, correo electrónico y teléfono.</li>
     <li>Si entras con Google, Google nos facilita tu nombre, correo y foto; solo guardamos el nombre y el correo.</li>
     <li>Datos federativos: la solicitud de acceso a la Intranet (colectivo y club) y el rol que te asigna la GIF (persona usuaria, club, personal técnico, equipo directivo, equipo arbitral, deportista CTGN, personal GIF) y tu club o entidad.</li>
-    <li>Datos técnicos: identificador de la cuenta, fecha de alta, último acceso, idioma y fecha y versión del consentimiento.</li>
+    <li>Datos técnicos: identificador de la cuenta, fecha de alta, último acceso, idioma, zona horaria del dispositivo (para enviar recordatorios e informes a tu hora local) y fecha y versión del consentimiento.</li>
     <li>Opcionales: imagen de perfil (foto reducida o icono), preferencias de avisos y, si activas las notificaciones, el código de notificaciones de tu dispositivo.</li>
     <li>Los mensajes que envías a la federación: tipo (pregunta, duda, consulta, sugerencia, reclamación), texto y los audios, fotos o vídeos que adjuntes, y la respuesta de la federación.</li>
-    <li>Solo equipo arbitral: las liquidaciones de gastos (DNI, cuenta bancaria, localidades y km de los desplazamientos, importes, justificantes y el PDF con tu firma). El DNI y la cuenta pueden guardarse para la próxima liquidación si tú lo eliges.</li>
+    <li>Equipo arbitral, directivos/as y personal GIF: las liquidaciones de gastos (DNI, cuenta bancaria, localidades y km de los desplazamientos, importes, justificantes y el PDF con tu firma). El DNI y la cuenta pueden guardarse para la próxima liquidación si tú lo eliges.</li>
+    <li>Clubes y personal técnico: las solicitudes a la federación (motivo, competición, mensajes y adjuntos, que ven todas las cuentas del club) y las cesiones de material (datos fiscales de la entidad, evento, material, contrato, nombre, DNI, cargo y firma de quien la representa, y fotos de las actas de entrega y devolución).</li>
+    <li>Deportistas del CTGN, con consentimiento explícito: sexo, tipo de día (entrenamiento, competición o descanso), cansancio y estado de ánimo antes y después del entrenamiento, esfuerzo percibido (0-10) y duración, repeticiones máximas (RM) y, en el caso de las mujeres, el calendario menstrual. Son datos de salud (art. 9 RGPD).</li>
   </ul>
   <p>No utilizamos tu ubicación ni tus contactos. La cámara, el micrófono o tus archivos solo se usan cuando tú envías algo (imagen de perfil, mensaje a la federación o justificantes de una liquidación), y solo se guarda lo que envías. Para calcular distancias se envían a Google Maps los nombres de las localidades (no tu nombre).</p>
   <h3>3. ¿Para qué?</h3>
@@ -120,17 +126,19 @@ export const POLICY = {
     <li>Contactar contigo (correo o teléfono) sobre tu cuenta o tu acceso a la Intranet.</li>
     <li>Enviarte comunicaciones de la federación dentro de la app y avisarte de ellas con una notificación en tu dispositivo (si la activas) y, si tienes acceso a la Intranet, también por correo electrónico. Puedes desactivar los avisos en cualquier momento en <em>Mi perfil y mis datos</em>.</li>
     <li>Gestionar y contestar los mensajes que envías a la federación, y avisarte de la respuesta en el móvil y por correo electrónico.</li>
-    <li>Tramitar, revisar y pagar las liquidaciones de gastos del equipo arbitral (el PDF se envía a info@gif.eus y se guarda en la carpeta de contabilidad de la federación en Drive).</li>
+    <li>Tramitar, revisar y pagar las liquidaciones de gastos (el PDF se envía a info@gif.eus y se guarda en la carpeta de contabilidad de la federación en Drive).</li>
+    <li>Gestionar y contestar las solicitudes de los clubes, y gestionar las cesiones de material (el contrato, la proforma y las actas se guardan en la carpeta de contabilidad de Drive).</li>
+    <li>CTGN: hacer el seguimiento técnico de cada deportista y ajustar los entrenamientos. Los datos solo los ven la propia persona, el personal GIF con gestión del CTGN y el administrador/a. Los informes por correo no incluyen datos de salud.</li>
   </ul>
   <p>No se elaboran perfiles ni se toman decisiones automatizadas.</p>
   <h3>4. Legitimación</h3>
-  <p>Tu consentimiento (art. 6.1.a RGPD). En lo relativo a la Intranet, también tu relación con la federación como miembro de un club o estamento. Puedes retirar el consentimiento en cualquier momento eliminando tu cuenta. Liquidaciones: la ejecución de la relación con el equipo arbitral y las obligaciones legales contables y fiscales (art. 6.1.b y 6.1.c RGPD).</p>
+  <p>Tu consentimiento (art. 6.1.a RGPD). En lo relativo a la Intranet, también tu relación con la federación como miembro de un club o estamento. Puedes retirar el consentimiento en cualquier momento eliminando tu cuenta. Liquidaciones y cesiones: la ejecución de la relación o del contrato y las obligaciones legales contables y fiscales (art. 6.1.b y 6.1.c RGPD). Datos de salud del CTGN: tu consentimiento explícito (art. 9.2.a RGPD), que puedes retirar cuando quieras; si lo retiras, se quita el rol CTGN y se borran esos datos.</p>
   <h3>5. Menores</h3>
-  <p>Las personas menores de 14 años necesitan el consentimiento de su padre, madre o tutor/a legal (art. 7 LO 3/2018).</p>
+  <p>Las personas menores de 14 años necesitan el consentimiento de su padre, madre o tutor/a legal (art. 7 LO 3/2018). Las personas menores de 14 años no pueden dar en la app el consentimiento de datos de salud del CTGN.</p>
   <h3>6. Destinatarios y transferencias internacionales</h3>
   <p>No se ceden datos a terceros salvo obligación legal. Como encargados del tratamiento utilizamos Firebase, de Google Ireland Ltd. (incluido Firebase Cloud Messaging para las notificaciones), y Google Workspace (para enviar los correos de aviso y para el formulario del canal de denuncias, Google Forms); los datos se alojan en servidores de la Unión Europea. Si hubiera transferencias a Google LLC (EE. UU.), se realizarían al amparo del Marco de Privacidad de Datos UE-EE. UU. y de las cláusulas contractuales tipo de la Comisión Europea.</p>
   <h3>7. ¿Cuánto tiempo?</h3>
-  <p>Mientras mantengas tu cuenta. Al eliminarla, tus datos se borran de la app de forma inmediata. Excepción: las liquidaciones de gastos y sus justificantes se conservan durante el plazo legal (obligaciones contables y fiscales, mínimo 6 años). Los mensajes con la federación y sus adjuntos, mientras mantengas tu cuenta.</p>
+  <p>Mientras mantengas tu cuenta. Al eliminarla, tus datos se borran de la app de forma inmediata. Excepción: las liquidaciones de gastos y sus justificantes se conservan durante el plazo legal (obligaciones contables y fiscales, mínimo 6 años). Los mensajes con la federación y sus adjuntos, mientras mantengas tu cuenta. Contratos de cesión y actas: el plazo legal (mínimo 6 años). Datos del CTGN: mientras seas deportista del CTGN y como máximo 2 temporadas más.</p>
   <h3>8. Tus derechos</h3>
   <p>Acceso, rectificación, supresión, oposición, limitación y portabilidad. Puedes ejercerlos desde la propia app (<em>Mi perfil y mis datos</em>) o escribiendo a ${ORG.mail}. También puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).</p>
   <h3>9. Información guardada en tu dispositivo</h3>

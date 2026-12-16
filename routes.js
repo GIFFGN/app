@@ -26,7 +26,6 @@ const TREE = [
       { id: 'nat-circulares', eu: 'zirkularrak', es: 'circulares', t: { eu: 'Zirkularrak', es: 'Circulares' } },
       { id: 'nat-records', eu: 'errekorrak', es: 'records', t: { eu: 'Errekorrak', es: 'Récords' } },
       { id: 'nat-resultados', eu: 'zuzeneko-emaitzak', es: 'resultados-en-directo', t: { eu: 'Zuzeneko emaitzak', es: 'Resultados en directo' } },
-      { id: 'nat-normativas', eu: 'epaileen-arautegiak', es: 'normativas-arbitrales', t: { eu: 'Epaile estamentua: arautegiak', es: 'Estamento arbitral: normativas' } },
     ] },
     { id: 'artistica', eu: 'igeriketa-artistikoa', es: 'natacion-artistica', t: { eu: 'Igeriketa artistikoa', es: 'Natación artística' }, children: [
       { id: 'art-liga', eu: 'figuren-liga-eskolarra', es: 'liga-escolar-de-figuras', t: { eu: 'Gipuzkoako figuren liga eskolarra', es: 'Liga escolar de figuras de Gipuzkoa' } },
@@ -34,6 +33,7 @@ const TREE = [
     { id: 'waterpolo', eu: 'ur-poloa', es: 'waterpolo', t: { eu: 'Ur poloa', es: 'Waterpolo' }, children: [
       { id: 'wp-calendario', eu: 'egutegia', es: 'calendario', t: { eu: 'Egutegia', es: 'Calendario' } },
       { id: 'wp-liga', eu: 'eskolarteko-liga', es: 'liga-escolar', t: { eu: 'Gipuzkoako eskolarteko liga', es: 'Liga escolar gipuzkoana' } },
+      { id: 'wp-resultados', eu: 'emaitzak', es: 'resultados', t: { eu: 'Emaitzak · Gipuzkoako eskola liga', es: 'Resultados · Liga escolar gipuzkoana' } },
     ] },
     { id: 'salvamento', eu: 'salbamendua-eta-sorospena', es: 'salvamento-y-socorrismo', t: { eu: 'Salbamendua eta sorospena', es: 'Salvamento y socorrismo' } },
     { id: 'gala', eu: 'gala', es: 'gala', t: { eu: 'Gala', es: 'Gala' } },
@@ -59,6 +59,11 @@ const TREE = [
   // v11: comunicación con la federación (todas las personas) y liquidaciones (equipo arbitral)
   { id: 'consultas', eu: 'federazioarekin-harremana', es: 'comunicacion-con-la-federacion', t: { eu: 'Federazioarekin harremana', es: 'Comunicación con la federación' }, hidden: true, sub: true },
   { id: 'liquidaciones', eu: 'likidazioak', es: 'liquidaciones', t: { eu: 'Likidazioak', es: 'Liquidaciones' }, hidden: true, access: 'private', sub: true },
+  // v12
+  { id: 'ctgn', eu: 'gitz', es: 'ctgn', t: { eu: 'GITZ · Gipuzkoako Igeriketa Teknifikazio Zentroa', es: 'CTGN · Centro de Tecnificación Guipuzcoana de Natación' }, hidden: true, access: 'ctgn', sub: true },
+  { id: 'casos', eu: 'eskaerak', es: 'solicitudes', t: { eu: 'Eskaerak federazioari', es: 'Solicitudes a la federación' }, hidden: true, access: 'private', sub: true },
+  { id: 'cesiones', eu: 'materialaren-lagapena', es: 'cesion-de-material', t: { eu: 'Materialaren lagapena', es: 'Cesión de material' }, hidden: true, access: 'private', sub: true },
+  { id: 'directos', eu: 'zuzenekoak', es: 'directos', t: { eu: 'Zuzeneko emaitzak argitaratu', es: 'Publicar resultados en directo' }, hidden: true, access: 'staff' },
 ];
 
 // ---------------------------------------------------------------------
