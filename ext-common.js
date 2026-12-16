@@ -56,3 +56,27 @@ export function wrap(font, text, size, width) {
   }
   return out;
 }
+
+/**
+ * v14 · Traducción automática (euskera ⇄ castellano) con Apps Script (LanguageApp).
+ * obj: datos del formulario · pares: [['titulo_eu', 'titulo_es'], …]
+ * Si en un par solo hay texto en un idioma, rellena el otro con una traducción literal.
+ * Si la traducción falla, deja el mismo texto en los dos idiomas (no se pierde nada).
+ */
+export async function traducirPares(api, obj, pares) {
+  const tareas = [];
+  for (const [eu, es] of pares) {
+    const a = String(obj[eu] || '').trim(); const b = String(obj[es] || '').trim();
+    if (a && !b) tareas.push({ de: 'eu', a: 'es', texto: a, campo: es });
+    else if (b && !a) tareas.push({ de: 'es', a: 'eu', texto: b, campo: eu });
+  }
+  if (!tareas.length) return { obj, traducidos: 0 };
+  for (const de of ['eu', 'es']) {
+    const lote = tareas.filter((t) => t.de === de); if (!lote.length) continue;
+    try {
+      const r = await api.callScript('traducir', { de, a: de === 'eu' ? 'es' : 'eu', textos: lote.map((t) => t.texto) });
+      lote.forEach((t, i) => { obj[t.campo] = (r.textos && r.textos[i]) || t.texto; });
+    } catch (e) { console.warn('Traducción', e); lote.forEach((t) => { obj[t.campo] = t.texto; }); }
+  }
+  return { obj, traducidos: tareas.length };
+}

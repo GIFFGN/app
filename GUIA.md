@@ -1,4 +1,4 @@
-# App GIF-FGN · Guía de puesta en marcha (versión 13)
+# App GIF-FGN · Guía de puesta en marcha (versión 14)
 
 Esta guía te lleva desde los archivos hasta tener la app funcionando en tu móvil.
 Tiempo aproximado: 30–45 minutos. Todo es gratuito.
@@ -258,3 +258,17 @@ No está en GitHub. Se sube desde la app: Intranet › Cesión de material › F
 
 ### Pasos para instalar la v13
 Los mismos que la v12, con los archivos v13: `Codigo-v13.gs` (ejecutar `migrarV12` e `instalar`, y nueva versión de la implementación web), `firestore-reglas-v13.txt` y todos los archivos de `app-gif-v13.zip`.
+
+## Novedades v14 (16/12/2026)
+
+- **Waterpolo › Resultados:** diseño nuevo (podio, una tarjeta por equipo con detalle al tocar, pestaña de partidos con los 6 tiempos). Se quita la página vacía «Liga escolar gipuzkoana».
+- **Secciones vacías** (Gala, Salvamento y socorrismo, Natación artística): «La información se publicará en breve».
+- **Protocolos y Estatutos** sin documento incrustado: texto explicativo + botones Abrir y Descargar.
+- **Intranet = secciones del inicio:** la zona CTGN es la propia sección CTGN (con Gestiones y Documentación dentro); el resto de zonas, con sus Gestiones y su Documentación.
+- **CTGN · plan semanal interactivo:** cuadrícula de días × mañana/tarde; se arrastran bloques (Agua azul, Gimnasio rojo, Nada gris, Competición dorado y los que cree el entrenador/a) con hora de inicio y final; se pueden cambiar o borrar, y el plan publicado de una semana se puede modificar. Las personas deportistas lo ven arriba del todo en el CTGN.
+- **CTGN · publicar:** el texto es opcional; se pueden enviar solo fotos o vídeos.
+- **Fotos de cualquier formato** (JPG, PNG, GIF, WEBP, HEIC…) y mensajes de error claros al subir.
+- **Traducción automática:** comunicaciones, páginas y carpetas se pueden escribir en un solo idioma; el otro se rellena con una traducción literal (Apps Script, acción «traducir»).
+
+### Muy importante al instalar
+En Apps Script, después de pegar el código: **Implementar › Gestionar implementaciones › ✏️ › Versión: Nueva versión › Implementar** (paso 1.6). Sin esto la app no puede subir fotos ni traducir.

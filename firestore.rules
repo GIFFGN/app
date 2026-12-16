@@ -194,6 +194,11 @@ service cloud.firestore {
       allow read: if isStaff();
       allow write: if isAdmin();
     }
+    // v14: tipos de bloque del plan semanal creados por el entrenador/a
+    match /config/bloquesCTGN {
+      allow read: if has('ctgn') || isCTGNMgr();
+      allow write: if isCTGNMgr();
+    }
     match /config/ejerciciosCTGN {
       allow read: if has('ctgn') || isCTGNMgr();
       allow write: if isCTGNMgr();

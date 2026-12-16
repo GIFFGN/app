@@ -30,15 +30,15 @@ const TXT = {
   hours: { eu: 'Astelehenetik-Ostiralera: 09:00-14:00', es: 'Lunes-Viernes: 09:00-14:00' },
 };
 
-/** Visor de un PDF dentro de la página + botones */
-function pdfBlock(doc, L, title) {
-  return `<section class="doc-block">
-    ${title ? `<h3 class="doc-title">${esc(title)}</h3>` : ''}
-    <div class="pdf-frame"><iframe src="${driveView(doc.id)}" title="${esc(title || doc.name)}" loading="lazy" allow="autoplay"></iframe></div>
+/** v14 · Documento SIN visor incrustado: título, explicación y enlaces para abrirlo o descargarlo */
+function pdfBlock(doc, L, title, desc) {
+  return `<section class="card doc-block doc-link">
+    <div class="doc-ic">📄</div>
+    <div class="doc-txt">${title ? `<h3 class="doc-title">${esc(L2(title, L))}</h3>` : ''}${desc ? `<p>${esc(L2(desc, L))}</p>` : ''}
     <div class="doc-actions">
-      <a class="btn small secondary" href="${driveOpen(doc.id)}" target="_blank" rel="noopener">↗ ${TXT.open[L]}</a>
+      <a class="btn small" href="${driveOpen(doc.id)}" target="_blank" rel="noopener">↗ ${L === 'eu' ? 'Ireki dokumentua' : 'Abrir el documento'}</a>
       <a class="btn small secondary" href="${driveDownload(doc.id)}" target="_blank" rel="noopener">⬇ ${TXT.download[L]}</a>
-    </div>
+    </div></div>
   </section>`;
 }
 
@@ -174,7 +174,9 @@ function clubes(L) {
 }
 
 // ---------- 4. Estatutos ----------
-const estatutos = (L) => pdfBlock(DOCS.estatutos, L, '');
+const estatutos = (L) => pdfBlock(DOCS.estatutos, L, { eu: 'Gipuzkoako Igeriketa Federazioaren estatutuak', es: 'Estatutos de la Federación Gipuzkoana de Natación' },
+  { eu: 'Federazioaren arauak: xedea, kideak, organoak (Batzar Nagusia, Zuzendaritza batzordea, lehendakaritza), hauteskundeak eta funtzionamendua. Gipuzkoako Foru Aldundiak onetsiak.',
+    es: 'Normas de la federación: fines, miembros, órganos (Asamblea General, Junta directiva, presidencia), elecciones y funcionamiento. Aprobados por la Diputación Foral de Gipuzkoa.' });
 
 // ---------- 5. Proceso electoral 2025 ----------
 const ELECTORAL = [
@@ -246,8 +248,12 @@ function aquatics(L) {
 
 // ---------- 7. Protocolos y canal de denuncias ----------
 function protocolos(L, hrefDenuncias) {
-  return `${pdfBlock(DOCS.acoso, L, 'PROTOCOLO PARA LA PREVENCIÓN Y ACTUACIÓN FRENTE AL ACOSO SEXUAL Y AL ACOSO POR RAZÓN DE SEXO')}
-    ${pdfBlock(DOCS.infancia, L, 'PROTOCOLO DE PROTECCIÓN DE LA INFANCIA Y ADOLESCENCIA')}
+  return `${pdfBlock(DOCS.acoso, L, 'PROTOCOLO PARA LA PREVENCIÓN Y ACTUACIÓN FRENTE AL ACOSO SEXUAL Y AL ACOSO POR RAZÓN DE SEXO',
+    { eu: 'Federazioan sexu-jazarpena eta sexuagatiko jazarpena prebenitzeko eta gertatuz gero nola jokatu azaltzen du: zer den jazarpena, nori jakinarazi eta prozedura.',
+      es: 'Explica cómo prevenir el acoso sexual y por razón de sexo en la federación y cómo actuar si ocurre: qué es acoso, a quién comunicarlo y el procedimiento a seguir.' })}
+    ${pdfBlock(DOCS.infancia, L, 'PROTOCOLO DE PROTECCIÓN DE LA INFANCIA Y ADOLESCENCIA',
+    { eu: 'Adingabeak babesteko neurriak federazioaren jardueretan: jokabide-arauak, arriskuak antzematea eta kasuak jakinarazteko bidea.',
+      es: 'Medidas para proteger a niñas, niños y adolescentes en las actividades de la federación: normas de conducta, detección de riesgos y cómo comunicar un caso.' })}
     <a class="btn big-btn" href="${hrefDenuncias}">${L === 'eu' ? 'SALAKETA KANALA' : 'CANAL DE DENUNCIAS'}</a>`;
 }
 const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdMakMGxXfs5lryatkBGVIWQhqTAo3DnuLiOEcc2zgauvbynQ/viewform';

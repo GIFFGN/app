@@ -38,6 +38,12 @@ function finde(dom) {
   if (L === 'es') return s.getMonth() === d.getMonth() ? `Fin de semana del ${s.getDate()} y ${d.getDate()} de ${M.es[d.getMonth()]}` : `Fin de semana del ${s.getDate()} de ${M.es[s.getMonth()]} y ${d.getDate()} de ${M.es[d.getMonth()]}`;
   return s.getMonth() === d.getMonth() ? `${M.eu[d.getMonth()]} ${s.getDate()} eta ${d.getDate()}ko asteburua` : `${M.eu[s.getMonth()]} ${s.getDate()} eta ${M.eu[d.getMonth()]} ${d.getDate()}ko asteburua`;
 }
+// v14: escudos de los clubes (Lautada no tiene en la app: iniciales)
+const ESCUDO = { 'WP Donostia Txuria': 'club-waterpolo-donostia.webp', 'WP Donostia Urdina': 'club-waterpolo-donostia.webp', 'C.N. Easwim': 'club-easwim.webp', 'Urbat IKE': 'club-urbat.webp', 'Urgara Txingudi': 'club-urgara-txingudi.webp' };
+const COLOR_EQ = { 'WP Donostia Txuria': '#1b4f8a', 'WP Donostia Urdina': '#0a7fc1', 'C.N. Easwim': '#3cbcb4', Lautada: '#7b4fb3', 'Urgara Txingudi': '#d9534f', 'Urbat IKE': '#e08a1e' };
+const iniciales = (n) => n.replace(/^(WP|C\.N\.)\s*/, '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+function escudo(eq, cls = '') { const f = ESCUDO[eq];
+  return f ? `<span class="wp-esc img ${cls}"><img src="${f}" alt="" loading="lazy"></span>` : `<span class="wp-esc ${cls}" style="background:${COLOR_EQ[eq] || '#5f6b7a'}">${iniciales(eq)}</span>`; }
 const fechaLarga = (iso) => { const d = new Date(iso + 'T12:00'); return X.C.S.lang === 'es' ? `${d.getDate()} de ${M.es[d.getMonth()]} de ${d.getFullYear()}` : `${d.getFullYear()}ko ${M.eu[d.getMonth()]} ${d.getDate()}`; };
 
 // ---------- Cálculo de un partido a partir del acta ----------
@@ -90,16 +96,39 @@ export async function viewWaterpolo(view, alive, mode) {
       ${EXTRA.map((e) => `<section class="card wp-j"><div class="wp-jh"><b>${esc(e[X.C.S.lang])}</b><small>${esc(finde(e.domingo))}</small></div></section>`).join('')}
       <p class="fine">${tx('Iturria: liga eskolarreko egutegia (PDF).', 'Fuente: calendario de la liga escolar (PDF).')} <a href="${C.href('wp-resultados', X.C.S.lang)}">${tx('Ikusi emaitzak eta sailkapena', 'Ver resultados y clasificación')} ›</a></p>`;
   } else {
+    // v14 · diseño visual aprobado: pestañas Clasificación / Partidos, podio, tarjetas por equipo
     const cl = clasificacion(partidos);
+    const tab = (C.S.wpTab ||= 'cla');
     const jugadas = WP_CAL.map((j) => ({ ...j, ps: j.partidos.map((p) => ({ ...p, jornada: j.jornada })).filter((p) => byKey[key(p.jornada, p.local, p.visitante)] && show(p)) })).filter((j) => j.ps.length).reverse();
-    view.innerHTML = C.header(id) + `<section class="card"><h3>🏆 ${tx('Sailkapena', 'Clasificación')}</h3><div class="table-wrap"><table class="wp-tab"><thead><tr><th>#</th><th>${tx('Taldea', 'Equipo')}</th><th>${tx('Pt', 'Pts')}</th><th>PJ</th><th>${tx('Ira', 'PG')}</th><th>${tx('Gal', 'PP')}</th><th title="${tx('Tantoak', 'Tantos')}">T</th><th title="${tx('Golak', 'Goles')}">G</th></tr></thead>
-      <tbody>${cl.map((r, i) => `<tr class="${st.team === r.equipo ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.equipo)}</td><td><b>${r.pts}</b></td><td>${r.pj}</td><td>${r.pg}</td><td>${r.pp}</td><td>${r.tf}-${r.tc}</td><td>${r.gf}-${r.gc}</td></tr>`).join('')}</tbody></table></div>
-      <p class="fine">${tx('Irabazleak 2 puntu, galtzaileak 1. Denbora bakoitza irabazteak tanto bat ematen du (berdinketan, bana).', 'Ganador/a 2 puntos, perdedor/a 1. Cada tiempo ganado da un tanto (en empate, uno a cada equipo).')}</p></section>
-      ${filt}
-      ${jugadas.length ? jugadas.map((j) => `<section class="card wp-j"><div class="wp-jh"><b>${j.jornada}. ${tx('jardunaldia', 'jornada')}</b></div>
-        ${j.ps.map((p) => `<div class="wp-match"><span class="wp-l">${esc(p.local)}</span><span class="wp-vs">${marcador(p)}</span><span class="wp-v">${esc(p.visitante)}</span></div>`).join('')}</section>`).join('')
-        : notice(tx('Oraindik ez dago emaitzarik.', 'Todavía no hay resultados.'))}
+    const forma = (eq) => { const out = []; WP_CAL.forEach((j) => j.partidos.forEach((p) => { const r = byKey[key(j.jornada, p.local, p.visitante)]; if (!r || (p.local !== eq && p.visitante !== eq)) return;
+      const c = calcPartido(r); if (!c.gana) return; out.push((c.gana === 'L') === (p.local === eq) ? 'g' : 'p'); })); return out.slice(-5); };
+    const partidosDe = (eq) => { const out = []; WP_CAL.forEach((j) => j.partidos.forEach((p) => { const r = byKey[key(j.jornada, p.local, p.visitante)]; if (!r || (p.local !== eq && p.visitante !== eq)) return;
+      const c = calcPartido(r); const L = p.local === eq; out.push({ j: j.jornada, rival: L ? p.visitante : p.local, tf: L ? c.tl : c.tv, tc: L ? c.tv : c.tl, gf: L ? c.gl : c.gv, gc: L ? c.gv : c.gl, gana: c.gana && ((c.gana === 'L') === L) }); })); return out; };
+    const dual = (lab, f, c) => `<div class="wp-dual"><div class="lbl"><span>${lab}: <b class="f">${f}</b> ${tx('alde', 'a favor')}</span><span><b class="c">${c}</b> ${tx('kontra', 'en contra')}</span></div><div class="trk"><div class="f" style="width:${f / ((f + c) || 1) * 100}%"></div><div class="c" style="width:${c / ((f + c) || 1) * 100}%"></div></div></div>`;
+    const podio = cl.slice(0, 3);
+    const claHtml = !partidos.length ? notice(tx('Oraindik ez dago emaitzarik. Aktak irakurtzen direnean agertuko da sailkapena.', 'Todavía no hay resultados. La clasificación aparecerá cuando se lean las actas.')) : `
+      <div class="wp-podio">${[1, 0, 2].map((i) => { const e = podio[i]; if (!e) return '<div></div>';
+        return `<div class="pod p${i + 1}">${escudo(e.equipo, 'lg')}<div class="nm">${esc(e.equipo)}</div><div class="pts">${e.pts} ${tx('puntu', 'puntos')}</div><div class="peana">${i + 1}</div></div>`; }).join('')}</div>
+      ${cl.map((e, i) => `<div class="wp-team ${i === 0 ? 'lider' : ''} ${st.team === e.equipo ? 'me' : ''}" data-eq="${i}"><div class="pos">${i + 1}</div>${escudo(e.equipo)}
+        <div><div class="tn">${esc(e.equipo)}</div><div class="forma">${forma(e.equipo).map((x) => `<span class="${x}">${x === 'g' ? tx('I', 'G') : tx('G', 'P')}</span>`).join('') || '<span class="x">–</span>'}</div></div>
+        <div class="ptsbox"><b>${e.pts}</b><small>${tx('PUNTU', 'PUNTOS')}</small></div>
+        <div class="det"><div class="stats"><div><b>${e.pj}</b><small>${tx('Jokatuak', 'Jugados')}</small></div><div><b>${e.pg}</b><small>${tx('Irabaziak', 'Ganados')}</small></div><div><b>${e.pp}</b><small>${tx('Galduak', 'Perdidos')}</small></div></div>
+          ${dual(tx('Tantoak', 'Tantos'), e.tf, e.tc)}${dual(tx('Golak', 'Goles'), e.gf, e.gc)}
+          ${partidosDe(e.equipo).map((p) => `<div class="wp-pr"><span>J${p.j} · ${tx('aurka', 'vs')} ${esc(p.rival)}</span><b class="${p.gana ? 'g' : 'p'}">${p.tf}-${p.tc} <small>(${p.gf}-${p.gc} ${tx('gol', 'goles')})</small></b></div>`).join('')}</div></div>`).join('')}
+      <p class="fine center">${tx('Sakatu talde bat xehetasunak ikusteko. Irabazleak 2 puntu, galtzaileak 1; denbora bakoitza irabazteak tanto bat (berdinketan, bana).', 'Toca un equipo para ver el detalle. Ganador/a 2 puntos, perdedor/a 1; cada tiempo ganado da un tanto (en empate, uno a cada equipo).')}</p>`;
+    const parHtml = `${filt}${jugadas.length ? jugadas.map((j) => `<div class="wp-jor">${j.jornada}. ${tx('jardunaldia', 'jornada')}</div>` + j.ps.map((p) => { const r = byKey[key(p.jornada, p.local, p.visitante)]; const c = calcPartido(r);
+        return `<div class="wp-match2"><div class="mrow"><div class="side ${c.gana === 'L' ? 'win' : ''}">${escudo(p.local, 'sm')}<span>${esc(p.local)}</span></div>
+          <div class="score"><span class="${c.gana === 'L' ? 'w' : ''}">${c.tl}</span><i>–</i><span class="${c.gana === 'V' ? 'w' : ''}">${c.tv}</span></div>
+          <div class="side v ${c.gana === 'V' ? 'win' : ''}">${escudo(p.visitante, 'sm')}<span>${esc(p.visitante)}</span></div></div>
+          ${(r.tiempos || []).length ? `<div class="tiempos">${r.tiempos.map(([a, b2], i) => `<div class="${a !== b2 ? 'w' : ''}" title="${tx('Denbora', 'Tiempo')} ${i + 1}">${a}-${b2}</div>`).join('')}</div>` : ''}
+          <div class="mfoot"><span>📅 ${r.fecha ? esc(fechaLarga(r.fecha)) : ''}</span><span>${tx('Golak', 'Goles')} ${c.gl}-${c.gv}${c.decide === 'goles' ? ' · ' + tx('golek erabaki dute', 'decide el total de goles') : c.decide === 'penaltis' ? ` · ${tx('penaltiak', 'penaltis')} ${r.penaltis.join('-')}` : c.decide === 'pendiente' ? ' · ' + tx('penalti txandak erabakiko du', 'decide la tanda de penaltis') : ''}</span></div></div>`; }).join('')).join('')
+      : notice(tx('Oraindik ez dago emaitzarik.', 'Todavía no hay resultados.'))}`;
+    view.innerHTML = C.header(id) + `<div class="seg"><button data-wt="cla" class="${tab === 'cla' ? 'on' : ''}">🏆 ${tx('Sailkapena', 'Clasificación')}</button><button data-wt="par" class="${tab === 'par' ? 'on' : ''}">🤽 ${tx('Partidak', 'Partidos')}</button></div>
+      ${tab === 'cla' ? claHtml : parHtml}
       ${res?.actualizado ? `<p class="fine">${tx('Azken eguneratzea', 'Última actualización')}: ${C.fmtDate(res.actualizado)}</p>` : ''}`;
+    view.querySelectorAll('[data-wt]').forEach((b) => { b.onclick = () => { C.S.wpTab = b.dataset.wt; viewWaterpolo(view, alive, mode); }; });
+    view.querySelectorAll('.wp-team').forEach((t) => { t.onclick = () => t.classList.toggle('open'); });
+    if (tab === 'cla') return;
   }
   view.querySelector('#wp-team').onchange = (e) => { st.team = e.target.value; viewWaterpolo(view, alive, mode); };
 }

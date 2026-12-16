@@ -7,7 +7,7 @@
 //  entrenamientos (seco/agua), ejercicios, informes y documentos.
 //  Datos de salud (art. 9 RGPD): solo la propia persona, gestión CTGN y admin.
 // =====================================================================
-import { X, tx, esc, back, card, loading, notice, toastErr, isoDay, addDays, dmy, pdfLib, fetchBytes, pdfSafe, wrap, es } from './ext-common.js';
+import { X, tx, esc, back, card, loading, notice, toastErr, isoDay, addDays, dmy, pdfLib, fetchBytes, pdfSafe, wrap, es, modal, traducirPares } from './ext-common.js';
 import { prepareFile, upload, openPrivate } from './gestiones.js';
 import { wolfSvg } from './v12.js';
 
@@ -55,19 +55,29 @@ export async function viewCTGN(view, alive, extra) {
 
 function home(view, alive, mgr, ath) {
   const C = X.C; const fem = C.S.profile.sexo === 'F';
+  // v14: la zona CTGN reúne todo: lo del deportista, la gestión, Gestiones y Documentación
   view.innerHTML = `<div class="ctgn-head">${wolfSvg(C.S.lang)}<div><h1>${tx('GITZ', 'CTGN')}</h1><p class="fine">${tx('Gipuzkoako Igeriketa Teknifikazio Zentroa', 'Centro de Tecnificación Guipuzcoana de Natación')}</p></div></div>
-    ${ath ? `<div class="mi-list">${card(h('bienestar'), '😊', tx('Nire ongizatea', 'Mi bienestar'), tx('Nekea eta aldartea, aurretik eta ondoren', 'Cansancio y ánimo, antes y después'), '<span class="mi-badge" id="b-n" hidden>!</span>')}
-      ${card(h('entrenos'), '🏋️', tx('Entrenamenduak', 'Entrenamientos'), tx('Lehorrean eta uretan', 'En seco y en agua'))}
+    ${ath ? `<div id="plan-hoy"></div><div class="mi-list">${card(h('bienestar'), '😊', tx('Nire ongizatea', 'Mi bienestar'), tx('Entrenamendua, txapelketa edo atsedena', 'Entrenamiento, competición o descanso'), '<span class="mi-badge" id="b-n" hidden>!</span>')}
+      ${card(h('entrenos'), '🏋️', tx('Entrenamenduak eta asteko plana', 'Entrenamientos y plan semanal'), tx('Lehorrean eta uretan', 'En seco y en agua'))}
       ${card(h('rm'), '💪', tx('Nire RMak', 'Mis RM'), tx('Errepikapen maximoa (Epley)', 'Repetición máxima (Epley)'))}
       ${fem ? card(h('ciclo'), '🌸', tx('Nire zikloa', 'Mi ciclo'), tx('Hilekoaren egutegia', 'Calendario menstrual')) : ''}
       ${card(h('graficas'), '📈', tx('Nire grafikoak', 'Mis gráficas'), tx('Astea, hilabetea, urtea', 'Semana, mes, año'))}</div>` : ''}
     ${mgr ? `<h2>${tx('Kudeaketa', 'Gestión')}</h2><div class="mi-list">${card(h('deportistas'), '🧑‍🤝‍🧑', tx('Kirolariak', 'Deportistas'), tx('Fitxak, semaforoa eta abisuak', 'Fichas, semáforo y avisos'))}
-      ${card(h('publicar'), '📣', tx('Argitaratu entrenamendua', 'Publicar entrenamiento'), tx('Lehorrean edo uretan', 'En seco o en agua'))}
+      ${card(h('publicar'), '📣', tx('Argitaratu entrenamendua', 'Publicar entrenamiento'), tx('Egunekoa edo asteko plana', 'Diario o plan semanal'))}
       ${card(h('informes'), '📊', tx('Txostenak', 'Informes'), tx('Egunekoa, astekoa, hilekoa, urtekoa', 'Diario, semanal, mensual, anual'))}
-      ${card(h('ejercicios'), '📝', tx('Ariketen zerrenda', 'Lista de ejercicios'), '')}
-      ${card(C.href('intranet', C.S.lang, 'zona/ctgn/docs'), '📚', tx('Dokumentazioa', 'Documentación'), '')}</div>` : ''}`;
+      ${card(h('ejercicios'), '📝', tx('Ariketen zerrenda', 'Lista de ejercicios'), '')}</div>` : ''}
+    <h2>${tx('Kudeaketak eta dokumentazioa', 'Gestiones y documentación')}</h2><div class="mi-list">
+      ${ath && !mgr ? card(C.href('consultas', C.S.lang), '✉️', tx('Kudeaketak', 'Gestiones'), tx('Idatzi federazioari', 'Escribir a la federación')) : ''}
+      ${mgr ? card(C.href('consultas', C.S.lang, 'recibidas/ctgn'), '📥', tx('Kudeaketak', 'Gestiones'), tx('Kirolarien mezuak', 'Mensajes de deportistas')) : ''}
+      ${card(C.href('intranet', C.S.lang, 'zona/ctgn/docs'), '📚', tx('Dokumentazioa', 'Documentación'), tx('GITZeko dokumentuak', 'Documentos del CTGN'))}</div>`;
   if (ath) bienDe(C.S.user.uid).then((l) => { const d = isoDay(); const t = l.filter((x) => x.dia === d);
     if ((!t.length || t.some((x) => x.tipo !== 'descanso' && !x.post)) && alive()) { const b = view.querySelector('#b-n'); if (b) b.hidden = false; } }).catch(() => {});
+  // Plan de esta semana, arriba del todo
+  if (ath) Promise.all([api().colList('ctgnEntrenos', [['semana', '==', lunes(isoDay())]]).catch(() => []), bloquesTipos()]).then(([l, tipos]) => {
+    const p = l.find((x) => x.periodo === 'semanal'); const box = view.querySelector('#plan-hoy');
+    if (!p || !box || !alive()) return;
+    box.innerHTML = `<section class="card"><h3>🗓️ ${tx('Aste honetako plana', 'Plan de esta semana')}</h3>${planGrid(p.bloques || [], tipos, p.semana, false)}<a class="link" href="${h('entrenos/' + p.id)}">${tx('Ikusi xehetasunak', 'Ver detalle')} ›</a></section>`;
+  });
 }
 
 // ---------------------------------------------------------------------
@@ -270,15 +280,18 @@ const DOCS = 'application/pdf,.doc,.docx,.xls,.xlsx,.odt,.ods,application/msword
 async function entrenos(view, alive, id) {
   const C = X.C; view.innerHTML = loading();
   if (id) {
-    const e = await api().colGet('ctgnEntrenos', id).catch(() => null); if (!alive()) return;
+    const [e, tipos] = await Promise.all([api().colGet('ctgnEntrenos', id).catch(() => null), bloquesTipos()]); if (!alive()) return;
     if (!e) { view.innerHTML = notice(C.t('notFound')); return; }
     const ref = { col: 'ctgnEntrenos', id };
-    view.innerHTML = back(h('entrenos')) + `<h1>${e.tipo === 'seco' ? '🏋️ ' + tx('Lehorrean', 'En seco') : '🏊 ' + tx('Uretan', 'En agua')}</h1>
-      <p>${e.periodo === 'semanal' ? `<span class="tipo-tag">${tx('Asteko plana', 'Plan semanal')}</span> ` : ''}<b>${semTxt(e)}</b> · <span class="fine">${esc(e.autor)}</span></p>
+    const sem = e.periodo === 'semanal';
+    view.innerHTML = back(h('entrenos')) + `<h1>${sem ? '🗓️ ' + tx('Asteko plana', 'Plan semanal') : e.tipo === 'seco' ? '🏋️ ' + tx('Lehorrean', 'En seco') : '🏊 ' + tx('Uretan', 'En agua')}</h1>
+      <p><b>${semTxt(e)}</b> · <span class="fine">${esc(e.autor)}</span>${C.isCTGNMgr() && sem ? ` · <a href="${h('publicar')}" data-edit-sem>✏️ ${tx('Aldatu', 'Modificar')}</a>` : ''}</p>
+      ${sem && (e.bloques || []).length ? `<section class="card">${planGrid(e.bloques, tipos, e.semana, false)}</section>` : ''}
       ${e.tipo === 'seco' && (e.ejercicios || []).length ? `<section class="card">${e.ejercicios.map((x, i) => `<div class="ent-ex"><b>${esc(x.e)}</b><span>${x.s} × ${x.r}</span>${x.txt ? `<small>${esc(x.txt)}</small>` : ''}${x.foto ? `<button class="btn small secondary" data-xf="${i}">📷 ${tx('Argazkia', 'Foto')}</button>` : ''}</div>`).join('')}</section>` : ''}
       ${e.texto ? `<section class="card"><p>${esc(e.texto).replace(/\n/g, '<br>')}</p></section>` : ''}
-      ${(e.docs || []).length || (e.fotos || []).length ? `<section class="card">${(e.docs || []).map((f, i) => `<button class="btn small secondary" data-d="${i}">📄 ${esc(f.nombre.slice(0, 28))}</button>`).join('')}${(e.fotos || []).map((f, i) => `<button class="btn small secondary" data-f="${i}">📷 ${i + 1}</button>`).join('')}</section>` : ''}`;
-    view.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => openPrivate(e.fotos[+b.dataset.f].id, ref, 'Foto'); });
+      ${(e.docs || []).length || (e.fotos || []).length ? `<section class="card">${(e.docs || []).map((f, i) => `<button class="btn small secondary" data-d="${i}">📄 ${esc(f.nombre.slice(0, 28))}</button>`).join('')}${(e.fotos || []).map((f, i) => `<button class="btn small secondary" data-f="${i}">${(f.mime || '').startsWith('video/') ? '🎬' : '📷'} ${i + 1}</button>`).join('')}</section>` : ''}`;
+    view.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => openPrivate(e.fotos[+b.dataset.f].id, ref, e.fotos[+b.dataset.f].nombre || 'Foto'); });
+    view.querySelector('[data-edit-sem]')?.addEventListener('click', () => { C.S.pubP = 'semanal'; });
     view.querySelectorAll('[data-d]').forEach((b) => { b.onclick = () => { const f = e.docs[+b.dataset.d]; openPrivate(f.id, ref, f.nombre); }; });
     view.querySelectorAll('[data-xf]').forEach((b) => { b.onclick = () => openPrivate(e.ejercicios[+b.dataset.xf].foto.id, ref, e.ejercicios[+b.dataset.xf].e); });
     return;
@@ -288,88 +301,234 @@ async function entrenos(view, alive, id) {
   const ls = list.filter((e) => (e.periodo || 'diario') === st.p);
   view.innerHTML = back(h('')) + `<h1>🏋️ ${tx('Entrenamenduak', 'Entrenamientos')}</h1>${C.isCTGNMgr() ? `<a class="btn" href="${h('publicar')}">＋ ${tx('Argitaratu', 'Publicar')}</a>` : ''}
     <div class="seg"><button data-p="diario" class="${st.p === 'diario' ? 'on' : ''}">${tx('Egunekoak', 'Diarios')}</button><button data-p="semanal" class="${st.p === 'semanal' ? 'on' : ''}">${tx('Asteko planak', 'Planes semanales')}</button></div>
-    <div class="card">${ls.length ? ls.map((e) => `<a class="msg-row" href="${h('entrenos/' + e.id)}"><span class="msg-t"><span class="tipo-tag">${e.tipo === 'seco' ? tx('Lehorrean', 'Seco') : tx('Uretan', 'Agua')}</span><strong>${semTxt(e)}</strong><small>${esc(e.autor)}${e.tipo === 'seco' && (e.ejercicios || []).length ? ' · ' + e.ejercicios.length + ' ' + tx('ariketa', 'ejercicios') : ''}${(e.docs || []).length ? ' · 📄 ' + e.docs.length : ''}</small></span><span class="mi-go">›</span></a>`).join('') : `<p class="muted">${tx('Oraindik ez dago bat ere.', 'Todavía no hay ninguno.')}</p>`}</div>`;
+    <div class="card">${ls.length ? ls.map((e) => `<a class="msg-row" href="${h('entrenos/' + e.id)}"><span class="msg-t"><span class="tipo-tag">${e.periodo === 'semanal' ? tx('Plana', 'Plan') : e.tipo === 'seco' ? tx('Lehorrean', 'Seco') : tx('Uretan', 'Agua')}</span><strong>${semTxt(e)}</strong><small>${esc(e.autor)}${e.tipo === 'seco' && (e.ejercicios || []).length ? ' · ' + e.ejercicios.length + ' ' + tx('ariketa', 'ejercicios') : ''}${(e.docs || []).length ? ' · 📄 ' + e.docs.length : ''}</small></span><span class="mi-go">›</span></a>`).join('') : `<p class="muted">${tx('Oraindik ez dago bat ere.', 'Todavía no hay ninguno.')}</p>`}</div>`;
   view.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => { st.p = b.dataset.p; entrenos(view, alive); }; });
 }
 async function publicar(view, alive) {
-  const C = X.C; const ejs = await ejercicios(); if (!alive()) return;
+  const C = X.C; const [ejs, tipos] = await Promise.all([ejercicios(), bloquesTipos()]); if (!alive()) return;
   const rows = [{ e: ejs[0], s: 3, r: 10, txt: '', foto: null }]; const fotos = []; const docs = [];
-  let tipo = 'seco'; let periodo = 'diario'; let dia = isoDay(); let texto = '';
-  const fotoBtns = (id, multi) => `<span class="foto-btns"><label class="btn small secondary file-btn">📷 ${tx('Kamera', 'Cámara')}<input type="file" id="${id}-c" accept="image/*" capture="environment" hidden></label>
-    <label class="btn small secondary file-btn">🖼️ ${tx('Galeria', 'Galería')}<input type="file" id="${id}-g" accept="image/*" ${multi ? 'multiple' : ''} hidden></label></span>`;
-  const draw = () => {
+  let tipo = 'seco'; let periodo = (C.S.pubP || 'diario'); let dia = isoDay(); let texto = '';
+  let bloques = []; let planId = null; let planSem = null; const planPrev = { fotos: [], docs: [] };
+  const mediaBtns = (id, multi, video) => `<span class="foto-btns"><label class="btn small secondary file-btn">📷 ${tx('Kamera', 'Cámara')}<input type="file" id="${id}-c" accept="image/*" capture="environment" hidden></label>
+    <label class="btn small secondary file-btn">🖼️ ${tx('Galeria', 'Galería')}<input type="file" id="${id}-g" accept="${video ? 'image/*,video/*' : 'image/*'}" ${multi ? 'multiple' : ''} hidden></label></span>`;
+  /** Carga el plan ya publicado de esa semana (para modificarlo) */
+  const cargarPlan = async () => {
+    const sem = lunes(dia); if (planSem === sem) return; planSem = sem;
+    const l = await api().colList('ctgnEntrenos', [['semana', '==', sem]]).catch(() => []);
+    const p = l.find((x) => x.periodo === 'semanal');
+    planId = p?.id || null; bloques = (p?.bloques || []).map((b) => ({ ...b })); texto = p ? p.texto || '' : texto;
+    planPrev.fotos = p?.fotos || []; planPrev.docs = p?.docs || [];
+  };
+  const draw = async () => {
     const semanal = periodo === 'semanal';
+    if (semanal) await cargarPlan();
+    const ed = semanal ? planEditor(bloques, tipos, lunes(dia)) : null;
     view.innerHTML = back(h('')) + `<h1>📣 ${tx('Argitaratu entrenamendua', 'Publicar entrenamiento')}</h1>
-      <div class="seg"><button data-t="seco" class="${tipo === 'seco' ? 'on' : ''}">🏋️ ${tx('Lehorrean', 'En seco')}</button><button data-t="agua" class="${tipo === 'agua' ? 'on' : ''}">🏊 ${tx('Uretan', 'En agua')}</button></div>
-      <div class="seg"><button data-pp="diario" class="${!semanal ? 'on' : ''}">📅 ${tx('Egunekoa', 'Diario')}</button><button data-pp="semanal" class="${semanal ? 'on' : ''}">🗓️ ${tx('Astekoa', 'Semanal')}</button></div>
+      <div class="seg"><button data-pp="diario" class="${!semanal ? 'on' : ''}">📅 ${tx('Egunekoa', 'Diario')}</button><button data-pp="semanal" class="${semanal ? 'on' : ''}">🗓️ ${tx('Asteko plana', 'Plan semanal')}</button></div>
+      ${!semanal ? `<div class="seg"><button data-t="seco" class="${tipo === 'seco' ? 'on' : ''}">🏋️ ${tx('Lehorrean', 'En seco')}</button><button data-t="agua" class="${tipo === 'agua' ? 'on' : ''}">🏊 ${tx('Uretan', 'En agua')}</button></div>` : ''}
       <form class="card form" id="pf">
-        <label>${semanal ? tx('Asteko edozein egun (astelehenetik igandera hartzen da)', 'Cualquier día de la semana (se toma de lunes a domingo)') : tx('Entrenamenduaren eguna', 'Día del entrenamiento')}<input type="date" name="dia" value="${dia}"></label>
-        ${semanal ? `<p class="fine" id="pf-sem">${tx('Astea', 'Semana')}: ${dmy(lunes(dia))}–${dmy(addDays(lunes(dia), 6))}</p>` : ''}
+        ${semanal ? `<div class="week-nav"><button type="button" class="link" id="wk-p">‹</button><b>${tx('Astea', 'Semana')} ${dmy(lunes(dia))} – ${dmy(addDays(lunes(dia), 6))}</b><button type="button" class="link" id="wk-n">›</button></div>
+          ${planId ? `<p class="notice card">✏️ ${tx('Aste honetako plana dagoeneko argitaratuta dago: hemen alda dezakezu.', 'El plan de esta semana ya está publicado: aquí puedes modificarlo.')}</p>` : ''}
+          <div id="plan-wrap">${ed.html()}</div>`
+        : `<label>${tx('Entrenamenduaren eguna', 'Día del entrenamiento')}<input type="date" name="dia" value="${dia}"></label>`}
         ${tipo === 'seco' && !semanal ? `<div id="rows">${rows.map((r, i) => `<div class="ent-row"><select data-i="${i}" data-k="e">${ejs.map((e) => `<option ${r.e === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
           <input data-i="${i}" data-k="s" type="number" min="1" max="20" value="${r.s}" title="${tx('Serieak', 'Series')}"><span>×</span><input data-i="${i}" data-k="r" type="number" min="1" max="100" value="${r.r}" title="${tx('Errep.', 'Reps')}">
-          <input data-i="${i}" data-k="txt" maxlength="120" placeholder="${tx('Oharra', 'Nota')}" value="${esc(r.txt)}"><button type="button" class="link" data-rm="${i}">✕</button>
-          <span class="ent-foto">${r.foto ? `📷 ${esc(r.foto.name.slice(0, 16))} <button type="button" class="link" data-rf="${i}">✕</button>` : fotoBtns('xf' + i, false)}</span></div>`).join('')}</div>
+          <input data-i="${i}" data-k="txt" maxlength="120" placeholder="${tx('Oharra (aukerakoa)', 'Nota (opcional)')}" value="${esc(r.txt)}"><button type="button" class="link" data-rm="${i}">✕</button>
+          <span class="ent-foto">${r.foto ? `📷 ${esc(r.foto.name.slice(0, 16))} <button type="button" class="link" data-rf="${i}">✕</button>` : mediaBtns('xf' + i, false, false)}</span></div>`).join('')}</div>
           <button type="button" class="btn small secondary" id="add">＋ ${tx('Ariketa', 'Ejercicio')}</button>` : ''}
-        <label>${semanal ? tx('Asteko plana (testua)', 'Plan de la semana (texto)') : tipo === 'seco' ? tx('Ohar orokorrak', 'Notas generales') : tx('Entrenamendua', 'Entrenamiento')}<textarea name="texto" rows="${tipo === 'seco' && !semanal ? 2 : 7}" maxlength="4000">${esc(texto)}</textarea></label>
-        <p class="fine">${tx('Argazkiak (aukerakoa)', 'Fotos (opcional)')}</p>${fotoBtns('pf', true)}
-        <div class="att-list">${fotos.map((f, i) => `<span class="att">📷 ${esc(f.name.slice(0, 18))} <button type="button" data-rph="${i}">✕</button></span>`).join('')}</div>
+        <label>${semanal ? tx('Asteko oharrak (aukerakoa)', 'Notas de la semana (opcional)') : tx('Testua (aukerakoa)', 'Texto (opcional)')}<textarea name="texto" rows="${semanal || tipo === 'seco' ? 3 : 6}" maxlength="4000">${esc(texto)}</textarea></label>
+        <p class="fine">${tx('Argazkiak eta bideoak (aukerakoa)', 'Fotos y vídeos (opcional)')}</p>${mediaBtns('pf', true, true)}
+        <div class="att-list">${planPrev.fotos.length && semanal ? `<span class="att">📎 ${planPrev.fotos.length} ${tx('lehendik', 'ya publicadas')}</span>` : ''}${fotos.map((f, i) => `<span class="att">${f.type.startsWith('video/') ? '🎬' : '📷'} ${esc(f.name.slice(0, 18))} <button type="button" data-rph="${i}">✕</button></span>`).join('')}</div>
         ${semanal ? `<label class="btn small secondary file-btn">📄 ${tx('Dokumentuak (PDF, Word, Excel)', 'Documentos (PDF, Word, Excel)')}<input type="file" id="pf-d" accept="${DOCS}" multiple hidden></label>
-          <div class="att-list">${docs.map((f, i) => `<span class="att">📄 ${esc(f.name.slice(0, 22))} <button type="button" data-rd="${i}">✕</button></span>`).join('')}</div>` : ''}
-        <p class="fine">${tx('Kirolariei mugikorrean abisatuko zaie. PDF kopia bat jasoko duzu posta elektronikoz.', 'Se avisará al móvil a las y los deportistas. Recibirás una copia en PDF por correo.')}</p>
-        <button class="btn" id="pf-b">${tx('Argitaratu', 'Publicar')}</button></form>`;
+          <div class="att-list">${planPrev.docs.length ? `<span class="att">📎 ${planPrev.docs.length} ${tx('lehendik', 'ya publicados')}</span>` : ''}${docs.map((f, i) => `<span class="att">📄 ${esc(f.name.slice(0, 22))} <button type="button" data-rd="${i}">✕</button></span>`).join('')}</div>` : ''}
+        <p class="fine">${planId ? tx('Aldaketak gordetzean ez da berriro abisatzen.', 'Al guardar los cambios no se vuelve a avisar.') : tx('Kirolariei mugikorrean abisatuko zaie. PDF kopia bat jasoko duzu posta elektronikoz.', 'Se avisará al móvil a las y los deportistas. Recibirás una copia en PDF por correo.')}</p>
+        <button class="btn" id="pf-b">${planId ? tx('Gorde aldaketak', 'Guardar cambios') : tx('Argitaratu', 'Publicar')}</button></form>`;
     const f = view.querySelector('#pf');
-    const keep = () => { dia = f.dia.value || dia; texto = f.texto.value; };
+    const keep = () => { if (f.dia) dia = f.dia.value || dia; texto = f.texto.value; };
     view.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { keep(); tipo = b.dataset.t; draw(); }; });
-    view.querySelectorAll('[data-pp]').forEach((b) => { b.onclick = () => { keep(); periodo = b.dataset.pp; draw(); }; });
-    f.dia.onchange = () => { keep(); if (periodo === 'semanal') view.querySelector('#pf-sem').textContent = `${tx('Astea', 'Semana')}: ${dmy(lunes(dia))}–${dmy(addDays(lunes(dia), 6))}`; };
+    view.querySelectorAll('[data-pp]').forEach((b) => { b.onclick = () => { keep(); periodo = b.dataset.pp; C.S.pubP = periodo; draw(); }; });
+    if (semanal) {
+      ed.bind(view);
+      view.querySelector('#wk-p').onclick = () => { keep(); dia = addDays(lunes(dia), -7); texto = ''; draw(); };
+      view.querySelector('#wk-n').onclick = () => { keep(); dia = addDays(lunes(dia), 7); texto = ''; draw(); };
+    }
     view.querySelectorAll('[data-k]').forEach((inp) => { inp.onchange = () => { const r = rows[+inp.dataset.i]; r[inp.dataset.k] = inp.dataset.k === 's' || inp.dataset.k === 'r' ? +inp.value : inp.value; }; });
     view.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => { keep(); rows.splice(+b.dataset.rm, 1); draw(); }; });
     view.querySelectorAll('[data-rf]').forEach((b) => { b.onclick = () => { keep(); rows[+b.dataset.rf].foto = null; draw(); }; });
     view.querySelectorAll('[data-rph]').forEach((b) => { b.onclick = () => { keep(); fotos.splice(+b.dataset.rph, 1); draw(); }; });
     view.querySelectorAll('[data-rd]').forEach((b) => { b.onclick = () => { keep(); docs.splice(+b.dataset.rd, 1); draw(); }; });
     view.querySelector('#add')?.addEventListener('click', () => { keep(); rows.push({ e: ejs[0], s: 3, r: 10, txt: '', foto: null }); draw(); });
-    const addFotos = async (e) => { keep(); for (const x of e.target.files) { try { fotos.push(await prepareFile(x)); } catch (err) { C.toast(err.message, 'error'); } } draw(); };
-    view.querySelector('#pf-c').onchange = addFotos; view.querySelector('#pf-g').onchange = addFotos;
-    rows.forEach((r, i) => { ['c', 'g'].forEach((k) => { const inp = view.querySelector(`#xf${i}-${k}`); if (inp) inp.onchange = async (e) => { keep(); if (e.target.files[0]) r.foto = await prepareFile(e.target.files[0]); draw(); }; }); });
+    const addMedia = async (e) => { keep(); for (const x of e.target.files) { try { fotos.push(await prepareFile(x, { sinLimiteVideo: true })); } catch (err) { C.toast(err.message, 'error'); } } draw(); };
+    view.querySelector('#pf-c').onchange = addMedia; view.querySelector('#pf-g').onchange = addMedia;
+    rows.forEach((r, i) => { ['c', 'g'].forEach((k) => { const inp = view.querySelector(`#xf${i}-${k}`); if (inp) inp.onchange = async (e) => { keep(); try { if (e.target.files[0]) r.foto = await prepareFile(e.target.files[0]); } catch (err) { C.toast(err.message, 'error'); } draw(); }; }); });
     view.querySelector('#pf-d')?.addEventListener('change', (e) => { keep(); for (const x of e.target.files) { if (x.size > 20 * 1024 * 1024) C.toast(tx('Fitxategia handiegia da.', 'El archivo es demasiado grande.'), 'error'); else docs.push(x); } draw(); });
     f.onsubmit = async (e) => {
       e.preventDefault(); keep(); const btn = view.querySelector('#pf-b');
-      if (semanal && !texto.trim() && !fotos.length && !docs.length) return C.toast(tx('Gehitu testua, argazkiak edo dokumentuak.', 'Añade texto, fotos o documentos.'), 'error');
-      if (!semanal && tipo === 'agua' && !texto.trim()) return C.toast(tx('Idatzi entrenamendua.', 'Escribe el entrenamiento.'), 'error');
+      // v14: el texto es opcional; basta con cualquier contenido
+      const algo = texto.trim() || fotos.length || docs.length || (semanal ? bloques.length || planPrev.fotos.length || planPrev.docs.length : tipo === 'seco' && rows.length);
+      if (!algo) return C.toast(tx('Gehitu zerbait: blokeak, testua, argazkiak, bideoak edo dokumentuak.', 'Añade algo: bloques, texto, fotos, vídeos o documentos.'), 'error');
       btn.disabled = true; btn.textContent = tx('Igotzen…', 'Subiendo…');
       try {
         const autor = C.fullName(C.S.profile);
-        const fs = []; for (const ph of fotos) fs.push(await upload(ph, { tipo: 'ctgn' }));
-        const ds = []; for (const d of docs) ds.push(await upload(d, { tipo: 'ctgn' }));
+        const fs = semanal ? [...planPrev.fotos] : []; for (const ph of fotos) fs.push(await upload(ph, { tipo: 'ctgn' }));
+        const ds = semanal ? [...planPrev.docs] : []; for (const d of docs) ds.push(await upload(d, { tipo: 'ctgn' }));
         const ejercicios = tipo === 'seco' && !semanal ? [] : null;
         if (ejercicios) for (const r of rows) ejercicios.push({ e: r.e, s: r.s, r: r.r, txt: r.txt, foto: r.foto ? await upload(r.foto, { tipo: 'ctgn' }) : null });
-        const d = { tipo, periodo, dia: semanal ? lunes(dia) : dia, semana: semanal ? lunes(dia) : '', autor, uid: C.S.user.uid, email: C.S.user.email,
-          ejercicios: ejercicios || [], texto: texto.trim(), fotos: fs, docs: ds, avisado: false };
-        const pdf = await entrenoPdf(d); const up = await upload(new File([pdf], `CTGN-${d.dia}-${periodo}-${tipo}.pdf`, { type: 'application/pdf' }), { tipo: 'ctgn' });
-        await api().colAdd('ctgnEntrenos', { ...d, pdfId: up.id });
+        const d = { tipo: semanal ? 'plan' : tipo, periodo, dia: semanal ? lunes(dia) : dia, semana: semanal ? lunes(dia) : '', autor, uid: C.S.user.uid, email: C.S.user.email,
+          ejercicios: ejercicios || [], bloques: semanal ? bloques : [], texto: texto.trim(), fotos: fs, docs: ds };
+        const pdf = await entrenoPdf(d, tipos); const up = await upload(new File([pdf], `CTGN-${d.dia}-${periodo}.pdf`, { type: 'application/pdf' }), { tipo: 'ctgn' });
+        if (planId) await api().colUpdate('ctgnEntrenos', planId, { ...d, pdfId: up.id, editadoPor: autor });
+        else await api().colAdd('ctgnEntrenos', { ...d, pdfId: up.id, avisado: false });
         C.S.entF = { p: periodo };
-        C.toast(tx('Argitaratuta.', 'Publicado.'), 'ok'); location.hash = h('entrenos');
+        C.toast(planId ? tx('Gordeta.', 'Guardado.') : tx('Argitaratuta.', 'Publicado.'), 'ok'); location.hash = h('entrenos');
       } catch (err) { toastErr(err); btn.disabled = false; btn.textContent = tx('Argitaratu', 'Publicar'); }
     };
   };
   draw();
 }
-async function entrenoPdf(d) {
+async function entrenoPdf(d, tipos = BLOQUES_BASE) {
   const { PDFDocument, StandardFonts, rgb } = await pdfLib(); const doc = await PDFDocument.create(); const F = await doc.embedFont(StandardFonts.Helvetica); const B = await doc.embedFont(StandardFonts.HelveticaBold);
-  let page = doc.addPage([595.28, 841.89]); let y = 790; const M = 46;
-  try { const logo = await doc.embedPng(await fetchBytes('logo-gif-completo.png')); page.drawImage(logo, { x: M, y: 770, width: 44 * logo.width / logo.height, height: 44 }); } catch {}
+  const sem = d.periodo === 'semanal'; const W = sem ? 841.89 : 595.28; const H = sem ? 595.28 : 841.89;
+  let page = doc.addPage([W, H]); let y = H - 50; const M = 40;
+  try { const logo = await doc.embedPng(await fetchBytes('logo-gif-completo.png')); page.drawImage(logo, { x: M, y: H - 72, width: 44 * logo.width / logo.height, height: 44 }); } catch {}
   const t = (s, x, size, f = F, c = rgb(0.1, 0.15, 0.2)) => { page.drawText(pdfSafe(s), { x, y, size, font: f, color: c }); };
-  const sem = d.periodo === 'semanal';
-  t('GITZ / CTGN', 380, 14, B, rgb(0.04, 0.5, 0.76)); y -= 16;
-  t(`${d.tipo === 'seco' ? 'Lehorrean / En seco' : 'Uretan / En agua'}${sem ? ' · Asteko plana / Plan semanal' : ''}`, 380, 9); y -= 13;
-  t(sem ? `${dmy(d.semana)} - ${dmy(addDays(d.semana, 6))}` : dmy(d.dia), 380, 9, B); y -= 13; t(d.autor, 380, 8, F, rgb(0.4, 0.45, 0.5)); y = 720;
-  const np = () => { if (y < 70) { page = doc.addPage([595.28, 841.89]); y = 790; } };
-  for (const x of d.ejercicios) { np(); t(`${x.e}`, M, 11, B); t(`${x.s} x ${x.r}`, 380, 11, B); y -= 14; if (x.txt) { t(x.txt, M + 10, 9); y -= 13; } if (x.foto) { t('Argazkia / Foto: app', M + 10, 8, F, rgb(0.4, 0.45, 0.5)); y -= 12; } y -= 4; }
-  if (d.texto) for (const l of wrap(F, d.texto, 10, 500)) { np(); t(l, M, 10); y -= 14; }
-  if (d.docs?.length) { y -= 8; np(); t('Dokumentuak / Documentos:', M, 9, B); y -= 13; for (const f of d.docs) { np(); t('- ' + f.nombre, M + 8, 9); y -= 12; } }
-  if (d.fotos?.length) { np(); t(`Argazkiak / Fotos: ${d.fotos.length} (app)`, M, 9, F, rgb(0.4, 0.45, 0.5)); }
+  t('GITZ / CTGN', W - 230, 14, B, rgb(0.04, 0.5, 0.76)); y -= 16;
+  t(sem ? 'Asteko plana / Plan semanal' : (d.tipo === 'seco' ? 'Lehorrean / En seco' : 'Uretan / En agua'), W - 230, 9); y -= 13;
+  t(sem ? `${dmy(d.semana)} - ${dmy(addDays(d.semana, 6))}` : dmy(d.dia), W - 230, 9, B); y -= 13; t(d.autor, W - 230, 8, F, rgb(0.4, 0.45, 0.5)); y = H - 100;
+  if (sem && d.bloques?.length) {
+    // Cuadrícula: columnas = días, filas = mañana / tarde
+    const cw = (W - 2 * M - 60) / 7; const hex = (c) => { const n = parseInt(String(c).slice(1), 16); return rgb((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
+    const tp = (id) => tipos.find((x) => x.id === id) || { es: '?', c: '#888888' };
+    DIAS_ES.forEach((dn, i) => t(`${DIAS_EU[i].slice(0, 3)} / ${dn.slice(0, 3)} ${Number(addDays(d.semana, i).slice(8))}`, M + 60 + i * cw + 4, 8, B));
+    let yy = y - 14; const rowH = 150;
+    for (const [f, eu, esn] of FRANJAS) {
+      page.drawText(pdfSafe(`${eu} /`), { x: M, y: yy - 14, size: 8, font: B }); page.drawText(pdfSafe(esn), { x: M, y: yy - 25, size: 8, font: B });
+      for (let i = 0; i < 7; i++) {
+        page.drawRectangle({ x: M + 60 + i * cw, y: yy - rowH, width: cw - 4, height: rowH - 4, borderColor: rgb(0.85, 0.88, 0.92), borderWidth: 0.8 });
+        let by = yy - 8;
+        d.bloques.filter((b) => b.d === i && b.f === f).sort((a, b) => (a.ini || '').localeCompare(b.ini || '')).forEach((b) => {
+          const tt = tp(b.tipo); page.drawRectangle({ x: M + 62 + i * cw, y: by - 28, width: cw - 8, height: 26, color: hex(tt.c) });
+          const fg = claroC(tt.c) ? rgb(0.15, 0.15, 0.15) : rgb(1, 1, 1);
+          page.drawText(pdfSafe((tt.es || tt.n || '').slice(0, 16)), { x: M + 65 + i * cw, y: by - 13, size: 8, font: B, color: fg });
+          if (b.ini) page.drawText(`${b.ini}-${b.fin}`, { x: M + 65 + i * cw, y: by - 24, size: 7.5, font: F, color: fg });
+          by -= 30;
+        });
+      }
+      yy -= rowH;
+    }
+    y = yy - 16;
+  }
+  const np = () => { if (y < 60) { page = doc.addPage([W, H]); y = H - 50; } };
+  for (const x of d.ejercicios || []) { np(); t(`${x.e}`, M, 11, B); t(`${x.s} x ${x.r}`, 380, 11, B); y -= 14; if (x.txt) { t(x.txt, M + 10, 9); y -= 13; } if (x.foto) { t('Argazkia / Foto: app', M + 10, 8, F, rgb(0.4, 0.45, 0.5)); y -= 12; } y -= 4; }
+  if (d.texto) for (const l of wrap(F, d.texto, 10, W - 2 * M)) { np(); t(l, M, 10); y -= 14; }
+  if (d.docs?.length) { y -= 6; np(); t('Dokumentuak / Documentos:', M, 9, B); y -= 13; for (const f of d.docs) { np(); t('- ' + f.nombre, M + 8, 9); y -= 12; } }
+  if (d.fotos?.length) { np(); t(`Argazkiak eta bideoak / Fotos y videos: ${d.fotos.length} (app)`, M, 9, F, rgb(0.4, 0.45, 0.5)); }
   return doc.save();
 }
+
+// ---------------------------------------------------------------------
+//  v14 · PLAN SEMANAL INTERACTIVO (cuadrícula días × mañana/tarde)
+//  Bloques: Agua (azul) · Gimnasio (rojo) · Nada (gris) · Competición (dorado)
+//  + bloques nuevos del entrenador/a (config/bloquesCTGN). Cada bloque: tipo + inicio + fin.
+// ---------------------------------------------------------------------
+export const BLOQUES_BASE = [
+  { id: 'agua', eu: 'Ura', es: 'Agua', c: '#0a7fc1' }, { id: 'gim', eu: 'Gimnasioa', es: 'Gimnasio', c: '#d9342b' },
+  { id: 'nada', eu: 'Ezer ez', es: 'Nada', c: '#9aa7b4' }, { id: 'comp', eu: 'Txapelketa', es: 'Competición', c: '#d4a017' },
+];
+const DIAS_EU = ['Astelehena', 'Asteartea', 'Asteazkena', 'Osteguna', 'Ostirala', 'Larunbata', 'Igandea'];
+const DIAS_ES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const FRANJAS = [['m', 'Goiza', 'Mañana'], ['t', 'Arratsaldea', 'Tarde']];
+const DEF_H = { m: ['07:00', '08:30'], t: ['17:30', '19:00'] };
+async function bloquesTipos() { const d = await api().colGet('config', 'bloquesCTGN').catch(() => null); return [...BLOQUES_BASE, ...(d?.lista || [])]; }
+const claroC = (c) => { const n = parseInt(String(c).slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 170; };
+const bNom = (t) => (es() ? t.es || t.n : t.eu || t.n || t.es);
+const sumMin = (hh, m) => { const [h, mi] = hh.split(':').map(Number); const d = h * 60 + mi + m; return `${String(Math.floor(d / 60) % 24).padStart(2, '0')}:${String(d % 60).padStart(2, '0')}`; };
+/** Cuadrícula del plan (solo lectura o editable) */
+function planGrid(bloques, tipos, lunesIso, editable, hoyIso = isoDay()) {
+  const tp = (id) => tipos.find((t) => t.id === id) || { es: '?', eu: '?', c: '#888' };
+  let h = `<div class="plan-grid ${editable ? 'editar' : ''}"><div></div>${FRANJAS.map((f) => `<div class="pg-h">${es() ? f[2] : f[1]}</div>`).join('')}`;
+  for (let d = 0; d < 7; d++) {
+    const dia = addDays(lunesIso, d);
+    h += `<div class="pg-day ${dia === hoyIso ? 'hoy' : ''}">${(es() ? DIAS_ES : DIAS_EU)[d].slice(0, 3)}<small>${Number(dia.slice(8))}</small></div>`;
+    for (const [f] of FRANJAS) {
+      const l = bloques.map((b, i) => ({ ...b, i })).filter((b) => b.d === d && b.f === f).sort((a, b) => (a.ini || '').localeCompare(b.ini || ''));
+      h += `<div class="pg-slot ${l.length ? '' : 'vacio'}" data-slot="${d}${f}">${l.map((b) => { const t = tp(b.tipo);
+        return `<div class="pg-blk ${claroC(t.c) ? 'claro' : ''}" style="background:${t.c}" data-bi="${b.i}">${esc(bNom(t))}${b.ini ? `<small>${b.ini}–${b.fin}</small>` : ''}</div>`; }).join('')}</div>`;
+    }
+  }
+  return h + `</div><p class="fine leyenda">${tipos.map((t) => `<span class="lg" style="background:${t.c}"></span> ${esc(bNom(t))}`).join(' · ')} · <span class="lg rayas"></span> ${tx('Saiorik gabe', 'Sin sesión')}</p>`;
+}
+/** Editor: devuelve { html, bind(root, onChange) } sobre la lista `bloques` (se modifica en el sitio) */
+function planEditor(bloques, tipos, lunesIso) {
+  let sel = null;
+  const pal = () => `<div class="plan-paleta"><p class="fine">${tx('Arrastatu bloke bat hutsune batera · edo sakatu blokea eta gero hutsunea', 'Arrastra un bloque a un hueco · o tócalo y luego toca el hueco')}</p>
+    <div class="plan-chips">${tipos.map((t) => `<button type="button" class="plan-chip ${sel === t.id ? 'on' : ''} ${claroC(t.c) ? 'claro' : ''}" style="background:${t.c}" data-pt="${t.id}">${esc(bNom(t))}</button>`).join('')}
+    <button type="button" class="plan-chip nuevo" data-pnew>＋ ${tx('Berria', 'Nuevo')}</button></div></div>`;
+  const html = () => `<div id="plan-box">${planGrid(bloques, tipos, lunesIso, true)}</div>${pal()}`;
+  const bind = (root, onChange) => {
+    const redraw = () => { root.querySelector('#plan-wrap').innerHTML = html(); wire(); onChange?.(); };
+    const lugar = (k) => `${(es() ? DIAS_ES : DIAS_EU)[+k[0]]} · ${k[1] === 'm' ? tx('goiza', 'mañana') : tx('arratsaldea', 'tarde')}`;
+    const hoja = (titulo, k, b, borrar, guardar) => {
+      let t = b.tipo;
+      const m = modal(`<h3>${titulo}</h3><p class="fine">${lugar(k)}</p>
+        <div class="plan-tipos">${tipos.map((x) => `<button type="button" data-tt="${x.id}" class="${x.id === t ? 'on' : ''} ${claroC(x.c) ? 'claro' : ''}" style="background:${x.c}">${esc(bNom(x))}</button>`).join('')}</div>
+        <div class="two" id="ph" ${t === 'nada' ? 'hidden' : ''}><label>${tx('Hasiera-ordua', 'Hora de inicio')}<input type="time" id="hi" value="${b.ini}"></label><label>${tx('Amaiera-ordua', 'Hora de final')}<input type="time" id="hf" value="${b.fin}"></label></div>
+        <p class="alert-line" id="er"></p>
+        <div class="actions"><button type="button" class="btn" id="ok">${tx('Gorde', 'Guardar')}</button>${borrar ? `<button type="button" class="btn danger" id="del">🗑️ ${tx('Ezabatu', 'Borrar')}</button>` : ''}<button type="button" class="btn secondary" data-close>${tx('Utzi', 'Cancelar')}</button></div>`);
+      m.querySelectorAll('[data-tt]').forEach((x) => { x.onclick = () => { t = x.dataset.tt; m.querySelectorAll('[data-tt]').forEach((y) => y.classList.toggle('on', y === x)); m.querySelector('#ph').hidden = t === 'nada'; }; });
+      m.querySelector('#ok').onclick = () => {
+        const a = m.querySelector('#hi').value; const f = m.querySelector('#hf').value;
+        if (t !== 'nada') { if (!a || !f) { m.querySelector('#er').textContent = tx('Jarri hasiera- eta amaiera-ordua.', 'Pon la hora de inicio y la de final.'); return; }
+          if (f <= a) { m.querySelector('#er').textContent = tx('Amaiera-orduak hasierakoaren ondoren izan behar du.', 'La hora de final tiene que ser después de la de inicio.'); return; } }
+        guardar({ d: +k[0], f: k[1], tipo: t, ini: t === 'nada' ? '' : a, fin: t === 'nada' ? '' : f }); m.remove(); redraw();
+      };
+      m.querySelector('#del')?.addEventListener('click', () => { borrar(); m.remove(); redraw(); });
+    };
+    const nuevoEn = (k, tipo) => {
+      const ya = bloques.filter((b) => b.d === +k[0] && b.f === k[1] && b.fin).map((b) => b.fin).sort().pop();
+      const ini = ya || DEF_H[k[1]][0]; const fin = ya ? sumMin(ya, 60) : DEF_H[k[1]][1];
+      hoja(tx('Bloke berria', 'Nuevo bloque'), k, { tipo, ini, fin }, null, (b) => { bloques.push(b); sel = null; });
+    };
+    const editar = (i) => { const b = bloques[i]; const k = `${b.d}${b.f}`;
+      hoja(tx('Blokea aldatu', 'Cambiar bloque'), k, { tipo: b.tipo, ini: b.ini || DEF_H[b.f][0], fin: b.fin || DEF_H[b.f][1] }, () => bloques.splice(i, 1), (nb) => { bloques[i] = nb; }); };
+    const crearTipo = () => {
+      const cols = ['#7b4fb3', '#3cbcb4', '#e08a1e', '#2fb36b', '#e75480', '#5b6b7a', '#1b4f8a']; let c = cols[0];
+      const m = modal(`<h3>${tx('Bloke berria sortu', 'Crear un bloque nuevo')}</h3><p class="fine">${tx('Hurrengo asteetarako gordeko da.', 'Quedará guardado para las siguientes semanas.')}</p>
+        <label>${tx('Izena', 'Nombre')}<input id="nn" maxlength="18" placeholder="${tx('Fisioa, korrika…', 'Fisio, correr…')}"></label>
+        <div class="plan-colores">${cols.map((x, i) => `<button type="button" data-c="${x}" class="${i ? '' : 'on'}" style="background:${x}"></button>`).join('')}</div>
+        <div class="actions"><button type="button" class="btn" id="ok">${tx('Sortu', 'Crear')}</button><button type="button" class="btn secondary" data-close>${tx('Utzi', 'Cancelar')}</button></div>`);
+      m.querySelectorAll('[data-c]').forEach((x) => { x.onclick = () => { c = x.dataset.c; m.querySelectorAll('[data-c]').forEach((y) => y.classList.toggle('on', y === x)); }; });
+      m.querySelector('#ok').onclick = async () => {
+        const n = m.querySelector('#nn').value.trim(); if (!n) return;
+        const tr = { eu: '', es: '' }; tr[es() ? 'es' : 'eu'] = n; await traducirPares(api(), tr, [['eu', 'es']]);
+        const t = { id: 'b' + Date.now().toString(36), eu: tr.eu, es: tr.es, c };
+        try { const d = await api().colGet('config', 'bloquesCTGN').catch(() => null); await api().colSet('config', 'bloquesCTGN', { lista: [...(d?.lista || []), t] }, false); } catch (e) { toastErr(e); return; }
+        tipos.push(t); sel = t.id; m.remove(); redraw(); X.C.toast(tx('Blokea sortuta: arrastatu hutsune batera', 'Bloque creado: arrástralo a un hueco'), 'ok');
+      };
+    };
+    const wire = () => {
+      const w = root.querySelector('#plan-wrap');
+      w.querySelectorAll('.pg-slot').forEach((s) => { s.onclick = (e) => { if (e.target.closest('.pg-blk')) return; if (sel) nuevoEn(s.dataset.slot, sel); else X.C.toast(tx('Aukeratu lehenik bloke bat behean', 'Primero elige un bloque abajo')); }; });
+      w.querySelectorAll('.pg-blk').forEach((b) => { b.onclick = () => editar(+b.dataset.bi); });
+      w.querySelector('[data-pnew]').onclick = crearTipo;
+      w.querySelectorAll('[data-pt]').forEach((c) => {
+        c.onpointerdown = (e) => {
+          e.preventDefault(); const id = c.dataset.pt; let g = null; let moved = false; const x0 = e.clientX; const y0 = e.clientY;
+          const mv = (ev) => { if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return; moved = true;
+            if (!g) { g = c.cloneNode(true); g.classList.add('plan-ghost'); document.body.appendChild(g); } g.style.left = ev.clientX + 'px'; g.style.top = ev.clientY + 'px';
+            w.querySelectorAll('.pg-slot').forEach((s) => s.classList.remove('over')); document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.pg-slot')?.classList.add('over'); };
+          const up = (ev) => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); g?.remove(); w.querySelectorAll('.pg-slot').forEach((s) => s.classList.remove('over'));
+            if (!moved) { sel = sel === id ? null : id; redraw(); if (sel) X.C.toast(tx('Orain sakatu hutsunea', 'Ahora toca el hueco')); return; }
+            const s = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.pg-slot'); if (s) nuevoEn(s.dataset.slot, id); };
+          addEventListener('pointermove', mv); addEventListener('pointerup', up);
+        };
+      });
+    };
+    wire();
+  };
+  return { html, bind };
+}
+
 async function ejerciciosView(view, alive) {
   const C = X.C; const lista = await ejercicios(); if (!alive()) return;
   view.innerHTML = back(h('')) + `<h1>📝 ${tx('Ariketak', 'Ejercicios')}</h1><section class="card">${lista.map((e, i) => `<div class="msg-row"><span class="msg-t"><strong>${esc(e)}</strong></span>${EJ_BASE.includes(e) ? '' : `<button class="link" data-rm="${i}">✕</button>`}</div>`).join('')}</section>

@@ -16,6 +16,7 @@ import { viewCirculares } from './circulares.js';
 import { nombreEs } from './traducir.js';
 import { initV12, rolesOf, mainRole, normRoles, requestFieldsV12, bindRequestFields, readRequestV12, solRoles, requestRowV12, userRowV12,
   homeRoles, roleTileHtml, fillRoleTiles, pushBannerHtml } from './v12.js';
+import { traducirPares } from './ext-common.js';
 import { initExtra, viewCTGN, viewCasos, viewCesiones, viewWaterpolo, viewDirecto, viewDirectosAdmin } from './extra.js';
 
 const store = {
@@ -439,7 +440,7 @@ async function viewPage(view, alive, route, intro = '') {
   const show = () => {
     const c = data?.[S.lang];
     const has = c && (c.texto || c.enlaces);
-    body.innerHTML = (has ? `<div class="prose">${md(c.texto)}</div>${linksHtml(c.enlaces)}` : rich ? '' : `<p class="muted">${t('soonContent')}</p>`) +
+    body.innerHTML = (has ? `<div class="prose">${md(c.texto)}</div>${linksHtml(c.enlaces)}` : rich ? '' : `<div class="card soon-box"><p class="big-ic">⏳</p><p><strong>${t('soonContent')}</strong></p></div>`) +
       (isStaff() ? `<button class="btn small secondary edit-btn" data-act="edit-page">✏️ ${t('edit')}</button>` : '');
   };
   show();
@@ -469,7 +470,12 @@ async function viewPage(view, alive, route, intro = '') {
       ev.preventDefault();
       const f = new FormData(form);
       const nd = { eu: { texto: f.get('eu_texto'), enlaces: f.get('eu_enlaces') }, es: { texto: f.get('es_texto'), enlaces: f.get('es_enlaces') } };
-      try { await api.savePage(route.id, nd, S.user.uid); data = nd; toast(t('saved'), 'ok'); show(); }
+      try {
+        // v14: si solo se escribe en un idioma, se traduce al otro automáticamente
+        const tmp = { eu: nd.eu.texto, es: nd.es.texto, leu: nd.eu.enlaces, les: nd.es.enlaces };
+        await traducirPares(api, tmp, [['eu', 'es']]);
+        nd.eu.texto = tmp.eu; nd.es.texto = tmp.es;
+        if (!nd.eu.enlaces && nd.es.enlaces) nd.eu.enlaces = nd.es.enlaces; if (!nd.es.enlaces && nd.eu.enlaces) nd.es.enlaces = nd.eu.enlaces; await api.savePage(route.id, nd, S.user.uid); data = nd; toast(t('saved'), 'ok'); show(); }
       catch (err) { toast(errMsg(err), 'error'); }
     };
   });
@@ -488,12 +494,12 @@ function sendCommForm() {
           ${AUDIENCES.map((r) => `<label class="check"><input type="checkbox" name="aud" value="${r}"> ${esc(ROLE_LABELS[r][S.lang])}</label>`).join('')}
         </fieldset>
         <div class="two">
-          <label>${t('titleEu')}<input name="titulo_eu" maxlength="140" required></label>
-          <label>${t('titleEs')}<input name="titulo_es" maxlength="140" required></label>
+          <label>${t('titleEu')}<input name="titulo_eu" maxlength="140"></label>
+          <label>${t('titleEs')}<input name="titulo_es" maxlength="140"></label>
         </div>
         <div class="two">
-          <label>${t('textEu')}<textarea name="texto_eu" rows="5" required></textarea></label>
-          <label>${t('textEs')}<textarea name="texto_es" rows="5" required></textarea></label>
+          <label>${t('textEu')}<textarea name="texto_eu" rows="5"></textarea></label>
+          <label>${t('textEs')}<textarea name="texto_es" rows="5"></textarea></label>
         </div>
         <label>${t('linkOpt')}<input name="enlace" type="url" placeholder="https://…"></label>
         <fieldset><legend>${t('notifyBy')}</legend>
@@ -517,9 +523,12 @@ function bindSendComm(form) {
     const d = { titulo_eu: f.get('titulo_eu').trim(), titulo_es: f.get('titulo_es').trim(),
       texto_eu: f.get('texto_eu').trim(), texto_es: f.get('texto_es').trim(), enlace: safeUrl(f.get('enlace')) || '' };
     if (!aud.length) return toast(t('pickAudience'), 'error');
-    if (!d.titulo_eu || !d.titulo_es || !d.texto_eu || !d.texto_es) return toast(t('bothLangs'), 'error');
+    // v14: basta con un idioma; el otro se rellena con una traducción automática literal
+    if (!(d.titulo_eu || d.titulo_es) || !(d.texto_eu || d.texto_es)) return toast(t('bothLangs'), 'error');
     const btn = form.querySelector('button.btn'); btn.disabled = true;
     try {
+      const tr = await traducirPares(api, d, [['titulo_eu', 'titulo_es'], ['texto_eu', 'texto_es']]);
+      if (tr.traducidos) toast(S.lang === 'es' ? 'Traducido automáticamente al otro idioma' : 'Beste hizkuntzara automatikoki itzulita');
       await api.addComm({ ...d, destinatarios: [...aud, 'admin'], avisarEmail: !!f.get('avisarEmail'), avisarPush: !!f.get('avisarPush') }, S.user.uid);
       toast(t('sent'), 'ok'); form.reset(); await loadComms();
     } catch (err) { toast(errMsg(err), 'error'); }

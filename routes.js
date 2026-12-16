@@ -32,7 +32,6 @@ const TREE = [
     ] },
     { id: 'waterpolo', eu: 'ur-poloa', es: 'waterpolo', t: { eu: 'Ur poloa', es: 'Waterpolo' }, children: [
       { id: 'wp-calendario', eu: 'egutegia', es: 'calendario', t: { eu: 'Egutegia', es: 'Calendario' } },
-      { id: 'wp-liga', eu: 'eskolarteko-liga', es: 'liga-escolar', t: { eu: 'Gipuzkoako eskolarteko liga', es: 'Liga escolar gipuzkoana' } },
       { id: 'wp-resultados', eu: 'emaitzak', es: 'resultados', t: { eu: 'Emaitzak · Gipuzkoako eskola liga', es: 'Resultados · Liga escolar gipuzkoana' } },
     ] },
     { id: 'salvamento', eu: 'salbamendua-eta-sorospena', es: 'salvamento-y-socorrismo', t: { eu: 'Salbamendua eta sorospena', es: 'Salvamento y socorrismo' } },

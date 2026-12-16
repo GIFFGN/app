@@ -9,10 +9,11 @@
 // =====================================================================
 import { LOCALIDADES } from './localidades.js';
 import { temporadaDe } from './traducir.js';
+import { traducirPares } from './ext-common.js';
 
 export const COLECTIVOS = ['club', 'tecnico', 'directivo', 'ctgn', 'juez'];   // con Gestiones + Documentación
 export const LIQ_ROLES = ['juez', 'directivo', 'personal'];                    // v12: pueden hacer liquidaciones
-const ZONAS = ['juez', 'club', 'tecnico', 'directivo', 'ctgn'];               // v12: orden de las zonas
+const ZONAS = ['ctgn', 'juez', 'club', 'tecnico', 'directivo'];               // v14: mismo orden que el inicio               // v12: orden de las zonas
 export const TIPOS = ['pregunta', 'duda', 'consulta', 'sugerencia', 'reclamacion'];
 const CONCEPTOS = ['auto', 'colec', 'taxi', 'aloj', 'diet', 'arb', 'otros'];
 const KM_EUR = 0.25;
@@ -173,9 +174,14 @@ function videoDuration(file) {
   });
 }
 /** Prepara un archivo elegido: reduce fotos, comprueba vídeos */
-export async function prepareFile(file) {
-  if (file.type.startsWith('image/')) file = await shrinkImage(file);
-  if (file.type.startsWith('video/')) {
+export async function prepareFile(file, opts = {}) {
+  // v14: cualquier formato de imagen. Se reduce a JPG si el navegador sabe leerla
+  // (JPG, PNG, WEBP, BMP, HEIC en iPhone…); los GIF se quedan tal cual (pueden ser animados);
+  // si no se puede convertir (p. ej. HEIC en un ordenador), se sube la original.
+  const esImg = (file.type || '').startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|heic|heif|tiff?|avif)$/i.test(file.name);
+  if (esImg && !/gif$/i.test(file.type) && !/\.gif$/i.test(file.name)) file = await shrinkImage(file);
+  if (esImg && !file.type) file = new File([file], file.name, { type: 'image/' + (file.name.split('.').pop() || 'jpeg').toLowerCase() });
+  if ((file.type || '').startsWith('video/') && !opts.sinLimiteVideo) {
     const d = await videoDuration(file);
     if (d > MAX_VIDEO + 1) throw new Error(tt('videoLong'));
   }
@@ -185,7 +191,16 @@ export async function prepareFile(file) {
 /** Sube un archivo a Drive (vía Apps Script) → { id, nombre, mime } */
 export async function upload(file, meta) {
   const datos = await blobToBase64(file);
-  const r = await C.api.callScript('subir', { ...meta, nombre: file.name, mime: file.type || 'application/octet-stream', datos });
+  let r;
+  try { r = await C.api.callScript('subir', { ...meta, nombre: file.name, mime: file.type || 'application/octet-stream', datos }); }
+  catch (e) {
+    // v14: mensajes claros para los fallos más habituales
+    const m = String(e.message || e); const es = C.S.lang === 'es';
+    if (/Tipo de archivo desconocido|Acción desconocida/.test(m)) throw new Error(es ? 'La aplicación web de Apps Script no está actualizada: en Apps Script, Implementar › Gestionar implementaciones › ✏️ › Nueva versión › Implementar.' : 'Apps Script-eko web aplikazioa ez dago eguneratuta: Implementar › Gestionar implementaciones › ✏️ › Nueva versión › Implementar.');
+    if (/Sin permiso/.test(m)) throw new Error(es ? 'Tu cuenta no tiene permiso para subir aquí. Pide al administrador/a que revise tus roles (en el CTGN hace falta «Gestión CTGN»).' : 'Zure kontuak ez du hemen igotzeko baimenik. Eskatu administratzaileari zure rolak berrikusteko (GITZen «GITZeko kudeaketa» behar da).');
+    if (/demasiado grande/.test(m)) throw new Error(tt('tooBig'));
+    throw e;
+  }
   return { id: r.id, nombre: file.name, mime: file.type || '' };
 }
 export const fileIcon = (m = '') => (m.startsWith('image/') ? '📷' : m.startsWith('video/') ? '🎬' : m.startsWith('audio/') ? '🎧' : m.includes('pdf') ? '📄' : '📎');
@@ -222,7 +237,7 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
         ${C.isCTGNMgr() ? card(hRoute('ctgn'), '🏅', tt('ctgnZone'), tt('ctgnZoneSub')) : ''}
       </div><h2>${tt('zones')}</h2><div class="mi-list">
         ${ZONAS.filter((r) => r !== 'ctgn').map((r) => card(hIntranet('zona/' + r), zoneIcon(r), C.ROLE_LABELS[r][L], tt('zoneSub'))).join('')}
-        ${C.isCTGNMgr() ? card(hIntranet('zona/ctgn'), zoneIcon('ctgn'), C.ROLE_LABELS.ctgn[L], tt('zoneSub')) : ''}
+        ${C.isCTGNMgr() ? card(C.href('ctgn', L), zoneIcon('ctgn'), C.ROLE_LABELS.ctgn[L], tt('zoneSub')) : ''}
         ${card(hIntranet('zona/personal'), '🏛️', tt('personalZone'), tt('personalSub'))}
       </div>`;
       C.api.listConsultas().then((l) => { const n = l.filter((c) => c.estado !== 'respondida').length; badge(view, '#inbox-n', n, alive); }).catch(() => {});
@@ -231,9 +246,9 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
       C.api.listCesiones?.(null).then((l) => badge(view, '#ces-n', l.filter((c) => c.estado === 'pendiente').length, alive)).catch(() => {});
       return;
     }
-    if (mine.length === 1) return zoneHome(view, mine[0], false);
+    if (mine.length === 1) { if (mine[0] === 'ctgn') { location.replace(C.href('ctgn', C.S.lang)); return; } return zoneHome(view, mine[0], false); }
     view.innerHTML = C.header('intranet') + `<p class="lead">${esc(C.t('intranetIntro'))}</p><div class="mi-list">
-      ${mine.map((r) => card(hIntranet('zona/' + r), zoneIcon(r), C.ROLE_LABELS[r][L], tt('zoneSub'))).join('')}</div>`;
+      ${mine.map((r) => card(r === 'ctgn' ? C.href('ctgn', L) : hIntranet('zona/' + r), zoneIcon(r), C.ROLE_LABELS[r][L], tt('zoneSub'))).join('')}</div>`;
     return;
   }
   if (parts[0] === 'enviar' && staff) { view.innerHTML = back(hIntranet('')) + sendSection.html; sendSection.bind(view); return; }
@@ -246,6 +261,8 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
     if (col === 'ctgn' && staff && !C.isCTGNMgr() && !C.hasRole('ctgn')) { view.innerHTML = `<div class="card notice">${C.t('notFound')}</div>`; return; }
     if (parts[2] === 'docs') return viewDocs(view, alive, col, parts[3] || null, adm);
     if (parts[2] === 'gestiones') return viewGestiones(view, col, adm);
+    // v14: la zona CTGN es la propia sección CTGN (allí están Gestiones y Documentación)
+    if (col === 'ctgn') { location.replace(C.href('ctgn', C.S.lang)); return; }
     return zoneHome(view, col, adm);
   }
   view.innerHTML = `<div class="card notice">${C.t('notFound')}</div>`;
@@ -396,15 +413,19 @@ function modal(html) {
 }
 function folderDialog(f, save) {
   const m = modal(`<h3>📁 ${f ? tt('rename') : tt('newFolder')}</h3><form class="form" id="fd">
-    <label>${tt('folderName')} (EU)<input name="eu" value="${esc(f?.nombre_eu || '')}" maxlength="80" required></label>
-    <label>${tt('folderName')} (ES)<input name="es" value="${esc(f?.nombre_es || '')}" maxlength="80" required></label>
+    <label>${tt('folderName')} (EU)<input name="eu" value="${esc(f?.nombre_eu || '')}" maxlength="80"></label>
+    <label>${tt('folderName')} (ES)<input name="es" value="${esc(f?.nombre_es || '')}" maxlength="80"></label>
+    <p class="fine">${C.S.lang === 'es' ? 'Basta con un idioma: el otro se traduce automáticamente.' : 'Hizkuntza bat nahikoa da: bestea automatikoki itzultzen da.'}</p>
     <label class="check"><input type="checkbox" name="desig" ${f?.designaciones ? 'checked' : ''}> ${C.S.lang === 'es' ? 'Carpeta de designaciones (pide competición y sede)' : 'Izendapenen karpeta (txapelketa eta egoitza eskatzen ditu)'}</label>
     <label class="check"><input type="checkbox" name="pordisc" ${f?.porDisciplina ? 'checked' : ''}> ${C.S.lang === 'es' ? 'Agrupar los documentos por disciplina' : 'Dokumentuak diziplinaka multzokatu'}</label>
     <div class="actions"><button class="btn">${C.t('save')}</button><button type="button" class="btn secondary" data-x>${tt('cancel')}</button></div></form>`);
   m.querySelector('[data-x]').onclick = () => m.remove();
   m.querySelector('#fd').onsubmit = async (e) => {
     e.preventDefault(); const fd = new FormData(e.target);
-    try { await save({ nombre_eu: fd.get('eu').trim(), nombre_es: fd.get('es').trim(), designaciones: !!fd.get('desig'), porDisciplina: !!fd.get('pordisc') }); m.remove(); C.toast(C.t('saved'), 'ok'); }
+    const nm = { nombre_eu: fd.get('eu').trim(), nombre_es: fd.get('es').trim() };
+    if (!nm.nombre_eu && !nm.nombre_es) return C.toast(tt('folderName'), 'error');
+    await traducirPares(C.api, nm, [['nombre_eu', 'nombre_es']]);
+    try { await save({ ...nm, designaciones: !!fd.get('desig'), porDisciplina: !!fd.get('pordisc') }); m.remove(); C.toast(C.t('saved'), 'ok'); }
     catch (err) { C.toast(C.errMsg(err), 'error'); }
   };
 }

@@ -113,6 +113,7 @@ export default {
   async callScript(action, d) {
     await wait(300);
     if (action === 'km') { const h = [...(d.origen + d.destino)].reduce((a, c) => a + c.charCodeAt(0), 0); return { ok: true, km: 10 + (h % 90) }; }
+    if (action === 'traducir') return { ok: true, textos: d.textos.map((x) => `[${d.a.toUpperCase()}] ${x}`) };
     if (action === 'subir') { const id = 'demo-' + (++fileN); files[id] = d; return { ok: true, id }; }
     if (action === 'ver') { const f = files[d.fileId]; if (!f) throw new Error('Archivo de prueba no disponible'); return { ok: true, ...f }; }
     return { ok: true };
