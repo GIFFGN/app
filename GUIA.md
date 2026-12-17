@@ -309,3 +309,11 @@ Recuerda el paso 1.6 (Nueva versión de la implementación) también en esta ver
 - **Fotos y vídeos visibles** (gestiones.js `galeria`/`bindGaleria`): miniaturas (Apps Script `ver` con `mini`) y visor a pantalla completa en CTGN, solicitudes, comunicaciones, consultas antiguas, justificantes de liquidaciones y actas de cesión.
 - Corrección: los adjuntos de solicitudes de roles distintos de club se subían con error de permiso.
 - Política 2026-12-17.2; sw gif-app-v18; ?v=18.
+
+## v19 (17/12/2026)
+- **Borrar lo propio** (gestiones.js `borrarPropioBtn`/`bindBorrarPropio` + Apps Script `borrarPropio_`): liquidaciones no aceptadas, solicitudes, comunicaciones antiguas, comunicaciones (autor o personal), solicitudes de cesión antes del contrato. Documento borrado y archivos a la papelera de Drive.
+- **borrarDatosPrueba()** (V19.gs, se ejecuta a mano una vez): CTGN (bienestar, RM, ciclo, entrenamientos con archivos, fichas y rol `ctgn`) y liquidaciones (con PDF y justificantes; contadores `liq-*` borrados).
+- CTGN: sin «Solicitudes a la federación» para deportistas ni «Solicitudes de deportistas»; los deportistas solo CTGN no pueden abrir Solicitudes. La documentación del CTGN la gestionan los técnicos/as CTGN (app, reglas, subida `doc` en Apps Script).
+- PDF de los informes del CTGN: cifras clave y gráficas (SVG → PNG) antes de la tabla.
+- sw gif-app-v19; ?v=19.
+- Liquidaciones: provincia con Gipuzkoa primero, separador y el resto de provincias de España (localidades.js con 8.132 municipios, carga diferida) + «Fuera de España» (destino libre «ciudad, país»; Google Maps calcula los km). Apps Script `calcularKm_` añade «España» solo si el texto no lleva coma.

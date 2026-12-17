@@ -249,7 +249,7 @@ export async function roleImage(r, L) {
 }
 /** v16: imágenes YA HECHAS (rol-<rol>-<idioma>.png). Antes se dibujaban en el móvil y, con poca memoria,
  *  a veces salían rotas. Si una no carga, se reintenta una vez y, si no, se muestra el nombre. */
-export const roleImageUrl = (r, L) => `rol-${r}-${L}.png?v=18`;
+export const roleImageUrl = (r, L) => `rol-${r}-${L}.png?v=19`;
 export async function fillRoleTiles(container) {
   const els = [...container.querySelectorAll('[data-role-tile]')];
   await Promise.all(els.map((el) => new Promise((res) => {

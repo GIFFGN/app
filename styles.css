@@ -927,3 +927,5 @@ body.gv-open { overflow: hidden; }
 .gv-dots { display: flex; gap: 6px; justify-content: center; padding: .4rem 0 max(1rem, env(safe-area-inset-bottom)); min-height: 1rem; }
 .gv-dots b { width: 7px; height: 7px; border-radius: 50%; background: #ffffff55; } .gv-dots b.on { background: var(--turquesa); }
 @media (hover: none) { .gv-a { display: none; } }
+.own-del { margin: 1rem 0 .5rem; text-align: center; }
+label[hidden], p[hidden] { display: none !important; }   /* v19 */

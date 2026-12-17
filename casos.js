@@ -9,7 +9,7 @@
 //  · Avisos (los envía el Apps Script): móvil + correo a los dos lados.
 // =====================================================================
 import { X, tx, esc, back, card, loading, notice, toastErr, compsCalendario, compName, es, confirmSheet, editorLista, seasonBar, bindSeason, enTemporada, filtros, bindFiltros, coincide } from './ext-common.js';
-import { upload, openPrivate, fileIcon, galeria, bindGaleria, isMedia } from './gestiones.js';
+import { upload, openPrivate, fileIcon, galeria, bindGaleria, isMedia, borrarPropioBtn, bindBorrarPropio } from './gestiones.js';
 import { composer } from './mensaje.js';
 
 // v16: motivos editables por la federación (config/motivosCasos). «comp» = pide la competición del calendario.
@@ -61,8 +61,8 @@ const motDe = (id) => allMot().find((m) => m.id === id);
 function comoOpts() {
   const C = X.C; const P = C.S.profile; const out = [];
   if ((C.hasRole('club') || C.hasRole('tecnico')) && P.clubId) out.push('club');
-  for (const r of ['tecnico', 'juez', 'directivo', 'ctgn', 'tecnicoCTGN']) if (C.hasRole(r)) out.push(r);
-  if (!out.length) out.push('usuario');
+  for (const r of ['tecnico', 'juez', 'directivo', 'tecnicoCTGN']) if (C.hasRole(r)) out.push(r);   // v19: sin «como deportista CTGN»
+  if (!out.length && !C.hasRole('ctgn')) out.push('usuario');   // v19: deportistas CTGN no escriben a la federación
   return out;
 }
 const SUB = {
@@ -82,6 +82,7 @@ export async function viewCasos(view, alive, extra) {
   const parts = String(extra || '').split('/').filter(Boolean);
   if (!C.S.user) { view.innerHTML = notice('🔒 ' + C.t('noAccess')); return; }
   await motivos();
+  if (!staff && !comoOpts().length) { view.innerHTML = notice('🔒 ' + tx('Atal hau ez dago erabilgarri zure rolarentzat.', 'Este apartado no está disponible para tu rol.')); return; }
   if (parts[0] === 'nueva' && !staff) return newCaso(view, null);
   if (parts[0] === 'nueva') return newCaso(view, null);
   if (parts[0] && parts[0] !== 'federacion') return casoDetail(view, alive, parts[0]);
@@ -231,7 +232,10 @@ async function casoDetail(view, alive, id) {
       <button class="btn" id="rp-send">${tx('Bidali erantzuna', 'Enviar respuesta')}</button></form>
     <div class="card actions">${staff && c.estado === 'pendiente' ? `<button class="btn small ok" id="c-res">✔ ${tx('Ebatzitzat jo', 'Marcar como resuelta')}</button>` : ''}
       <button class="btn small danger" id="c-close">🔒 ${tx('Itxi eskaera', 'Cerrar la solicitud')}</button>
-      <p class="fine">${tx('Itxitakoan ezin da berriro ireki.', 'Una vez cerrada no se puede reabrir.')}</p></div>`}`;
+      <p class="fine">${tx('Itxitakoan ezin da berriro ireki.', 'Una vez cerrada no se puede reabrir.')}</p></div>`}
+    ${c.uid === C.S.user.uid ? borrarPropioBtn(tx('Eskaera hau ezabatu', 'Borrar esta solicitud')) : ''}`;
+  bindBorrarPropio(view, { col: 'casos', id, titulo: tx('Eskaera ezabatu', 'Borrar la solicitud'),   // v19
+    borra: [tx('Eskaera eta mezu guztiak, federazioarenak barne', 'La solicitud y todos sus mensajes, también los de la federación'), tx('Bere fitxategiak Driven (zakarrontzira)', 'Sus archivos en Drive (a la papelera)')], despues: () => { location.hash = h(''); } });
   view.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => { const [i, j] = b.dataset.a.split('.').map(Number); const a = c.mensajes[i].adjuntos[j]; openPrivate(a.id, ref, a.nombre); }; });
   (c.mensajes || []).forEach((m, i) => bindGaleria(view, (m.adjuntos || []).filter((a) => isMedia(a.mime)), ref, { key: 'm' + i }));   // v18: fotos visibles
   if (closed) return;

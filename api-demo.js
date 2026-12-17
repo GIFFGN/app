@@ -33,10 +33,10 @@ const cnt = {}; const cols = { ctgnAtletas: [{ id: 'u3', nombre: 'Ane Etxeberria
 let liqs = []; let consultas = []; let carpetas = []; let documentos = [];
 const wait = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 // v18: datos inventados del CTGN para probar los informes visuales (modo prueba)
-globalThis.__gifDemoCTGN = (dias = 140) => {
+globalThis.__gifDemoCTGN = (dias = 140, yo = null) => {
   let sd = 11; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
   const iso = (d) => d.toISOString().slice(0, 10); const hoy = new Date(); hoy.setHours(12);
-  const A = [['u3', 'Ane Etxeberria', 'F'], ['d2', 'Iker Lasa', 'M'], ['d3', 'Maialen Garmendia', 'F'], ['d4', 'Jon Arrieta', 'M'], ['d5', 'Leire Otaegi', 'F'], ['d6', 'Unai Zubizarreta', 'M']];
+  const A = [[yo || 'u3', 'Ane Etxeberria', 'F'], ['d2', 'Iker Lasa', 'M'], ['d3', 'Maialen Garmendia', 'F'], ['d4', 'Jon Arrieta', 'M'], ['d5', 'Leire Otaegi', 'F'], ['d6', 'Unai Zubizarreta', 'M']];
   cols.ctgnAtletas = A.map(([id, nombre, sexo]) => ({ id, nombre, sexo, club: 'Zarautz Balea', activo: true }));
   cols.ctgnBienestar = []; cols.ctgnRM = []; cols.ctgnCiclo = [];
   const cl = (v) => Math.max(1, Math.min(5, Math.round(v)));
@@ -44,7 +44,7 @@ globalThis.__gifDemoCTGN = (dias = 140) => {
     const bc = 3.2 + rnd() * 0.8; const cyc = {}; const off = Math.floor(rnd() * 28);
     for (let i = dias; i >= 0; i--) {
       const d = new Date(hoy); d.setDate(d.getDate() - i); const dia = iso(d); const w = (d.getDay() + 6) % 7;
-      if (sexo === 'F') { const c = (i + off) % 28; if (c === 0) cyc[dia] = 'reg'; else if (c === 4) cyc[dia] = 'fin'; else if (c === 26) cyc[dia] = 'pre'; }
+      if (sexo === 'F') { const c = (dias - i + off) % 28; if (c === 0) cyc[dia] = 'reg'; else if (c === 4) cyc[dia] = 'fin'; else if (c === 26) cyc[dia] = 'pre'; }
       if (rnd() < 0.1) continue;
       const tipo = w === 6 ? 'descanso' : (w === 5 && rnd() < 0.25 ? 'competicion' : 'entrenamiento');
       const pc = cl(bc + (rnd() - 0.5) * 2); const pa = cl(bc + 0.3 + (rnd() - 0.5) * 2);
@@ -142,6 +142,10 @@ export default {
     await wait(300);
     if (action === 'km') { const h = [...(d.origen + d.destino)].reduce((a, c) => a + c.charCodeAt(0), 0); return { ok: true, km: 10 + (h % 90) }; }
     if (action === 'papelera') return { ok: true, borrados: (d.ids || []).length };
+    if (action === 'borrarPropio') { const { col, id } = d.ref || {}; const rm = (l) => l.filter((x) => x.id !== id);   // v19
+      if (col === 'liquidaciones') { const l = liqs.find((x) => x.id === id); if (l?.estado === 'aceptada') throw new Error('Una liquidación aceptada no se puede borrar'); liqs = rm(liqs); }
+      else if (col === 'consultas') consultas = rm(consultas); else if (col === 'comunicaciones') comms = rm(comms); else if (cols[col]) cols[col] = rm(cols[col]);
+      return { ok: true, archivos: 0 }; }
     if (action === 'ocr') return { ok: true, texto: 'Calentamiento 400 libre\n8x50 técnica\nPrincipal: 10x100 a 1:40' };
     if (action === 'traducir') return { ok: true, textos: d.textos.map((x) => `[${d.a.toUpperCase()}] ${x}`) };
     if (action === 'subir') { const id = 'demo-' + (++fileN); files[id] = d; return { ok: true, id }; }

@@ -10,7 +10,7 @@
 import { X, tx, esc, back, card, loading, notice, toastErr, isoDay, addDays, dmy, pdfLib, fetchBytes, pdfSafe, wrap, es, modal, traducirPares, confirmSheet, editorLista, saveState, seasonBar, bindSeason, enTemporada, filtros, bindFiltros, coincide } from './ext-common.js';
 import { prepareFile, upload, openPrivate, blobToBase64, galeria, bindGaleria } from './gestiones.js';
 import { wolfSvg } from './v12.js';
-import { informeVisual, bindInformeVisual } from './informes-ctgn.js';
+import { informeVisual, bindInformeVisual, graficasPdf } from './informes-ctgn.js';
 
 export const EJ_BASE = ['Press banca', 'Press banca inclinado', 'Remo tumbado', 'Remo mancuerna', 'Dominadas', 'Hip thruster', 'Peso muerto', 'Sentadilla búlgara', 'Sentadilla', 'Power clean', 'Press hombro sentado', 'Face pull', 'Bíceps', 'Tríceps'];
 const FACES = [null, ['#e0453a', 'sad', 'Oso txarto', 'Muy mal'], ['#f08bb0', 'flat', 'Erdipurdi', 'Regular'], ['#f5c518', 'meh', 'Normal', 'Normal'], ['#5cc96b', 'smile', 'Ondo', 'Bien'], ['#1e9e4a', 'star', 'Primeran!', '¡De maravilla!']];
@@ -87,10 +87,8 @@ function home(view, alive, mgr, ath) {
       ${card(h('informes'), '📊', tx('Txostenak', 'Informes'), tx('Egunekoa, astekoa, hilekoa, urtekoa', 'Diario, semanal, mensual, anual'))}
       ${card(h('ejercicios'), '📝', tx('Ariketen zerrenda', 'Lista de ejercicios'), '')}</div>` : ''}
     <h2>${tx('Kudeaketak eta dokumentazioa', 'Gestiones y documentación')}</h2><div class="mi-list">
-      ${ath && !mgr ? card(C.href('casos', C.S.lang), '🗂️', tx('Eskaerak federazioari', 'Solicitudes a la federación'), tx('Idatzi federazioari', 'Escribir a la federación')) : ''}
       ${mgr ? card(C.href('casos', C.S.lang), '🗂️', tx('Eskaerak federazioari', 'Solicitudes a la federación'), tx('Idatzi federazioari', 'Escribir a la federación')) + card(C.href('liquidaciones', C.S.lang), '🧾', tx('Nire likidazioak', 'Mis liquidaciones'), tx('Gastuak tramitatu', 'Tramitar gastos')) : ''}
-      ${mgr ? card(C.href('casos', C.S.lang, 'federacion/ctgn'), '📥', tx('Kirolarien eskaerak', 'Solicitudes de deportistas'), tx('GITZeko kirolariek bidalitakoak', 'Las que envían las personas deportistas del CTGN')) : ''}
-      ${card(C.href('intranet', C.S.lang, 'zona/ctgn/docs'), '📚', tx('Dokumentazioa', 'Documentación'), tx('GITZeko dokumentuak', 'Documentos del CTGN'))}</div>`;
+      ${card(C.href('intranet', C.S.lang, 'zona/ctgn/docs'), '📚', tx('Dokumentazioa', 'Documentación'), mgr ? tx('Argitaratu eta kudeatu GITZeko dokumentuak', 'Publicar y gestionar los documentos del CTGN') : tx('GITZeko dokumentuak', 'Documentos del CTGN'))}</div>`;
   if (ath) bienDe(C.S.user.uid).then((l) => { const d = isoDay(); const t = l.filter((x) => x.dia === d);
     if ((!t.length || t.some((x) => x.tipo !== 'descanso' && !x.post)) && alive()) { const b = view.querySelector('#b-n'); if (b) b.hidden = false; } }).catch(() => {});
 }
@@ -943,6 +941,11 @@ async function informes(view, alive) {
     let p = doc.addPage([841.89, 595.28]); let y = 550; const M = 36;
     const t = (s, x, size = 8, f = F, c = rgb(0.1, 0.15, 0.2)) => p.drawText(pdfSafe(s), { x, y, size, font: f, color: c });
     t(`GITZ / CTGN · ${N[st.tipo]} · ${dmy(desde)} - ${dmy(st.hasta)}`, M, 13, B, rgb(0.04, 0.5, 0.76)); y -= 26;
+    // v19: primero las cifras clave y las gráficas (como en la app); después la tabla por deportista
+    const btn = view.querySelector('#i-pdf'); btn.disabled = true;
+    try { ({ page: p, y } = await graficasPdf(view, { doc, page: p, y, F, B, rgb, safe: pdfSafe, nueva: () => doc.addPage([841.89, 595.28]) })); } catch (e) { console.warn(e); } finally { btn.disabled = false; }
+    p = doc.addPage([841.89, 595.28]); y = 550;
+    t(tx('Laburpena kirolariz kirolari', 'Resumen por deportista'), M, 12, B, rgb(0.04, 0.18, 0.36)); y -= 22;
     const cols = [[M, 'Kirolaria / Deportista'], [230, 'Ses.'], [262, 'Nekea / Cans.'], [332, 'Aldartea / Animo'], [410, 'Esf.'], [442, 'min'], [480, 'UA'], [520, 'ACWR'], [562, 'Entr.'], [600, 'Txap./Comp.'], [660, 'Atsed./Desc.'], [722, 'Daturik gabe / Sin datos']];
     cols.forEach(([x, s]) => t(s, x, 7.5, B)); y -= 14;
     const SC = { verde: rgb(0.2, 0.7, 0.4), ambar: rgb(0.95, 0.7, 0.1), rojo: rgb(0.88, 0.27, 0.23), gris: rgb(0.6, 0.6, 0.6) };

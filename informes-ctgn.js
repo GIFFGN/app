@@ -324,3 +324,66 @@ export function bindInformeVisual(view, { rms }) {
   };
   pa.onchange = draw; pe.onchange = draw; draw();
 }
+
+// ---------------------------------------------------------------------
+//  v19 · Las gráficas del informe dentro del PDF (las mismas que en la app)
+// ---------------------------------------------------------------------
+const SVG_CSS = 'text{font-family:Helvetica,Arial,sans-serif;font-size:10.5px;fill:#5f6b7a}.lab{fill:#14202e;font-size:11px}.hit{fill:transparent}';
+async function svgsAPng(svgs, W = 1600) {
+  const imgs = [];
+  for (const sv of svgs) {
+    const c = sv.cloneNode(true); const vb = (sv.getAttribute('viewBox') || '0 0 640 200').split(/\s+/).map(Number);
+    c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); c.setAttribute('width', vb[2]); c.setAttribute('height', vb[3]);
+    c.querySelectorAll('.hit').forEach((h) => h.remove());
+    const st = document.createElementNS('http://www.w3.org/2000/svg', 'style'); st.textContent = SVG_CSS; c.insertBefore(st, c.firstChild);
+    const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c));
+    await im.decode(); imgs.push({ im, w: vb[2], h: vb[3] });
+  }
+  const k = W / 640; const H = imgs.reduce((s, x) => s + x.h * k + 10, 0);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = Math.max(10, Math.round(H)); const x = cv.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); let y = 0;
+  for (const it of imgs) { x.drawImage(it.im, 0, y, it.w * k, it.h * k); y += it.h * k + 10; }
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), w: cv.width, h: cv.height };
+}
+const hexRgb = (c, rgb) => { const m = /rgb\((\d+),\s*(\d+),\s*(\d+)/.exec(c); if (m) return rgb(+m[1] / 255, +m[2] / 255, +m[3] / 255);
+  const h = /#([0-9a-f]{6})/i.exec(c); return h ? rgb(parseInt(h[1].slice(0, 2), 16) / 255, parseInt(h[1].slice(2, 4), 16) / 255, parseInt(h[1].slice(4, 6), 16) / 255) : rgb(0.5, 0.5, 0.5); };
+
+/**
+ * Dibuja en el PDF las cifras clave y cada gráfica del informe que se ve en pantalla.
+ * pg = { doc, page, y, F, B, rgb, safe, nueva } → devuelve { page, y }
+ */
+export async function graficasPdf(view, pg) {
+  const { doc, F, B, rgb, safe, nueva } = pg; let { page, y } = pg; const M = 36; const PW = page.getWidth(); const ancho = Math.min(520, PW - 2 * M);
+  const txt = (s, x, size, f = F, c = rgb(0.1, 0.15, 0.2)) => page.drawText(safe(s), { x, y, size, font: f, color: c });
+  const tiles = [...view.querySelectorAll('.ir-tile')];
+  if (tiles.length) {
+    const w = (PW - 2 * M) / tiles.length;
+    tiles.forEach((t, i) => { const x = M + i * w;
+      page.drawRectangle({ x, y: y - 40, width: w - 8, height: 46, color: rgb(0.95, 0.97, 0.98) });
+      page.drawText(safe(t.querySelector('small')?.textContent || ''), { x: x + 6, y: y - 4, size: 7, font: F, color: rgb(0.37, 0.42, 0.48) });
+      page.drawText(safe(t.querySelector('b')?.textContent || ''), { x: x + 6, y: y - 22, size: 15, font: B, color: rgb(0.04, 0.18, 0.36) });
+      page.drawText(safe(t.querySelector('i')?.textContent || '').slice(0, 40), { x: x + 6, y: y - 34, size: 6.5, font: F, color: rgb(0.37, 0.42, 0.48) }); });
+    y -= 58;
+  }
+  for (const card of view.querySelectorAll('.ir-card')) {
+    const svgs = [...card.querySelectorAll('svg.ir-svg')].filter((s) => !s.closest('.ir-tbl'));
+    const titulo = card.querySelector('h3')?.textContent || '';
+    const lineas = [...card.querySelectorAll(':scope > .ir-al')].map((a) => a.textContent.trim());
+    if (!svgs.length && !lineas.length) continue;
+    let img = null; let h = 0;
+    if (svgs.length) { try { img = await svgsAPng(svgs); h = ancho * img.h / img.w; } catch (e) { console.warn('Gráfica al PDF', e); } }
+    const leg = [...card.querySelectorAll('.ir-leg span')];
+    const necesita = 18 + h + (leg.length ? 14 : 0) + lineas.length * 11 + 14;
+    if (y - necesita < 40) { page = nueva(); y = page.getHeight() - 45; }
+    txt(titulo, M, 10.5, B, rgb(0.04, 0.18, 0.36)); y -= 16;
+    if (img) { const png = await doc.embedPng(img.bytes); page.drawImage(png, { x: M, y: y - h, width: ancho, height: h }); y -= h + 4; }
+    if (leg.length) { let x = M; leg.forEach((s) => { const sw = s.querySelector('i'); const label = safe(s.textContent.trim());
+      if (sw) page.drawRectangle({ x, y: y - 6, width: 7, height: 7, color: hexRgb(sw.style.background || '', rgb) });
+      page.drawText(label, { x: x + (sw ? 10 : 0), y: y - 6, size: 7, font: F, color: rgb(0.37, 0.42, 0.48) }); x += F.widthOfTextAtSize(label, 7) + 22; }); y -= 14; }
+    for (const l of lineas) { txt('· ' + l.slice(0, 150), M + 4, 8); y -= 11; }
+    const take = card.querySelector('.ir-take')?.textContent?.trim(); if (take) { txt(take.replace(/^👉\s*/, '> ').slice(0, 160), M + 4, 7.5, F, rgb(0.2, 0.3, 0.4)); y -= 11; }
+    y -= 10;
+  }
+  return { page, y };
+}

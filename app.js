@@ -1048,8 +1048,10 @@ root.addEventListener('click', async (e) => {
       finally { el.disabled = false; }
     }
     else if (act === 'del-comm') {
-      if (!(await confirmSheet({ titulo: S.lang === 'es' ? 'Borrar la comunicación' : 'Komunikazioa ezabatu', borra: [S.lang === 'es' ? 'La comunicación para todas las personas destinatarias' : 'Komunikazioa hartzaile guztientzat'] }))) return;
-      await api.deleteComm(el.dataset.id); toast(t('saved'), 'ok');
+      if (!(await confirmSheet({ titulo: S.lang === 'es' ? 'Borrar la comunicación' : 'Komunikazioa ezabatu', borra: S.lang === 'es' ? ['La comunicación para todas las personas destinatarias', 'Sus archivos en Drive (a la papelera)'] : ['Komunikazioa hartzaile guztientzat', 'Bere fitxategiak Driven (zakarrontzira)'] }))) return;
+      // v19: el Apps Script borra también los adjuntos (si aún no está la v19, se borra solo la comunicación)
+      try { await api.callScript('borrarPropio', { ref: { col: 'comunicaciones', id: el.dataset.id } }); } catch (e) { if (/desconocida/i.test(e.message || '')) await api.deleteComm(el.dataset.id); else throw e; }
+      toast(t('saved'), 'ok');
       await loadComms(); location.hash = href('avisos', S.lang);
     }
   } catch (err) { console.error(err); toast(errMsg(err), 'error'); el.disabled = false; }

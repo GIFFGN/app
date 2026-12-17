@@ -7,7 +7,6 @@
 //  Los archivos se guardan en Google Drive (carpeta "App GIF-FGN") a través
 //  de la aplicación web de Apps Script; en la app solo queda la referencia.
 // =====================================================================
-import { LOCALIDADES } from './localidades.js';
 import { temporadaDe } from './traducir.js';
 import { traducirPares, confirmSheet, seasonBar, bindSeason as bindSeasonBar, editorLista, enTemporada, filtros, bindFiltros, coincide } from './ext-common.js';
 import { viewPresidencia, presDocs, apartadoPres } from './presidencia.js';
@@ -54,7 +53,7 @@ const L = {
     // Liquidaciones
     liqNew: 'Likidazioa tramitatu', liqNewSub: 'Joan-etorrien eta arbitrajearen gastuak', liqDone: 'Emandako likidazioak', liqDoneSub: 'Historikoa eta egoera',
     personal: 'Datu pertsonalak', fullName: 'Izen-abizenak', dni: 'NAN', estamento: 'Estamentua: Arbitrala', calidad: 'Kalitatean: Epailea',
-    trip: 'Joan-etorria', prov: 'Probintzia', loc: 'Herria', motivo: 'Joan-etorriaren arrazoia', perDay: 'Egunaren araberako gastuak', day: 'Eguna',
+    trip: 'Joan-etorria', prov: 'Probintzia', loc: 'Herria', fuera: 'Espainiatik kanpo', fueraLoc: 'Helmuga (hiria eta herrialdea)', fueraPh: 'Adib.: Lisboa, Portugal', fueraHelp: 'Egun bakoitzean idatzi nondik irten zinen (hiria eta herrialdea); Google Mapsek kalkulatuko ditu kilometroak.', motivo: 'Joan-etorriaren arrazoia', perDay: 'Egunaren araberako gastuak', day: 'Eguna',
     desde: 'Nondik', hasta: 'Nora', vuelta: 'Itzulera barne (joan-etorria)', kmCalc: 'km kalkulatzen…', kmErr: 'Ezin izan da distantzia kalkulatu: idatzi km eskuz.',
     km: 'km', auto: 'Autobidea', colec: 'Garraio kolektiboa', taxi: 'Taxia', aloj: 'Ostatua', diet: 'Dietak', arb: 'Arbitrajea', otros: 'Besteak',
     dayTotal: 'Eguneko guztira', addDay: 'Beste egun bat gehitu', remove: 'Kendu', total: 'Likidatzeko guztira',
@@ -106,7 +105,7 @@ const L = {
     uploading: 'Subiendo…', noScript: 'Todavía no está conectada la aplicación web de Apps Script (ver GUIA).',
     liqNew: 'Tramitar liquidación', liqNewSub: 'Gastos de desplazamiento y arbitraje', liqDone: 'Liquidaciones entregadas', liqDoneSub: 'Histórico y estado',
     personal: 'Datos personales', fullName: 'Nombre y apellidos', dni: 'DNI', estamento: 'Estamento: Arbitral', calidad: 'En calidad de: Juez/a',
-    trip: 'Desplazamiento', prov: 'Provincia', loc: 'Localidad', motivo: 'Motivo del desplazamiento', perDay: 'Gastos por día', day: 'Día',
+    trip: 'Desplazamiento', prov: 'Provincia', loc: 'Localidad', fuera: 'Fuera de España', fueraLoc: 'Destino (ciudad y país)', fueraPh: 'P. ej.: Lisboa, Portugal', fueraHelp: 'En cada día escribe desde dónde saliste (ciudad y país); Google Maps calculará los kilómetros.', motivo: 'Motivo del desplazamiento', perDay: 'Gastos por día', day: 'Día',
     desde: 'Desde', hasta: 'Hasta', vuelta: 'Incluir la vuelta (ida y vuelta)', kmCalc: 'calculando km…', kmErr: 'No se ha podido calcular la distancia: escribe los km a mano.',
     km: 'km', auto: 'Autopista', colec: 'Transporte colectivo', taxi: 'Taxi', aloj: 'Alojamiento', diet: 'Dietas', arb: 'Arbitraje', otros: 'Otros',
     dayTotal: 'Total día', addDay: 'Añadir otro día', remove: 'Quitar', total: 'Total a liquidar',
@@ -221,6 +220,17 @@ export async function openPrivate(fileId, ref, title) {
 //  Miniaturas que se cargan solas al aparecer en pantalla (versión pequeña
 //  desde Apps Script) y visor a pantalla completa para deslizar entre ellas.
 // ---------------------------------------------------------------------
+// v19 · BORRAR LO QUE UNO MISMO HA ENVIADO (lo hace el Apps Script: documento + archivos a la papelera de Drive)
+export const borrarPropioBtn = (txt) => `<div class="own-del"><button type="button" class="link danger-link" data-own-del>🗑️ ${esc(txt)}</button></div>`;
+export function bindBorrarPropio(view, { col, id, titulo, borra = [], conserva = [], despues }) {
+  const b = view.querySelector('[data-own-del]'); if (!b) return;
+  b.onclick = async () => {
+    if (!(await confirmSheet({ titulo, borra, conserva }))) return;
+    b.disabled = true;
+    try { await C.api.callScript('borrarPropio', { ref: { col, id } }); C.toast(C.S.lang === 'es' ? 'Borrado.' : 'Ezabatuta.', 'ok'); despues?.(); }
+    catch (e) { b.disabled = false; C.toast(/desconocida/i.test(e.message || '') ? (C.S.lang === 'es' ? 'Falta instalar la v19 en el Apps Script (Nueva versión).' : 'Apps Scripten v19 instalatu behar da (Bertsio berria).') : C.errMsg(e), 'error'); }
+  };
+}
 export const isMedia = (m = '') => m.startsWith('image/') || m.startsWith('video/');
 export const esFoto = (a) => !a?.mime || isMedia(a.mime);
 const MINI = new Map(); const FULL = new Map(); let cola = Promise.resolve(); let activos = 0;
@@ -315,8 +325,9 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
   if (parts[0] === 'gestiones') return viewGestiones(view, mine[0] || 'club', false);
   if (parts[0] === 'docs') return viewDocs(view, alive, mine[0] || 'club', parts[1] || null, false);
   if (parts[0] === 'zona' && parts[1] === 'personal' && staff) return zonePersonal(view);
-  if (parts[0] === 'zona' && COLECTIVOS.includes(parts[1]) && (staff || C.hasRole(parts[1]))) {
-    const col = parts[1]; const adm = staff && !(col === 'ctgn' && !C.isCTGNMgr());
+  if (parts[0] === 'zona' && COLECTIVOS.includes(parts[1]) && (staff || C.hasRole(parts[1]) || (parts[1] === 'ctgn' && C.isCTGNMgr()))) {
+    // v19: en el CTGN gestionan la documentación los técnicos/as CTGN
+    const col = parts[1]; const adm = col === 'ctgn' ? C.isCTGNMgr() : staff;
     if (col === 'ctgn' && staff && !C.isCTGNMgr() && !C.hasRole('ctgn')) { view.innerHTML = `<div class="card notice">${C.t('notFound')}</div>`; return; }
     if (parts[2] === 'docs') return viewDocs(view, alive, col, parts[3] || null, adm);
     if (parts[2] === 'gestiones') return viewGestiones(view, col, adm);
@@ -683,7 +694,10 @@ async function viewConsulta(view, alive, id) {
     ${c.estado === 'respondida'
       ? `<div class="bubble fed"><strong>GIF-FGN</strong><p>${esc(c.respuesta).replace(/\n/g, '<br>')}</p><small>${tt('answeredOn')} ${C.fmtDate(c.fechaRespuesta)} · ${tt('closed')}</small></div>`
       : staff ? `<form class="card form" id="ans"><label>${tt('answerOne')}<textarea name="r" rows="5" required maxlength="5000"></textarea></label><button class="btn">${tt('answerBtn')}</button></form>`
-        : `<p class="fine">⏳ ${tt('waitAnswer')}</p>`}`;
+        : `<p class="fine">⏳ ${tt('waitAnswer')}</p>`}
+    ${c.uid === C.S.user.uid ? borrarPropioBtn(C.S.lang === 'es' ? 'Borrar esta comunicación' : 'Komunikazio hau ezabatu') : ''}`;
+  bindBorrarPropio(view, { col: 'consultas', id, titulo: C.S.lang === 'es' ? 'Borrar la comunicación' : 'Komunikazioa ezabatu',   // v19
+    borra: C.S.lang === 'es' ? ['La comunicación y la respuesta', 'Sus archivos en Drive (a la papelera)'] : ['Komunikazioa eta erantzuna', 'Bere fitxategiak Driven (zakarrontzira)'], despues: () => { location.hash = hCons(''); } });
   view.querySelectorAll('[data-att]').forEach((b) => { b.onclick = () => { const a = c.adjuntos[+b.dataset.att]; openPrivate(a.id, { col: 'consultas', id }, a.nombre); }; });
   bindGaleria(view, (c.adjuntos || []).filter((a) => isMedia(a.mime)), { col: 'consultas', id }, { key: 'k' });   // v18
   const f = view.querySelector('#ans');
@@ -725,8 +739,15 @@ async function viewInbox(view, alive, colFilter) {
 // ---------------------------------------------------------------------
 //  LIQUIDACIÓN DE GASTOS DEL EQUIPO ARBITRAL
 // ---------------------------------------------------------------------
-const PROVS = Object.keys(LOCALIDADES);
-const ALL_LOCS = [...new Set(Object.values(LOCALIDADES).flat())].sort((a, b) => a.localeCompare(b, 'es'));
+// v19: provincias de toda España (Gipuzkoa la primera) + «Fuera de España». Se cargan solo al abrir el formulario.
+let LOCALIDADES = null; let PROVS = []; let ALL_LOCS = [];
+const FUERA = '__fuera';
+async function cargarLoc() {
+  if (LOCALIDADES) return;
+  LOCALIDADES = (await import('./localidades.js')).LOCALIDADES;
+  PROVS = ['Gipuzkoa', ...Object.keys(LOCALIDADES).filter((p) => p !== 'Gipuzkoa').sort((a, b) => a.localeCompare(b, 'es'))];
+  ALL_LOCS = [...new Set(Object.values(LOCALIDADES).flat())].sort((a, b) => a.localeCompare(b, 'es'));
+}
 const draftKey = () => 'gif-liq-' + C.S.user.uid;
 const newDay = (prev) => ({ fecha: new Date().toISOString().slice(0, 10), desde: prev?.desde || '', vuelta: true, kmIda: 0, km: 0, auto: 0, colec: 0, taxi: 0, aloj: 0, diet: 0, arb: 0, otros: 0 });
 const dayTotal = (d) => d.km * KM_EUR + CONCEPTOS.reduce((s, k) => s + num(d[k]), 0);
@@ -791,7 +812,15 @@ async function liqAdminList(view, alive) {
 }
 
 /** Formulario (nuevo o reenvío tras corrección) */
+/** v19: la persona borra su liquidación mientras no esté aceptada */
+function bindBorrarLiq(view, l) {
+  const es = C.S.lang === 'es';
+  bindBorrarPropio(view, { col: 'liquidaciones', id: l.id, titulo: es ? `Borrar la liquidación ${l.numero}` : `${l.numero} likidazioa ezabatu`,
+    borra: es ? ['La liquidación en la app', 'Su PDF y los justificantes en Drive (a la papelera)'] : ['Likidazioa aplikazioan', 'Bere PDFa eta frogagiriak Driven (zakarrontzira)'],
+    conserva: es ? ['El correo que ya recibió la federación'] : ['Federazioak jada jaso zuen posta'], despues: () => { location.hash = hLiq('entregadas'); } });
+}
 function liqForm(view, existing) {
+  if (!LOCALIDADES) { view.innerHTML = `<p class="muted">${C.t('loading')}</p>`; cargarLoc().then(() => liqForm(view, existing)).catch((e) => C.toast(C.errMsg(e), 'error')); return; }   // v19
   const P = C.S.profile; const pay = P.datosPago || {};
   let D;
   if (existing) D = { ...JSON.parse(JSON.stringify(existing)), prov: existing.lugar?.prov || 'Gipuzkoa', loc: existing.lugar?.loc || '', guardar: true, files: [] };
@@ -803,6 +832,8 @@ function liqForm(view, existing) {
   const corr = existing?.correccion?.cambios || {};
   const saveDraft = () => { if (existing) return; const { files, ...rest } = D; try { localStorage.setItem(draftKey(), JSON.stringify(rest)); } catch {} };
   const locs = () => LOCALIDADES[D.prov] || [];
+  if (existing?.lugar?.fuera) D.prov = FUERA;
+  const SEP = '<option disabled>──────────</option>';
   view.innerHTML = back(existing ? hLiq(existing.id) : hLiq('')) + `<h1>🧾 ${tt('liqNew')}</h1>
     ${existing ? `<div class="notice card warn">✏️ ${tt('corrBanner')}${existing.correccion?.comentario ? `<br><em>“${esc(existing.correccion.comentario)}”</em>` : ''}</div>` : ''}
     <form id="liq" class="liq-form" autocomplete="off">
@@ -812,8 +843,10 @@ function liqForm(view, existing) {
         ${myLiqRoles().length > 1 && !existing ? `<label>${tt('calidadPick')}<select name="estamento">${myLiqRoles().map((r) => `<option value="${r}" ${D.estamento === r ? 'selected' : ''}>${esc(tt('cal_' + r))}</option>`).join('')}</select></label>` : ''}
         <p class="pills" id="est-pills"></p></section>
       <section class="card form"><h3>${tt('trip')}</h3>
-        <div class="two"><label>${tt('prov')}<select name="prov">${PROVS.map((p) => `<option ${p === D.prov ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
-        <label>${tt('loc')}<select name="loc"></select></label></div>
+        <div class="two"><label>${tt('prov')}<select name="prov">${PROVS.map((p, i) => `<option ${p === D.prov ? 'selected' : ''}>${esc(p)}</option>${i === 0 ? SEP : ''}`).join('')}${SEP}<option value="${FUERA}" ${D.prov === FUERA ? 'selected' : ''}>🌍 ${tt('fuera')}</option></select></label>
+        <label id="loc-es">${tt('loc')}<select name="loc"></select></label>
+        <label id="loc-fuera" hidden>${tt('fueraLoc')}<input name="locx" maxlength="120" placeholder="${esc(tt('fueraPh'))}" value="${D.prov === FUERA ? esc(D.loc) : ''}"></label></div>
+        <p class="fine" id="fuera-help" hidden>🌍 ${tt('fueraHelp')}</p>
         <label>${tt('motivo')}<input name="motivo" value="${esc(D.motivo)}" maxlength="140" required></label></section>
       <section class="card form"><h3>${tt('perDay')}</h3><div id="days"></div>
         <button type="button" class="btn secondary add-day" id="add-day">＋ ${tt('addDay')}</button></section>
@@ -829,9 +862,11 @@ function liqForm(view, existing) {
       <section class="card form"><h3>${tt('sign')}</h3><canvas class="sig" id="sig"></canvas>
         <div class="sig-bar"><span>${tt('signHelp')}</span><button type="button" class="link" id="sig-clear">${tt('clear')}</button></div></section>
       <button class="btn" id="liq-send" disabled>${existing ? tt('corrSend') : tt('sendLiq')}</button><p class="fine center">${tt('sendHelp')}</p>
-    </form>`;
+    </form>${existing ? borrarPropioBtn(C.S.lang === 'es' ? 'Borrar esta liquidación' : 'Likidazio hau ezabatu') : ''}`;
+  if (existing) bindBorrarLiq(view, existing);   // v19
   const form = view.querySelector('#liq');
-  const fillLocs = () => { form.loc.innerHTML = `<option value="">—</option>` + locs().map((l) => `<option ${l === D.loc ? 'selected' : ''}>${esc(l)}</option>`).join(''); };
+  const fuera = () => D.prov === FUERA;
+  const fillLocs = () => { const f = fuera(); view.querySelector('#loc-es').hidden = f; view.querySelector('#loc-fuera').hidden = !f; view.querySelector('#fuera-help').hidden = !f; if (f) return; form.loc.innerHTML = `<option value="">—</option>` + locs().map((l) => `<option ${l === D.loc ? 'selected' : ''}>${esc(l)}</option>`).join(''); };
   fillLocs();
   let signed = false;
   const check = () => { view.querySelector('#gt').textContent = eur(liqTotal(D.dias)); view.querySelector('#liq-send').disabled = !(signed && liqTotal(D.dias) > 0); };
@@ -842,7 +877,8 @@ function liqForm(view, existing) {
     kmTimers[i] = setTimeout(async () => {
       const out = view.querySelector(`[data-kmres="${i}"]`); if (out) out.textContent = '🗺️ ' + tt('kmCalc');
       try {
-        const r = await C.api.callScript('km', { origen: `${d.desde}, ${provOf(d.desde)}`, destino: `${D.loc}, ${D.prov}` });
+        const po = provOf(d.desde);   // v19: Google Maps con toda España y con destinos fuera de España
+        const r = await C.api.callScript('km', { origen: po ? `${d.desde}, ${po}, España` : d.desde, destino: fuera() ? D.loc : `${D.loc}, ${D.prov}, España` });
         d.kmIda = Math.round(r.km); d.km = d.vuelta ? d.kmIda * 2 : d.kmIda; drawDays(); saveDraft();
       } catch (e) { console.warn(e); if (out) out.textContent = '⚠️ ' + tt('kmErr'); }
     }, 300);
@@ -882,7 +918,8 @@ function liqForm(view, existing) {
   view.querySelector('#add-day').onclick = () => { const last = D.dias[D.dias.length - 1]; const nd = newDay(last);
     if (last?.fecha) { const x = new Date(last.fecha); x.setDate(x.getDate() + 1); nd.fecha = x.toISOString().slice(0, 10); }
     D.dias.push(nd); drawDays(); calcKm(D.dias.length - 1); saveDraft(); };
-  form.prov.onchange = () => { D.prov = form.prov.value; D.loc = ''; fillLocs(); drawDays(); saveDraft(); };
+  form.prov.onchange = () => { D.prov = form.prov.value; D.loc = ''; form.locx.value = ''; fillLocs(); drawDays(); saveDraft(); };
+  let locxT; form.locx.oninput = () => { D.loc = form.locx.value.trim(); clearTimeout(locxT); locxT = setTimeout(() => { D.dias.forEach((_, i) => calcKm(i)); drawDays(); saveDraft(); }, 900); };
   form.loc.onchange = () => { D.loc = form.loc.value; D.dias.forEach((_, i) => calcKm(i)); drawDays(); saveDraft(); };
   ['dni', 'iban', 'motivo'].forEach((k) => { form[k].oninput = () => { D[k] = form[k].value; saveDraft(); }; });
   form.guardar.onchange = () => { D.guardar = form.guardar.checked; saveDraft(); };
@@ -913,7 +950,7 @@ function liqForm(view, existing) {
       const numero = existing ? existing.numero : await C.api.nextLiqNumber(year);
       const dias = D.dias.map((d) => ({ fecha: d.fecha, desde: d.desde, vuelta: !!d.vuelta, km: num(d.km), ...Object.fromEntries(CONCEPTOS.map((k) => [k, num(d[k])])) }));
       const liq = { numero, uid: C.S.user.uid, nombre: C.fullName(P), email: C.S.user.email, dni: D.dni, iban: D.iban, estamento: D.estamento,
-        lugar: { prov: D.prov, loc: D.loc }, motivo: D.motivo, dias, total: liqTotal(dias) };
+        lugar: fuera() ? { prov: tt('fuera'), loc: D.loc, fuera: true } : { prov: D.prov, loc: D.loc }, motivo: D.motivo, dias, total: liqTotal(dias) };
       const pdf = await buildLiqPdf(liq, sig.toPng(), (existing?.justificantes?.length || 0) + D.files.length);
       const pdfFile = new File([pdf], `Liquidacion-${numero}-${C.fullName(P).replace(/[^\wÀ-ÿ]+/g, '_')}.pdf`, { type: 'application/pdf' });
       const up = await upload(pdfFile, { tipo: 'liq', numero, estamento: D.estamento });
@@ -927,7 +964,7 @@ function liqForm(view, existing) {
   };
 }
 const EST_PDF = { juez: ['Arbitrala / Arbitral', 'Epailea / Juez/a'], directivo: ['Zuzendaritza / Directivo', 'Zuzendaritzako kidea / Directivo/a'], personal: ['GIFeko langilea / Personal GIF', 'GIFeko langilea / Personal GIF'], presidente: ['Lehendakaritza / Presidencia', 'Lehendakaria / Presidente/a'], tecnicoCTGN: ['GITZ / CTGN', 'GITZeko teknikaria / Técnico/a CTGN'] };
-const provOf = (loc) => PROVS.find((p) => LOCALIDADES[p].includes(loc)) || '';
+const provOf = (loc) => (LOCALIDADES ? PROVS.find((p) => LOCALIDADES[p].includes(loc)) || '' : '');
 
 export function signaturePad(canvas, onDraw) {
   const ctx = canvas.getContext('2d'); let drawing = false; let has = false;
@@ -962,7 +999,9 @@ async function liqDetail(view, alive, id) {
     <section class="card"><button class="btn small secondary" id="v-pdf">📄 ${tt('viewPdf')}</button>
       ${(l.justificantes || []).map((j, i) => (isMedia(j.mime) ? '' : `<button class="btn small secondary" data-j="${i}">${fileIcon(j.mime)} ${esc(j.nombre.slice(0, 20))}</button>`)).join('')}
       ${galeria((l.justificantes || []).filter((j) => isMedia(j.mime)), { key: 'j' })}</section>
-    ${staff && l.estado === 'pendiente' ? `<div id="adm-act"><button class="btn ok" id="l-ok">✔ ${tt('accept')}</button><button class="btn warn" id="l-corr">✏️ ${tt('correct')}</button></div>` : ''}`;
+    ${staff && l.estado === 'pendiente' ? `<div id="adm-act"><button class="btn ok" id="l-ok">✔ ${tt('accept')}</button><button class="btn warn" id="l-corr">✏️ ${tt('correct')}</button></div>` : ''}
+    ${l.uid === C.S.user.uid && l.estado !== 'aceptada' ? borrarPropioBtn(C.S.lang === 'es' ? 'Borrar esta liquidación' : 'Likidazio hau ezabatu') : ''}`;
+  bindBorrarLiq(view, l);
   view.querySelector('#v-pdf').onclick = () => openPrivate(l.pdfId, ref, `${tt('number')} ${l.numero}`);
   view.querySelectorAll('[data-j]').forEach((b) => { b.onclick = () => { const j = l.justificantes[+b.dataset.j]; openPrivate(j.id, ref, j.nombre); }; });
   bindGaleria(view, (l.justificantes || []).filter((j) => isMedia(j.mime)), ref, { key: 'j' });   // v18: justificantes en foto, visibles

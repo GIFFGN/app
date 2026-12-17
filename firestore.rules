@@ -147,13 +147,16 @@ service cloud.firestore {
     //  v11
     // =================================================================
     // Documentación de cada colectivo: solo ese colectivo la ve; la gestiona la administración
+    // v19: la documentación del CTGN la gestionan también los técnicos/as CTGN
     match /intranetCarpetas/{id} {
-      allow read: if isStaff() || (isPrivate() && resource.data.colectivo in myRoles());
-      allow write: if isStaff();
+      allow read: if isStaff() || (isPrivate() && resource.data.colectivo in myRoles()) || (isCTGNMgr() && resource.data.colectivo == 'ctgn');
+      allow create, update: if isStaff() || (isCTGNMgr() && request.resource.data.colectivo == 'ctgn');
+      allow delete: if isStaff() || (isCTGNMgr() && resource.data.colectivo == 'ctgn');
     }
     match /intranetDocs/{id} {
-      allow read: if isStaff() || (isPrivate() && resource.data.colectivo in myRoles());
-      allow write: if isStaff();
+      allow read: if isStaff() || (isPrivate() && resource.data.colectivo in myRoles()) || (isCTGNMgr() && resource.data.colectivo == 'ctgn');
+      allow create, update: if isStaff() || (isCTGNMgr() && request.resource.data.colectivo == 'ctgn');
+      allow delete: if isStaff() || (isCTGNMgr() && resource.data.colectivo == 'ctgn');
     }
 
     // Comunicación con la federación: cada persona ve las suyas; la administración, todas
@@ -262,7 +265,7 @@ service cloud.firestore {
       allow read: if isStaff() || veCaso(resource.data);
       allow create: if request.resource.data.uid == request.auth.uid
         && ((request.resource.data.como == 'club' && clubish() && request.resource.data.clubId == myClub())
-            || (request.resource.data.como in ['tecnico', 'juez', 'directivo', 'ctgn', 'tecnicoCTGN'] && tieneRol(request.resource.data.como))
+            || (request.resource.data.como in ['tecnico', 'juez', 'directivo', 'tecnicoCTGN'] && tieneRol(request.resource.data.como))
             || (request.resource.data.como == 'usuario' && verified()))
         && request.resource.data.estado == 'pendiente'
         && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 40
