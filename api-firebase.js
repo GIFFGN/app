@@ -42,7 +42,8 @@ const clubId = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/
 async function syncCTGN(u, roles) {
   const ref = doc(db, 'ctgnAtletas', u.uid);
   if (roles.includes('ctgn')) await setDoc(ref, { nombre: [u.nombre, u.apellidos].filter(Boolean).join(' '), email: u.email || '', sexo: u.sexo || '', club: u.club || '', activo: true, actualizado: serverTimestamp() }, { merge: true });
-  else { const s = await getDoc(ref); if (s.exists()) await updateDoc(ref, { activo: false }); }
+  // v19.1: la administración no puede leer las fichas del CTGN; se marca inactiva sin leerla (si no existe, no pasa nada)
+  else { try { await updateDoc(ref, { activo: false }); } catch (e) { if (e.code !== 'not-found') console.warn('ctgnAtletas', e.code); } }
 }
 const pageRef = (id) => (id === 'intranet' ? doc(db, 'intranet', 'pagina') : doc(db, 'paginas', id));
 const googleProvider = () => {
@@ -197,8 +198,9 @@ export default {
     if (!ok.length) { await updateDoc(doc(db, 'usuarios', u.uid), { 'solicitud.estado': 'rechazada' }); return; }
     const prev = Array.isArray(u.roles) && u.roles.length ? u.roles : [u.rol || 'usuario'];
     const roles = [...new Set([...prev, ...ok])].filter((r) => r !== 'usuario');
-    const PR = ['admin', 'presidente', 'personal', 'directivo', 'club', 'tecnico', 'juez', 'ctgn'];
-    const d = { roles, rol: PR.find((r) => roles.includes(r)), 'solicitud.estado': 'aprobada', 'solicitud.aprobados': ok, 'avisos.email': true };
+    // v19.1: + técnico/a CTGN (antes quedaba sin rol principal y fallaba al aprobar)
+    const PR = ['admin', 'presidente', 'personal', 'tecnicoCTGN', 'directivo', 'club', 'tecnico', 'juez', 'ctgn'];
+    const d = { roles, rol: PR.find((r) => roles.includes(r)) || 'usuario', 'solicitud.estado': 'aprobada', 'solicitud.aprobados': ok, 'avisos.email': true };
     if (s.club && (ok.includes('club') || ok.includes('tecnico'))) { d.club = s.club; d.clubId = clubId(s.club); d.clubFuera = !!s.clubFuera; }
     if (s.entidad) d.entidad = s.entidad;
     if (ok.includes('ctgn')) { d.sexo = s.sexo || ''; d.consentSalud = { fecha: serverTimestamp() }; }
