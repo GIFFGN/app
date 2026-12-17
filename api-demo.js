@@ -80,6 +80,8 @@ export default {
   },
   async findUserByEmail(email) { await wait(); return users.filter((u) => u.email === email.trim()).map((u) => ({ ...u })); },
   async updateUser(u, data) { await wait(); Object.assign(users.find((x) => x.uid === u.uid), data); },
+  async deleteUserAdmin(uid) { await wait(); users = users.filter((u) => u.uid !== uid); return { ok: true, acceso: true }; },
+  async setMySexo(uid, sexo) { users.find((u) => u.uid === uid).sexo = sexo; const a = (cols.ctgnAtletas || []).find((x) => x.id === uid); if (a) a.sexo = sexo; },
   async requestIntranet(uid, sol) { users.find((u) => u.uid === uid).solicitud = { ...sol, fecha: Date.now() }; },
   async resolveRequest(x, ok) {
     await wait(); const u = users.find((y) => y.uid === x.uid); const s = u.solicitud || {};
@@ -93,7 +95,7 @@ export default {
   },
 
   async listComms(roles, isStaff, n = 20, before = null) {
-    await wait(); roles = ['usuario', ...[].concat(roles)];
+    await wait(); roles = ['usuario', ...[].concat(roles)].filter((r) => !['admin', 'personal', 'presidente'].includes(r));
     return comms.filter((c) => (isStaff || c.destinatarios.some((d) => roles.includes(d))) && (!before || c.fecha < before))
       .sort((a, b) => b.fecha - a.fecha).slice(0, n);
   },
@@ -114,6 +116,7 @@ export default {
     await wait(300);
     if (action === 'km') { const h = [...(d.origen + d.destino)].reduce((a, c) => a + c.charCodeAt(0), 0); return { ok: true, km: 10 + (h % 90) }; }
     if (action === 'papelera') return { ok: true, borrados: (d.ids || []).length };
+    if (action === 'ocr') return { ok: true, texto: 'Calentamiento 400 libre\n8x50 técnica\nPrincipal: 10x100 a 1:40' };
     if (action === 'traducir') return { ok: true, textos: d.textos.map((x) => `[${d.a.toUpperCase()}] ${x}`) };
     if (action === 'subir') { const id = 'demo-' + (++fileN); files[id] = d; return { ok: true, id }; }
     if (action === 'ver') { const f = files[d.fileId]; if (!f) throw new Error('Archivo de prueba no disponible'); return { ok: true, ...f }; }
@@ -126,7 +129,7 @@ export default {
     await wait(60);
     const ok = (o, [a, op, b]) => { const v = a.split('.').reduce((x, k) => x?.[k], o);
       return op === '==' ? v === b : op === 'in' ? b.includes(v) : op === 'array-contains' ? (v || []).includes(b) : op === '>=' ? v >= b : op === '<=' ? v <= b : op === '!=' ? v !== b : true; };
-    let l = (cols[name] || []).filter((o) => filtros.every((f) => ok(o, f)));
+    let l = (name === 'comunicaciones' ? comms : (cols[name] || [])).filter((o) => filtros.every((f) => ok(o, f)));
     if (orden) l = l.sort((a, b) => (a[orden[0]] > b[orden[0]] ? 1 : -1) * (orden[1] === 'desc' ? -1 : 1));
     return clone(l);
   },

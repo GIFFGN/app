@@ -283,3 +283,21 @@ En Apps Script, después de pegar el código: **Implementar › Gestionar implem
 - **Panel del administrador/a:** campo Sexo en las fichas con rol CTGN (activa «Mi ciclo» si es mujer).
 
 Recuerda el paso 1.6 (Nueva versión de la implementación) también en esta versión.
+
+## Novedades v16 (16/12/2026)
+- **Personal GIF y presidente/a = subadministración:** aprueban solicitudes, dan y quitan roles y borran cuentas, salvo Administrador/a, Personal GIF, Presidente/a y «Gestión CTGN» (solo el administrador/a).
+- **Rol nuevo «Presidente/a»:** mismos accesos que el personal GIF + zona «Presidencia» para enviar comunicaciones a la Asamblea General (clubes), la Junta Directiva y otros roles (texto, documentos, fotos, audio, dictado). Se reciben en Documentación (apartado «Asamblea General», «Junta Directiva» o «Presidencia»).
+- **Datos de salud del CTGN:** solo con la casilla «Gestión CTGN» (el rol de administrador/a por sí solo ya no basta). Al borrar una cuenta se borran sus datos del CTGN; se conservan liquidaciones, comunicaciones y solicitudes.
+- **Panel de administración plegado** (nombre + roles), papelera para borrar usuarios, buscador y filtros.
+- **Botón Guardar verde/rojo** en el panel, el perfil, las páginas, los motivos y Mi bienestar.
+- **CTGN:** gráficas Semana (L-D) / Mes natural / Temporada, con navegación; ciclo en las gráficas de las deportistas y «Sensaciones según el ciclo»; el sexo lo indica la deportista (se le pregunta si falta); texto y fotos separados por sección al publicar; tarjeta «Entrenamientos publicados» para la gestión; informe arreglado (límite de Firestore); bloques sin traducción automática y con ✏️ para renombrar; la paleta se desliza con el dedo.
+- **Solicitudes:** el personal técnico actúa «como club» o «como técnico/a» (estas solo las ve la persona); motivos editables por la federación (crear, renombrar, ocultar).
+- **Tarjetas de rol del inicio:** imágenes fijas (rol-*.png) en vez de dibujarlas en el móvil.
+- **Apps Script:** acción `borrarUsuario` (necesita el permiso nuevo de `appsscript.json`), subida `presidencia`, `migrarV16` (las solicitudes antiguas pasan a «como club»).
+
+## Novedades v17 (17/12/2026) — incluye la v16 (no se llegó a instalar)
+- **Gestión CTGN solo para personal GIF que entrena:** nunca cuentas de administración ni presidencia (reglas, app y Apps Script). `migrarV17` quita la casilla a quien no corresponda.
+- **Ciclo:** novedades del ciclo en el informe de la app (el correo solo dice cuántas deportistas tienen novedades); se marca arrastrando o tocando bloque y día; relleno automático de días previos y de regla; la deportista puede borrar sus registros de bienestar y RM.
+- **Solicitudes para todos los roles** (sustituye a «Comunicaciones con la federación»; las antiguas quedan como historial). Motivos por rol editables.
+- **Piezas comunes:** cuadro de mensaje único (mensaje.js), hoja de confirmación de borrado, selector de periodo (Día/Semana/Mes/Temporada con ‹ ›), filtros (pestañas + buscador + etiquetas), editor de listas (motivos, bloques, ejercicios, carpetas), selector de temporada en todas las gestiones y en la documentación.
+- **Foto de la hoja de entrenamiento → texto** (Apps Script `ocr`, lector de Google Drive).

@@ -9,10 +9,11 @@
 // =====================================================================
 import { LOCALIDADES } from './localidades.js';
 import { temporadaDe } from './traducir.js';
-import { traducirPares } from './ext-common.js';
+import { traducirPares, confirmSheet, seasonBar, bindSeason as bindSeasonBar, editorLista, enTemporada, filtros, bindFiltros, coincide } from './ext-common.js';
+import { viewPresidencia, presDocs, apartadoPres } from './presidencia.js';
 
 export const COLECTIVOS = ['club', 'tecnico', 'directivo', 'ctgn', 'juez'];   // con Gestiones + Documentación
-export const LIQ_ROLES = ['juez', 'directivo', 'personal'];                    // v12: pueden hacer liquidaciones
+export const LIQ_ROLES = ['juez', 'directivo', 'personal', 'presidente'];   // v16: + presidente/a                    // v12: pueden hacer liquidaciones
 const ZONAS = ['ctgn', 'juez', 'club', 'tecnico', 'directivo'];               // v14: mismo orden que el inicio               // v12: orden de las zonas
 export const TIPOS = ['pregunta', 'duda', 'consulta', 'sugerencia', 'reclamacion'];
 const CONCEPTOS = ['auto', 'colec', 'taxi', 'aloj', 'diet', 'arb', 'otros'];
@@ -74,7 +75,7 @@ const L = {
     personalZone: 'GIFeko langileak', personalSub: 'Nire likidazioak', cesiones: 'Materialaren lagapena', cesionesSub: 'Eskatu materiala · Nire lagapenak',
     casos: 'Eskaerak federazioari', casosSub: 'Egoitzak, lizentziak, ziurtagiriak, txapelketak', casosAdm: 'Klubetako eskaerak', directos: 'Zuzeneko emaitzak', directosSub: 'Argitaratu Splash-eko esteka',
     ctgnZone: 'GITZ kudeaketa', ctgnZoneSub: 'Entrenamenduak, kirolariak eta txostenak', liqsAll: 'Likidazio guztiak', myLiqs: 'Nire likidazioak', calidadPick: 'Zein kalitatean?',
-    est_juez: 'Arbitrala', est_directivo: 'Zuzendaritza', est_personal: 'GIFeko langilea', cal_juez: 'Epailea', cal_directivo: 'Zuzendaritzako kidea', cal_personal: 'GIFeko langilea',
+    est_juez: 'Arbitrala', est_directivo: 'Zuzendaritza', est_personal: 'GIFeko langilea', est_presidente: 'Lehendakaritza', cal_juez: 'Epailea', cal_directivo: 'Zuzendaritzako kidea', cal_personal: 'GIFeko langilea', cal_presidente: 'Lehendakaria',
     onlyLiq: 'Atal hau epaile taldearentzat, zuzendaritzarentzat eta GIFeko langileentzat da.', wpLiga: 'Ur poloa · Liga eskolarra', normDisc: 'Diziplina',
   },
   es: {
@@ -126,7 +127,7 @@ const L = {
     personalZone: 'Personal GIF', personalSub: 'Mis liquidaciones', cesiones: 'Cesión de material', cesionesSub: 'Solicitar material · Mis cesiones',
     casos: 'Solicitudes a la federación', casosSub: 'Sedes, licencias, certificados, competición', casosAdm: 'Solicitudes de clubes', directos: 'Resultados en directo', directosSub: 'Publicar el enlace de Splash',
     ctgnZone: 'Gestión CTGN', ctgnZoneSub: 'Entrenamientos, deportistas e informes', liqsAll: 'Todas las liquidaciones', myLiqs: 'Mis liquidaciones', calidadPick: '¿En calidad de?',
-    est_juez: 'Arbitral', est_directivo: 'Directivo', est_personal: 'Personal GIF', cal_juez: 'Juez/a', cal_directivo: 'Directivo/a', cal_personal: 'Personal GIF',
+    est_juez: 'Arbitral', est_directivo: 'Directivo', est_personal: 'Personal GIF', est_presidente: 'Presidencia', cal_juez: 'Juez/a', cal_directivo: 'Directivo/a', cal_personal: 'Personal GIF', cal_presidente: 'Presidente/a',
     onlyLiq: 'Esta sección es para el equipo arbitral, directivos/as y personal GIF.', wpLiga: 'Waterpolo · Liga escolar', normDisc: 'Disciplina',
   },
 };
@@ -148,7 +149,7 @@ const dayFmt = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 // ---------------------------------------------------------------------
 //  Archivos: imagen reducida, base64, subida por la aplicación web
 // ---------------------------------------------------------------------
-function blobToBase64(blob) {
+export function blobToBase64(blob) {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
 }
 /** Foto → JPEG de 1600 px como máximo (baja resolución) */
@@ -225,12 +226,13 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
   const L = C.S.lang;
   const hRoute = (id, x) => C.href(id, L, x);
   // Rutas: '' · zona/<rol>[/gestiones|/docs[/carpeta]] · enviar · (antiguas: gestiones, docs)
+  if (parts[0] === 'presidencia') return viewPresidencia(view, alive, parts);   // v16
   if (!parts.length) {
     if (staff) {
       view.innerHTML = C.header('intranet') + `<div class="mi-list">
+        ${C.hasRole('presidente') ? card(hIntranet('presidencia'), '🏛️', L === 'es' ? 'Presidencia' : 'Lehendakaritza', L === 'es' ? 'Asamblea General · Junta Directiva' : 'Batzar Nagusia · Zuzendaritza Batzordea') : ''}
         ${card(hIntranet('enviar'), '📣', tt('sendComm'), tt('sendCommSub'))}
-        ${card(hCons('recibidas'), '📥', tt('inbox'), tt('inboxSub'), '<span class="mi-badge" id="inbox-n" hidden></span>')}
-        ${card(hRoute('casos', 'federacion'), '🗂️', tt('casosAdm'), tt('casosSub'), '<span class="mi-badge" id="casos-n" hidden></span>')}
+        ${card(hRoute('casos', 'federacion'), '🗂️', L === 'es' ? 'Solicitudes' : 'Eskaerak', L === 'es' ? 'De todos los roles, por temporada' : 'Rol guztienak, denboraldika', '<span class="mi-badge" id="casos-n" hidden></span>')}
         ${card(hLiq(''), '🧾', tt('liqsAll'), tt('pendings') + ' / ' + tt('accepteds'), '<span class="mi-badge" id="liq-n" hidden></span>')}
         ${card(hRoute('cesiones', 'federacion'), '📦', tt('cesiones'), tt('pendings') + ' · ' + (L === 'es' ? 'disponibilidad' : 'erabilgarritasuna'), '<span class="mi-badge" id="ces-n" hidden></span>')}
         ${card(hRoute('directos'), '⏱️', tt('directos'), tt('directosSub'))}
@@ -240,7 +242,6 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
         ${C.isCTGNMgr() ? card(C.href('ctgn', L), zoneIcon('ctgn'), C.ROLE_LABELS.ctgn[L], tt('zoneSub')) : ''}
         ${card(hIntranet('zona/personal'), '🏛️', tt('personalZone'), tt('personalSub'))}
       </div>`;
-      C.api.listConsultas().then((l) => { const n = l.filter((c) => c.estado !== 'respondida').length; badge(view, '#inbox-n', n, alive); }).catch(() => {});
       C.api.listLiqs().then((l) => { const n = l.filter((c) => c.estado === 'pendiente').length; badge(view, '#liq-n', n, alive); }).catch(() => {});
       C.api.listCasos?.(null).then((l) => badge(view, '#casos-n', l.filter((c) => c.estado === 'pendiente').length, alive)).catch(() => {});
       C.api.listCesiones?.(null).then((l) => badge(view, '#ces-n', l.filter((c) => c.estado === 'pendiente').length, alive)).catch(() => {});
@@ -288,9 +289,8 @@ function viewGestiones(view, col, admin) {
   const clubish = col === 'club' || col === 'tecnico';
   view.innerHTML = back(base) + `<h1>🗂️ ${tt('gestiones')}${admin ? ' · ' + esc(C.ROLE_LABELS[col][L]) : ''}</h1><div class="mi-list">
     ${LIQ_ROLES.includes(col) ? card(admin ? hLiq('') : hLiq(''), '🧾', tt('liqs'), tt('liqsSub')) : ''}
-    ${clubish ? card(C.href('casos', L, admin ? 'federacion' : ''), '🗂️', admin ? tt('casosAdm') : tt('casos'), tt('casosSub')) : ''}
+    ${card(C.href('casos', L, admin ? 'federacion/' + col : ''), '🗂️', L === 'es' ? 'Solicitudes a la federación' : 'Eskaerak federazioari', L === 'es' ? 'Conversación con la federación, por motivos' : 'Elkarrizketa federazioarekin, arrazoien arabera')}
     ${clubish ? card(C.href('cesiones', L, admin ? 'federacion' : ''), '📦', tt('cesiones'), tt('cesionesSub')) : ''}
-    ${!clubish ? card(admin ? hCons('recibidas/' + col) : hCons(''), '✉️', admin ? tt('inbox') : tt('contact'), admin ? colLabel(col) : tt('contactSub')) : ''}
   </div>`;
 }
 
@@ -298,8 +298,10 @@ function viewGestiones(view, col, admin) {
 const SEASONS = () => { const cur = temporadaDe(); const y0 = 2026; const y = Number(cur.slice(0, 4)); const out = []; for (let i = y; i >= y0; i--) out.push(`${i}-${i + 1}`); return out; };
 async function viewDocs(view, alive, col, folderId, admin) {
   const st = (C.S.docs ||= { temporada: temporadaDe() });
-  const base = admin ? `zona/${col}/docs` : 'docs';
-  const up = admin ? hIntranet('zona/' + col) : hIntranet('');
+  const base = `zona/${col}/docs`;   // v16: también sin ser administración (antes 'docs' y se perdía el colectivo con varios roles)
+  const up = hIntranet('zona/' + col);
+  // v16: apartado con lo que envía la presidencia (Asamblea General / Junta Directiva / Presidencia)
+  if (folderId === '_pres') return presDocs(view, alive, col, hIntranet(base));
   view.innerHTML = `<p class="muted">${C.t('loading')}</p>`;
   let carpetas = []; let docs = [];
   try {
@@ -311,26 +313,41 @@ async function viewDocs(view, alive, col, folderId, admin) {
   } catch (e) { if (alive()) view.innerHTML = `<div class="card notice">${C.errMsg(e)}</div>`; return; }
   if (!alive()) return;
   carpetas.sort((a, b) => (a.orden || 0) - (b.orden || 0) || fname(a).localeCompare(fname(b)));
-  const seasonSel = `<label class="season-pick">${tt('season')}<select id="doc-season">${SEASONS().map((s) => `<option ${s === st.temporada ? 'selected' : ''}>${s}</option>`).join('')}</select></label>`;
-  const bindSeason = () => { const s = view.querySelector('#doc-season'); if (s) s.onchange = () => { st.temporada = s.value; location.hash = hIntranet(base); viewDocs(view, alive, col, null, admin); }; };
+  if (!admin) carpetas = carpetas.filter((f) => !f.oculto);   // v17: carpetas ocultas
+  // v17: el mismo selector de temporada que el resto de la app (‹ Temporada 2026-27 ›)
+  const stS = { temp: st.temporada.slice(0, 5) + st.temporada.slice(7) };
+  const seasonSel = seasonBar(stS);
+  const bindSeason = () => bindSeasonBar(view, stS, () => { st.temporada = `${stS.temp.slice(0, 4)}-${Number(stS.temp.slice(0, 4)) + 1}`; location.hash = hIntranet(base); viewDocs(view, alive, col, null, admin); });
 
   if (!folderId) {
     view.innerHTML = back(up) + `<h1>📚 ${tt('docs')}${admin ? ' · ' + esc(C.ROLE_LABELS[col][C.S.lang]) : ''}</h1>${seasonSel}
+      <div class="mi-list">${card(hIntranet(`${base}/_pres`), '🏛️', apartadoPres(col), C.S.lang === 'es' ? 'Comunicaciones de la presidencia, por fecha' : 'Lehendakaritzaren komunikazioak, dataren arabera')}</div>
       <div class="mi-list">${carpetas.length ? carpetas.map((f) => {
         const n = docs.filter((d) => d.carpeta === f.id).length;
-        return `<div class="folder-row">${card(hIntranet(`${base}/${f.id}`), f.designaciones ? '📋' : '📘', fname(f), `${n} ${C.S.lang === 'es' ? 'documento(s)' : 'dokumentu'}`)}
-          ${admin ? `<span class="folder-tools"><button class="icon-btn" data-f-ren="${esc(f.id)}" title="${tt('rename')}">✏️</button><button class="icon-btn" data-f-del="${esc(f.id)}" title="${tt('delFolder')}">🗑️</button></span>` : ''}</div>`;
+        return `<div class="folder-row ${f.oculto ? 'oculto' : ''}">${card(hIntranet(`${base}/${f.id}`), f.designaciones ? '📋' : '📘', fname(f) + (f.oculto ? (C.S.lang === 'es' ? ' (oculta)' : ' (ezkutuan)') : ''), `${n} ${C.S.lang === 'es' ? 'documento(s)' : 'dokumentu'}`)}
+          ${admin ? `<span class="folder-tools"><button class="icon-btn" data-f-del="${esc(f.id)}" title="${tt('delFolder')}">🗑️</button></span>` : ''}</div>`;
       }).join('') : `<p class="muted">${tt('noFolders')}</p>`}</div>
-      ${admin ? `<button class="btn secondary" id="f-new">＋ ${tt('newFolder')}</button><p class="fine">${C.S.lang === 'es' ? 'Cada 1 de octubre se empieza una temporada nueva.' : 'Urriaren 1ean denboraldi berria hasten da.'}</p>` : ''}`;
+      ${admin ? `<button class="btn secondary" id="f-new">⚙️ ${C.S.lang === 'es' ? 'Gestionar carpetas' : 'Karpetak kudeatu'}</button><p class="fine">${C.S.lang === 'es' ? 'Cada 1 de octubre se empieza una temporada nueva.' : 'Urriaren 1ean denboraldi berria hasten da.'}</p>` : ''}`;
     bindSeason();
     if (admin) {
-      view.querySelector('#f-new').onclick = () => folderDialog(null, async (d) => {
-        await C.api.addCarpeta({ temporada: st.temporada, colectivo: col, ...d, orden: carpetas.length + 1 });
-        viewDocs(view, alive, col, null, admin);
-      });
-      view.querySelectorAll('[data-f-ren]').forEach((b) => { b.onclick = (e) => { e.preventDefault(); const f = carpetas.find((x) => x.id === b.dataset.fRen);
-        folderDialog(f, async (d) => { await C.api.updateCarpeta(f.id, d); viewDocs(view, alive, col, null, admin); }); }; });
-      view.querySelectorAll('[data-f-del]').forEach((b) => { b.onclick = async (e) => { e.preventDefault(); if (!confirm(tt('delFolderQ'))) return;
+      // v17: el mismo editor de listas que motivos, bloques y ejercicios
+      view.querySelector('#f-new').onclick = () => {
+        const L0 = C.S.lang === 'es';
+        const items = carpetas.map((f) => ({ id: f.id, eu: f.nombre_eu || '', es: f.nombre_es || '', oculto: !!f.oculto, desig: !!f.designaciones, pordisc: !!f.porDisciplina }));
+        const m = editorLista({ titulo: L0 ? 'Carpetas' : 'Karpetak', datos: { c: items },
+          extra: (x, i) => `<label class="check"><input type="checkbox" data-i="${i}" data-k="desig" ${x.desig ? 'checked' : ''}> ${L0 ? 'Designaciones (pide competición y sede)' : 'Izendapenak (txapelketa eta egoitza)'}</label>
+            <label class="check"><input type="checkbox" data-i="${i}" data-k="pordisc" ${x.pordisc ? 'checked' : ''}> ${L0 ? 'Agrupar por disciplina' : 'Diziplinaka multzokatu'}</label>`,
+          onSave: async (D) => {
+            let orden = carpetas.length;
+            for (const x of D.c) {
+              const d = { nombre_eu: x.eu, nombre_es: x.es, oculto: !!x.oculto, designaciones: !!x.desig, porDisciplina: !!x.pordisc };
+              if (carpetas.some((f) => f.id === x.id)) await C.api.updateCarpeta(x.id, d);
+              else await C.api.addCarpeta({ temporada: st.temporada, colectivo: col, ...d, orden: ++orden });
+            }
+            m.remove(); viewDocs(view, alive, col, null, admin);
+          } });
+      };
+      view.querySelectorAll('[data-f-del]').forEach((b) => { b.onclick = async (e) => { e.preventDefault(); if (!(await confirmSheet({ titulo: C.S.lang === 'es' ? 'Borrar la carpeta' : 'Karpeta ezabatu', borra: [C.S.lang === 'es' ? 'La carpeta y todos sus documentos de la app' : 'Karpeta eta bere dokumentu guztiak aplikaziotik'], conserva: [C.S.lang === 'es' ? 'Los archivos en Google Drive' : 'Fitxategiak Google Driven'] }))) return;
         const f = b.dataset.fDel; for (const d of docs.filter((x) => x.carpeta === f)) await C.api.deleteDocumento(d.id);
         await C.api.deleteCarpeta(f); viewDocs(view, alive, col, null, admin); }; });
     }
@@ -362,7 +379,7 @@ async function viewDocs(view, alive, col, folderId, admin) {
     if (d.url) window.open(d.url, '_blank', 'noopener'); else C.openPdf(d.driveId, d.nombre); }; });
   if (admin) {
     view.querySelector('#d-add').onclick = () => docDialog(f, col, st.temporada, () => viewDocs(view, alive, col, folderId, admin));
-    view.querySelectorAll('[data-d-del]').forEach((b) => { b.onclick = async () => { if (!confirm(tt('delDocQ'))) return; await C.api.deleteDocumento(b.dataset.dDel); viewDocs(view, alive, col, folderId, admin); }; });
+    view.querySelectorAll('[data-d-del]').forEach((b) => { b.onclick = async () => { if (!(await confirmSheet({ titulo: C.S.lang === 'es' ? 'Borrar el documento' : 'Dokumentua ezabatu', borra: [C.S.lang === 'es' ? 'El documento de esta carpeta' : 'Karpeta honetako dokumentua'], conserva: [C.S.lang === 'es' ? 'El archivo en Google Drive' : 'Fitxategia Google Driven'] }))) return; await C.api.deleteDocumento(b.dataset.dDel); viewDocs(view, alive, col, folderId, admin); }; });
   }
 }
 // v12: carpetas y documentos iniciales del equipo arbitral (normativas de natación y waterpolo)
@@ -505,7 +522,8 @@ async function docDialog(f, col, temporada, done) {
 export async function viewConsultas(view, alive, extra) {
   const parts = String(extra || '').split('/').filter(Boolean);
   if (parts[0] === 'recibidas') return C.isStaff() ? viewInbox(view, alive, parts[1] || '') : (view.innerHTML = `<div class="card notice">🔒 ${C.t('noAccess')}</div>`);
-  if (parts[0] === 'nueva') return viewNewConsulta(view);
+  // v17: «Comunicaciones con la federación» pasa a «Solicitudes»; aquí queda solo el historial
+  if (parts[0] === 'nueva' || !parts[0]) { location.replace(C.href('casos', C.S.lang, parts[0] === 'nueva' ? 'nueva' : '')); return; }
   if (parts[0]) return viewConsulta(view, alive, parts[0]);
   const zs = ZONAS.filter((r) => C.hasRole(r));
   const up = !zs.length ? C.href('home', C.S.lang) : hIntranet('zona/' + zs[0] + '/gestiones');
@@ -671,31 +689,43 @@ export async function viewLiquidaciones(view, alive, extra) {
 }
 
 const stPill = (l) => `<span class="st-pill ${l.estado === 'aceptada' ? 'ok' : l.estado === 'correccion' ? 'bad' : 'wait'}">${tt('st_' + l.estado)}</span>`;
+// v17: por temporada, con las mismas pestañas, buscador y etiquetas que el resto de listas
 async function liqHistory(view, alive) {
-  view.innerHTML = back(hLiq('')) + `<h1>📂 ${tt('liqDone')}</h1><div class="card" id="lh"><p class="muted">${C.t('loading')}</p></div>`;
+  view.innerHTML = back(hLiq('')) + `<h1>📂 ${tt('liqDone')}</h1><p class="muted">${C.t('loading')}</p>`;
   let list = []; try { list = await C.api.listMyLiqs(C.S.user.uid); } catch (e) { console.error(e); }
   if (!alive()) return;
   list.sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
-  view.querySelector('#lh').innerHTML = list.length ? list.map((l) => `<a class="msg-row" href="${hLiq(l.id)}">
-    <span class="msg-t"><strong>${esc(l.motivo)}</strong><small>${tt('number')} ${esc(l.numero)} · ${esc(l.lugar?.loc || '')} · ${l.dias.length} ${C.S.lang === 'es' ? 'día(s)' : 'egun'} · ${eur(l.total)}</small></span>${stPill(l)}</a>`).join('')
-    : `<p class="muted">${tt('noLiqs')}</p>`;
+  const st = (C.S.liqMy ||= { tab: 'p' });
+  const draw = () => {
+    const delTemp = list.filter((l) => enTemporada(st, l.fecha));
+    const ls = delTemp.filter((l) => (st.tab === 'p' ? l.estado !== 'aceptada' : l.estado === 'aceptada') && coincide(st, l.motivo, l.numero, l.lugar?.loc));
+    view.innerHTML = back(hLiq('')) + `<h1>📂 ${tt('liqDone')}</h1>${seasonBar(st)}
+      ${filtros({ st, tabs: [{ k: 'p', label: tt('pendings'), n: delTemp.filter((l) => l.estado !== 'aceptada').length }, { k: 'a', label: tt('accepteds'), n: delTemp.filter((l) => l.estado === 'aceptada').length }] })}
+      <div class="card">${ls.length ? ls.map((l) => `<a class="msg-row" href="${hLiq(l.id)}">
+      <span class="msg-t"><strong>${esc(l.motivo)}</strong><small>${tt('number')} ${esc(l.numero)} · ${esc(l.lugar?.loc || '')} · ${l.dias.length} ${C.S.lang === 'es' ? 'día(s)' : 'egun'} · ${eur(l.total)}</small></span>${stPill(l)}</a>`).join('')
+      : `<p class="muted">${tt('noLiqs')}</p>`}</div>`;
+    bindSeasonBar(view, st, draw); bindFiltros(view, st, draw);
+  };
+  draw();
 }
 
 async function liqAdminList(view, alive) {
-  const st = (C.S.liqAdm ||= { tab: 'p' });
+  const st = (C.S.liqAdm ||= { tab: 'p', chip: '' });
   view.innerHTML = `<p class="muted">${C.t('loading')}</p>`;
   let list = []; try { list = await C.api.listLiqs(); } catch (e) { view.innerHTML = `<div class="card notice">${C.errMsg(e)}</div>`; return; }
   if (!alive()) return;
   const draw = () => {
-    const ls = list.filter((l) => (st.tab === 'p' ? l.estado !== 'aceptada' : l.estado === 'aceptada')).sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
-    const nP = list.filter((l) => l.estado === 'pendiente').length;
+    const delTemp = list.filter((l) => enTemporada(st, l.fecha) && (!st.chip || (l.estamento || 'juez') === st.chip));
+    const ls = delTemp.filter((l) => (st.tab === 'p' ? l.estado !== 'aceptada' : l.estado === 'aceptada') && coincide(st, l.nombre, l.numero, l.motivo)).sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
     view.innerHTML = back(hIntranet('')) + `<h1>🧾 ${tt('liqsAll')}</h1>
       ${myLiqRoles().length ? `<p><a class="btn small secondary" href="${hLiq('nueva')}">＋ ${tt('liqNew')}</a> <a class="btn small secondary" href="${hLiq('entregadas')}">📂 ${tt('myLiqs')}</a></p>` : ''}
-      <div class="seg"><button data-t="p" class="${st.tab === 'p' ? 'on' : ''}">${tt('pendings')} ${nP ? `(${nP})` : ''}</button><button data-t="a" class="${st.tab === 'a' ? 'on' : ''}">${tt('accepteds')}</button></div>
+      ${seasonBar(st)}
+      ${filtros({ st, tabs: [{ k: 'p', label: tt('pendings'), n: delTemp.filter((l) => l.estado !== 'aceptada').length }, { k: 'a', label: tt('accepteds'), n: delTemp.filter((l) => l.estado === 'aceptada').length }],
+        chips: LIQ_ROLES.map((r) => ({ k: r, label: tt('est_' + r) })) })}
       <div class="card">${ls.length ? ls.map((l) => `<a class="msg-row" href="${hLiq(l.id)}"><span class="msg-t"><strong>${esc(l.nombre)}</strong>${l.reenviada && l.estado === 'pendiente' ? ` <span class="tipo-tag">${tt('resent')}</span>` : ''}
         <small><span class="tipo-tag">${esc(tt('est_' + (l.estamento || 'juez')))}</span> ${tt('number')} ${esc(l.numero)} · ${esc(l.motivo)} · ${eur(l.total)} · ${C.fmtDate(l.fecha)}</small></span>${stPill(l)}</a>`).join('')
         : `<p class="muted">${st.tab === 'p' ? tt('noPending') : tt('noAccepted')}</p>`}</div>`;
-    view.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { st.tab = b.dataset.t; draw(); }; });
+    bindSeasonBar(view, st, draw); bindFiltros(view, st, draw);
   };
   draw();
 }
@@ -836,7 +866,7 @@ function liqForm(view, existing) {
     } catch (err) { console.error(err); C.toast(err.message && !err.code ? err.message : C.errMsg(err), 'error'); btn.disabled = false; btn.textContent = existing ? tt('corrSend') : tt('sendLiq'); }
   };
 }
-const EST_PDF = { juez: ['Arbitrala / Arbitral', 'Epailea / Juez/a'], directivo: ['Zuzendaritza / Directivo', 'Zuzendaritzako kidea / Directivo/a'], personal: ['GIFeko langilea / Personal GIF', 'GIFeko langilea / Personal GIF'] };
+const EST_PDF = { juez: ['Arbitrala / Arbitral', 'Epailea / Juez/a'], directivo: ['Zuzendaritza / Directivo', 'Zuzendaritzako kidea / Directivo/a'], personal: ['GIFeko langilea / Personal GIF', 'GIFeko langilea / Personal GIF'], presidente: ['Lehendakaritza / Presidencia', 'Lehendakaria / Presidente/a'] };
 const provOf = (loc) => PROVS.find((p) => LOCALIDADES[p].includes(loc)) || '';
 
 export function signaturePad(canvas, onDraw) {

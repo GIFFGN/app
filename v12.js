@@ -5,10 +5,11 @@
 //  · Personal GIF con la casilla «Gestión CTGN» (gestionCTGN) entra al CTGN.
 //  · En la pantalla de inicio, cada rol tiene su tarjeta (con agua), en orden fijo.
 // =====================================================================
-import { ROLE_ORDER } from './i18n.js';
+import { ROLE_ORDER, PROTECTED_ROLES } from './i18n.js';
+import { confirmSheet } from './ext-common.js';
 
 export const REQUESTABLE = ['ctgn', 'juez', 'club', 'tecnico', 'directivo', 'personal'];
-const PRIORITY = ['admin', 'personal', 'directivo', 'club', 'tecnico', 'juez', 'ctgn', 'usuario'];
+const PRIORITY = ['admin', 'presidente', 'personal', 'directivo', 'club', 'tecnico', 'juez', 'ctgn', 'usuario'];
 
 /** Lista de roles de una ficha (las antiguas solo tienen "rol") */
 export function rolesOf(p) {
@@ -42,25 +43,33 @@ const TX = {
     reqTitle: 'Zein kolektibotakoa zara?', reqHelp: 'Aukeratu bat, batzuk edo guztiak. Administratzaileak bakoitza onartuko du.',
     club: 'Kluba', clubPick: 'Aukeratu kluba', clubOut: 'Gipuzkoatik kanpoko kluba', clubOutName: 'Klubaren izena',
     entity: 'Erakundea (aukerakoa)', sexo: 'Sexua (GITZerako derrigorrezkoa)', mujer: 'Emakumea', hombre: 'Gizona',
-    salud: 'Baimena ematen dut GITZeko osasun-datuak (nekea, aldartea, esfortzua eta, emakumeen kasuan, hilekoa) tratatzeko, nire jarraipen teknikorako bakarrik. Neuk, GITZeko kudeaketa duten langileek eta administratzaileak bakarrik ikusten dituzte. Edonoiz kendu dezaket baimena.',
+    salud: 'Baimena ematen dut GITZeko osasun-datuak (nekea, aldartea, esfortzua eta, emakumeen kasuan, hilekoa) tratatzeko, nire jarraipen teknikorako bakarrik. Neuk eta GITZeko kudeaketa duten langileek bakarrik ikusten ditugu. Edonoiz kendu dezaket baimena.',
     needClub: 'Aukeratu zure kluba.', needSexo: 'GITZerako, adierazi sexua.', needSalud: 'GITZerako, osasun-datuen baimena eman behar duzu.',
     pushT: 'Aktibatu jakinarazpenak', pushTxt: 'Garrantzitsua da abisuak garaiz jasotzeko (jakinarazpenak, erantzunak, zuzeneko emaitzak…).', pushBtn: 'Aktibatu orain',
     pushIOS: 'iPhonen jakinarazpenak aplikazioa hasierako pantailan instalatuta badago bakarrik dabiltza: sakatu Partekatu ⬆️ › «Gehitu hasierako pantailan», eta ireki aplikazioa handik.',
     pushDenied: 'Jakinarazpenak blokeatuta daude nabigatzaile honetan. Desblokeatzeko: sakatu helbide-barrako 🔒 › Baimenak › Jakinarazpenak › Baimendu, eta kargatu berriro.',
     approveSel: 'Onartu aukeratutakoak', rejectAll: 'Ukatu', asksRoles: 'Eskatzen du', gestionCTGN: 'GITZeko kudeaketa',
-    gestionHelp: 'GITZeko osasun-datuak ikusi, entrenamenduak argitaratu eta txostenak jaso. Administratzaileak bakarrik.', roles: 'Rolak',
+    gestionHelp: 'GITZeko osasun-datuak ikusi, entrenamenduak argitaratu eta txostenak jaso. GITZen entrenatzen duten GIFeko langileentzat bakarrik (inoiz ez administrazio-kontuetan). Administratzaileak markatzen du.', roles: 'Rolak',
+    onlyAdmin: 'administratzaileak bakarrik', onlyAdminRow: 'Administratzaileak bakarrik alda dezake kontu hau.', delUser: 'Erabiltzailea ezabatu',
+    delQ: 'Ziur {n} ezabatu nahi duzula? Ezin da desegin.', delRm: 'Ezabatzen da', delRm1: 'Bere sarbide-kontua eta fitxa', delRm2: 'Bere GITZeko datuak (ongizatea, zikloa eta RMak)',
+    delKeep: 'Gordetzen da', delKeep1: 'Bere likidazioak (kontabilitatea)', delKeep2: 'Bere komunikazioak eta eskaerak', delBtn: 'Ezabatu', cancel: 'Utzi', deleted: 'Erabiltzailea ezabatuta',
+    delNoAuth: 'Fitxa ezabatuta. Sarbide-kontua ezin izan da ezabatu: berrikusi Apps Script-eko baimenak (GUIA).',
   },
   es: {
     reqTitle: '¿A qué colectivo perteneces?', reqHelp: 'Elige uno, varios o todos. El administrador/a aprobará cada uno.',
     club: 'Club', clubPick: 'Elige el club', clubOut: 'Club de fuera de Gipuzkoa', clubOutName: 'Nombre del club',
     entity: 'Entidad (opcional)', sexo: 'Sexo (obligatorio para el CTGN)', mujer: 'Mujer', hombre: 'Hombre',
-    salud: 'Doy mi consentimiento para que se traten mis datos de salud del CTGN (cansancio, ánimo, esfuerzo y, en el caso de las mujeres, el ciclo menstrual) solo para mi seguimiento técnico. Solo los vemos yo, el personal con gestión del CTGN y el administrador/a. Puedo retirarlo cuando quiera.',
+    salud: 'Doy mi consentimiento para que se traten mis datos de salud del CTGN (cansancio, ánimo, esfuerzo y, en el caso de las mujeres, el ciclo menstrual) solo para mi seguimiento técnico. Solo los vemos yo y el personal con gestión del CTGN. Puedo retirarlo cuando quiera.',
     needClub: 'Elige tu club.', needSexo: 'Para el CTGN, indica el sexo.', needSalud: 'Para el CTGN, tienes que dar el consentimiento de datos de salud.',
     pushT: 'Activa las notificaciones', pushTxt: 'Es importante para recibir los avisos a tiempo (comunicaciones, respuestas, resultados en directo…).', pushBtn: 'Activar ahora',
     pushIOS: 'En iPhone las notificaciones solo funcionan con la app instalada en la pantalla de inicio: pulsa Compartir ⬆️ › «Añadir a pantalla de inicio» y abre la app desde ahí.',
     pushDenied: 'Las notificaciones están bloqueadas en este navegador. Para desbloquearlas: pulsa el 🔒 de la barra de direcciones › Permisos › Notificaciones › Permitir, y vuelve a cargar.',
     approveSel: 'Aprobar los marcados', rejectAll: 'Rechazar', asksRoles: 'Solicita', gestionCTGN: 'Gestión CTGN',
-    gestionHelp: 'Ve los datos de salud del CTGN, publica entrenos y recibe los informes. Solo el administrador/a.', roles: 'Roles',
+    gestionHelp: 'Ve los datos de salud del CTGN, publica entrenos y recibe los informes. Solo para personal GIF que entrena en el CTGN (nunca en cuentas de administración). La marca el administrador/a.', roles: 'Roles',
+    onlyAdmin: 'solo administrador/a', onlyAdminRow: 'Solo el administrador/a puede modificar esta cuenta.', delUser: 'Borrar usuario',
+    delQ: '¿Seguro que quieres borrar a {n}? No se puede deshacer.', delRm: 'Se borra', delRm1: 'Su cuenta de acceso y su ficha', delRm2: 'Sus datos del CTGN (bienestar, ciclo y RM)',
+    delKeep: 'Se conserva', delKeep1: 'Sus liquidaciones (contabilidad)', delKeep2: 'Sus comunicaciones y solicitudes', delBtn: 'Borrar', cancel: 'Cancelar', deleted: 'Usuario borrado',
+    delNoAuth: 'Ficha borrada. No se ha podido borrar la cuenta de acceso: revisa los permisos del Apps Script (GUIA).',
   },
 };
 let C = null;
@@ -129,27 +138,53 @@ export function requestRowV12(u, avatarHtml, fullName, fmtDate) {
   return `<div class="card request-row" data-req="${esc(u.uid)}">
     <div class="user-id with-av">${avatarHtml(u, 'sm')}<div><strong>${esc(fullName(u) || '—')}</strong><small>${esc(u.email)} · ${esc(u.telefono || '')}</small></div></div>
     <p class="fine">${tx('asksRoles')} <small class="muted">(${fmtDate(s.fecha)})</small>${s.club ? ` · 🏢 ${esc(s.club)}${s.clubFuera ? ' (' + tx('clubOut') + ')' : ''}` : ''}${s.entidad && s.entidad !== s.club ? ' · ' + esc(s.entidad) : ''}${s.sexo ? ' · ' + (s.sexo === 'F' ? tx('mujer') : tx('hombre')) : ''}</p>
-    <div class="role-checks">${rs.map((r) => `<label class="check"><input type="checkbox" data-ok-role="${r}" checked> ${esc(C.ROLE_ONE[r][L])}</label>`).join('')}</div>
+    <div class="role-checks">${rs.map((r) => { const lock = PROTECTED_ROLES.includes(r) && !C.isAdmin();   // v16: Personal GIF solo lo aprueba el administrador/a
+      return `<label class="check ${lock ? 'dis' : ''}"><input type="checkbox" data-ok-role="${r}" ${lock ? 'disabled' : 'checked'}> ${esc(C.ROLE_ONE[r][L])}${lock ? ` <small>🔒 ${tx('onlyAdmin')}</small>` : ''}</label>`; }).join('')}</div>
     <div class="actions">
       <button class="btn small" data-act="approve" data-uid="${esc(u.uid)}">✓ ${tx('approveSel')}</button>
       <button class="btn small danger" data-act="reject" data-uid="${esc(u.uid)}">✕ ${tx('rejectAll')}</button>
     </div></div>`;
 }
+/** v16: fila plegada (nombre + roles); al tocarla se despliega la ficha. Papelera o candado al lado. */
+const CHIP = { admin: 'admin', presidente: 'admin', personal: 'personal', ctgn: 'ctgn', juez: 'juez', usuario: 'usu' };
+const AV_COL = ['#0a7fc1', '#3cbcb4', '#7b4fb3', '#e08a1e', '#2fb36b', '#e75480', '#5b6b7a', '#1b4f8a'];
+export const isProtected = (u) => rolesOf(u).some((r) => PROTECTED_ROLES.includes(r));
+/** Etiquetas de rol de una fila (también se repintan al guardar) */
+export function userChips(u) {
+  const L = C.S.lang; const rs = rolesOf(u); const staffRow = rs.includes('personal') && !rs.includes('admin') && !rs.includes('presidente');
+  return (rs.filter((r) => r !== 'usuario').length ? rs.filter((r) => r !== 'usuario') : ['usuario']).map((r) => `<span class="uchip ${CHIP[r] || ''}">${esc(C.ROLE_ONE[r]?.[L] || r)}</span>`).join('')
+    + (u.gestionCTGN && staffRow ? `<span class="uchip mgr">${tx('gestionCTGN')}</span>` : '');
+}
 export function userRowV12(u, me, avatarHtml, fullName) {
-  const L = C.S.lang; const rs = rolesOf(u);
-  const all = ['ctgn', 'juez', 'club', 'tecnico', 'directivo', 'personal', 'admin'];
+  const L = C.S.lang; const rs = rolesOf(u); const adm = C.isAdmin();
+  const prot = isProtected(u) && !adm;              // el personal GIF / presidente/a no toca estas cuentas
+  const all = ['ctgn', 'juez', 'club', 'tecnico', 'directivo', 'presidente', 'personal', 'admin'];
+  const staffRow = rs.includes('personal') && !rs.includes('admin') && !rs.includes('presidente');   // v17: Gestión CTGN solo personal que entrena
   const clubSel = `<label>${tx('club')}<select name="club"><option value="">—</option>${CLUBES.map((c) => `<option ${u.club === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}${u.club && !CLUBES.includes(u.club) ? `<option selected>${esc(u.club)}</option>` : ''}</select></label>`;
+  const chips = userChips(u);
+  const ck = (r) => { const lock = (PROTECTED_ROLES.includes(r) && !adm) || (me && r === 'admin');
+    return `<label class="check ${lock ? 'dis' : ''}"><input type="checkbox" name="roles" value="${r}" ${rs.includes(r) ? 'checked' : ''} ${lock ? 'disabled' : ''}> ${esc(C.ROLE_ONE[r][L])}${lock && !me ? ` <small>🔒 ${tx('onlyAdmin')}</small>` : ''}</label>`; };
+  const col = AV_COL[[...String(u.uid)].reduce((s, c) => s + c.charCodeAt(0), 0) % AV_COL.length];
   return `
-    <form class="card user-row" data-uid="${esc(u.uid)}" data-search="${esc([fullName(u), u.email, u.telefono, u.entidad, u.club].join(' ').toLowerCase())}">
-      <div class="user-id with-av">${avatarHtml(u, 'sm')}<div><strong>${esc(fullName(u) || '—')}${me ? ` <small>(${C.t('you')})</small>` : ''}</strong>
-        <small>${esc(u.email)}</small><small>${u.telefono ? `<a href="tel:${esc(u.telefono.replace(/\s/g, ''))}">${esc(u.telefono)}</a>` : ''}</small></div></div>
-      <fieldset class="role-checks"><legend>${tx('roles')}</legend>${all.map((r) => `<label class="check"><input type="checkbox" name="roles" value="${r}" ${rs.includes(r) ? 'checked' : ''} ${me && r === 'admin' ? 'disabled' : ''}> ${esc(C.ROLE_ONE[r][L])}</label>`).join('')}</fieldset>
-      <label class="check gest-ctgn" ${rs.includes('personal') ? '' : 'hidden'}><input type="checkbox" name="gestionCTGN" ${u.gestionCTGN ? 'checked' : ''}> 🏅 <b>${tx('gestionCTGN')}</b><small class="fine"> · ${tx('gestionHelp')}</small></label>
-      <label class="sexo-ctgn" ${rs.includes('ctgn') ? '' : 'hidden'}>${tx('sexo')}<select name="sexo"><option value="">—</option><option value="F" ${u.sexo === 'F' ? 'selected' : ''}>${tx('mujer')}</option><option value="M" ${u.sexo === 'M' ? 'selected' : ''}>${tx('hombre')}</option></select></label>
-      ${clubSel}
-      <label>${C.t('entity')}<input name="entidad" value="${esc(u.entidad || '')}" maxlength="80"></label>
-      <button class="btn small">${C.t('save')}</button>
-    </form>`;
+    <div class="card user-row u-c" data-uid="${esc(u.uid)}" data-search="${esc([fullName(u), u.email, u.telefono, u.entidad, u.club, ...rs].join(' ').toLowerCase())}" data-roles="${esc(rs.join(' '))}">
+      <div class="u-line" data-u-toggle>${u.foto ? avatarHtml(u, 'sm') : `<div class="avatar sm" style="background:${col}">${esc((fullName(u) || u.email || '?').split(' ').map((x) => x[0]).join('').slice(0, 2).toUpperCase())}</div>`}
+        <div class="u-who"><b>${esc(fullName(u) || u.email || '—')}${me ? ` <small>(${C.t('you')})</small>` : ''}</b><div class="u-chips">${chips}</div></div>
+        <span class="u-chev">›</span>
+        ${me || prot ? '<span class="u-lock" title="🔒">🔒</span>' : `<button type="button" class="u-del" data-u-del="${esc(u.uid)}" title="${tx('delUser')}" aria-label="${tx('delUser')}">🗑️</button>`}</div>
+      <div class="u-det" hidden><small class="fine">${esc(u.email)}${u.telefono ? ` · <a href="tel:${esc(u.telefono.replace(/\s/g, ''))}">${esc(u.telefono)}</a>` : ''}</small>
+      ${prot ? `<p class="fine">🔒 ${tx('onlyAdminRow')}</p>` : `<form class="user-form" data-uid="${esc(u.uid)}">
+        <fieldset class="role-checks"><legend>${tx('roles')}</legend>${all.map(ck).join('')}</fieldset>
+        <label class="check gest-ctgn ${adm ? '' : 'dis'}" ${staffRow ? '' : 'hidden'}><input type="checkbox" name="gestionCTGN" ${u.gestionCTGN ? 'checked' : ''} ${adm ? '' : 'disabled'}> 🏅 <b>${tx('gestionCTGN')}</b><small class="fine"> · ${tx('gestionHelp')}</small></label>
+        ${clubSel}
+        <label>${C.t('entity')}<input name="entidad" value="${esc(u.entidad || '')}" maxlength="80"></label>
+        <button class="btn small save-btn">${C.t('save')}</button>
+      </form>`}</div>
+    </div>`;
+}
+/** v16: hoja de confirmación para borrar un usuario */
+export function confirmDeleteUser(u, fullName, hasCTGN) {
+  return confirmSheet({ titulo: tx('delUser'), texto: tx('delQ').replace('{n}', fullName(u) || u.email).replace(/ (No se puede deshacer|Ezin da desegin)\.$/, ''),
+    borra: [tx('delRm1'), ...(hasCTGN ? [tx('delRm2')] : [])], conserva: [tx('delKeep1'), tx('delKeep2')], boton: tx('delBtn') });
 }
 
 // ---------------------------------------------------------------------
@@ -161,13 +196,15 @@ const TILE = {
   club: { route: 'intranet', x: 'zona/club', short: { eu: ['kluba'], es: ['club'] }, lab: { eu: 'Kluba', es: 'Club' } },
   tecnico: { route: 'intranet', x: 'zona/tecnico', short: { eu: ['teknikariak'], es: ['personal', 'técnico'] }, lab: { eu: 'Teknikariak', es: 'Personal técnico' } },
   directivo: { route: 'intranet', x: 'zona/directivo', short: { eu: ['zuzendaritza'], es: ['directivos/as'] }, lab: { eu: 'Zuzendaritza', es: 'Directivos/as' } },
+  presidente: { route: 'intranet', x: 'presidencia', short: { eu: ['lehendakaria'], es: ['presidente/a'] }, lab: { eu: 'Lehendakaritza', es: 'Presidencia' } },
   personal: { route: 'intranet', x: '', short: { eu: ['GIFeko', 'langileak'], es: ['personal', 'GIF'] }, lab: { eu: 'GIF kudeaketa', es: 'Gestión GIF' } },
   admin: { route: 'admin', short: { eu: ['administra-', 'tzailea'], es: ['administrador/a'] }, lab: { eu: 'Administrazio panela', es: 'Panel de administración' } },
 };
 /** Roles con tarjeta en el inicio, en orden fijo */
 export function homeRoles(p) {
   const rs = rolesOf(p); const out = ROLE_ORDER.filter((r) => rs.includes(r));
-  if (p?.gestionCTGN && rs.includes('personal') && !out.includes('ctgn')) out.unshift('ctgn');
+  // v16: la tarjeta CTGN para la gestión (personal GIF, presidente/a o administrador/a con la casilla)
+  if (p?.gestionCTGN && rs.includes('personal') && !rs.includes('admin') && !rs.includes('presidente') && !out.includes('ctgn')) out.unshift('ctgn');
   return out;
 }
 export function roleTileHtml(r) {
@@ -212,10 +249,16 @@ export async function roleImage(r, L) {
   x.drawImage(tc, 0, 0);
   return (cache[key] = cv.toDataURL('image/png'));
 }
-/** Rellena las imágenes de las tarjetas de rol ya pintadas */
+/** v16: imágenes YA HECHAS (rol-<rol>-<idioma>.png). Antes se dibujaban en el móvil y, con poca memoria,
+ *  a veces salían rotas. Si una no carga, se reintenta una vez y, si no, se muestra el nombre. */
+export const roleImageUrl = (r, L) => `rol-${r}-${L}.png?v=17`;
 export async function fillRoleTiles(container) {
   const els = [...container.querySelectorAll('[data-role-tile]')];
-  await Promise.all(els.map(async (el) => { el.querySelector('img').src = await roleImage(el.dataset.roleTile, C.S.lang); }));
+  await Promise.all(els.map((el) => new Promise((res) => {
+    const img = el.querySelector('img'); let tries = 0; const url = roleImageUrl(el.dataset.roleTile, C.S.lang);
+    img.onload = () => res(); img.onerror = () => { if (++tries < 2) { setTimeout(() => { img.src = url + '&r=' + tries; }, 400); } else { img.hidden = true; el.classList.add('no-img'); res(); } };
+    img.src = url;
+  })));
 }
 
 // ---------------------------------------------------------------------

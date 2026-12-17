@@ -184,13 +184,20 @@ export default {
     await updateDoc(doc(db, 'usuarios', u.uid), d);
     await syncCTGN({ ...u, ...d }, d.roles);
   },
+  /** v16: borra una cuenta (ficha, acceso y datos del CTGN) a través del Apps Script */
+  async deleteUserAdmin(uid) { return this.callScript('borrarUsuario', { uid }); },
+  /** v16: la deportista indica su sexo si falta */
+  async setMySexo(uid, sexo) {
+    await updateDoc(doc(db, 'usuarios', uid), { sexo });
+    try { await updateDoc(doc(db, 'ctgnAtletas', uid), { sexo }); } catch (e) { console.warn('ctgnAtletas', e); }
+  },
   /** v12: aprueba solo los roles marcados (ok = lista); lista vacía = rechazar */
   async resolveRequest(u, ok) {
     const s = u.solicitud || {};
     if (!ok.length) { await updateDoc(doc(db, 'usuarios', u.uid), { 'solicitud.estado': 'rechazada' }); return; }
     const prev = Array.isArray(u.roles) && u.roles.length ? u.roles : [u.rol || 'usuario'];
     const roles = [...new Set([...prev, ...ok])].filter((r) => r !== 'usuario');
-    const PR = ['admin', 'personal', 'directivo', 'club', 'tecnico', 'juez', 'ctgn'];
+    const PR = ['admin', 'presidente', 'personal', 'directivo', 'club', 'tecnico', 'juez', 'ctgn'];
     const d = { roles, rol: PR.find((r) => roles.includes(r)), 'solicitud.estado': 'aprobada', 'solicitud.aprobados': ok, 'avisos.email': true };
     if (s.club && (ok.includes('club') || ok.includes('tecnico'))) { d.club = s.club; d.clubId = clubId(s.club); d.clubFuera = !!s.clubFuera; }
     if (s.entidad) d.entidad = s.entidad;
@@ -203,7 +210,7 @@ export default {
   /** v8: solo las últimas n comunicaciones; "before" = fecha (ms) de la última ya cargada */
   async listComms(roles, isStaff, n = 20, before = null) {
     const col = collection(db, 'comunicaciones');
-    roles = [...new Set(['usuario', ...[].concat(roles)])].filter((r) => !['admin', 'personal'].includes(r));
+    roles = [...new Set(['usuario', ...[].concat(roles)])].filter((r) => !['admin', 'personal', 'presidente'].includes(r));
     // v12: una consulta por rol (las reglas de seguridad lo comprueban rol a rol) y se juntan
     const one = async (role) => {
       const parts = role ? [where('destinatarios', 'array-contains', role)] : [];
@@ -324,10 +331,17 @@ export default {
   //  filtros: [['campo','==',valor], …] · orden opcional ['campo','desc']
   // =================================================================
   async colList(name, filtros = [], orden = null, n = 500) {
-    const q = [collection(db, name), ...filtros.map(([a, op, b]) => where(a, op, b))];
-    if (orden) q.push(orderBy(orden[0], orden[1] || 'asc'));
-    q.push(limit(n));
-    return (await getDocs(query(...q))).docs.map(fromDoc);
+    // v16: Firestore no admite limit > 10.000 → se lee por páginas
+    const base = [collection(db, name), ...filtros.map(([a, op, b]) => where(a, op, b))];
+    if (orden) base.push(orderBy(orden[0], orden[1] || 'asc'));
+    const out = []; let last = null;
+    while (out.length < n) {
+      const k = Math.min(10000, n - out.length); const q = [...base];
+      if (last) q.push(startAfter(last)); q.push(limit(k));
+      const snap = await getDocs(query(...q)); out.push(...snap.docs);
+      if (snap.docs.length < k) break; last = snap.docs[snap.docs.length - 1];
+    }
+    return out.map(fromDoc);
   },
   async colGet(name, id) { const s = await getDoc(doc(db, name, id)); return s.exists() ? fromDoc(s) : null; },
   async colAdd(name, d) { const r = await addDoc(collection(db, name), { ...d, fecha: serverTimestamp() }); return r.id; },

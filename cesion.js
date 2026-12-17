@@ -7,7 +7,7 @@
 //  Disponibilidad por unidades: «cesionOcupacion» (cesiones aceptadas +
 //  bloqueos a mano de la federación). Sin coste · seguro RC · 30 días.
 // =====================================================================
-import { X, tx, esc, back, card, loading, notice, toastErr, dmy, isoDay, addDays, modal, temporadaCorta, pdfLib, fetchBytes, dataUrlBytes, pdfSafe, wrap, es } from './ext-common.js';
+import { X, tx, esc, back, card, loading, notice, toastErr, dmy, isoDay, addDays, modal, temporadaCorta, pdfLib, fetchBytes, dataUrlBytes, pdfSafe, wrap, es, seasonBar, bindSeason, enTemporada, filtros, bindFiltros, coincide } from './ext-common.js';
 import { prepareFile, upload, openPrivate, signaturePad } from './gestiones.js';
 import { CATALOGO, GRUPOS, byId, clausulas, FED } from './cesion-catalogo.js';
 
@@ -60,26 +60,36 @@ async function listClub(view, alive) {
   let list = []; try { list = await C.api.colList('cesiones', [['clubId', '==', P.clubId]]); } catch (e) { toastErr(e); }
   if (!alive()) return;
   list.sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
-  view.innerHTML = back(C.href('intranet', C.S.lang, `zona/${zone}/gestiones`)) + `<h1>📦 ${tx('Materialaren lagapena', 'Cesión de material')}</h1>
+  // v17: por temporada y con los filtros comunes
+  const st = (C.S.cesC ||= { tab: 'curso' }); const tabs = TABS_CES;
+  const draw = () => { const delTemp = list.filter((c) => enTemporada(st, c.ini || c.fecha));
+    const ls = delTemp.filter((c) => tabs[st.tab].includes(c.estado) && coincide(st, c.evento, c.numero, c.lugar));
+    view.innerHTML = back(C.href('intranet', C.S.lang, `zona/${zone}/gestiones`)) + `<h1>📦 ${tx('Materialaren lagapena', 'Cesión de material')}</h1>
     <div class="mi-list">${card(h('nueva'), '＋', tx('Eskatu materiala', 'Solicitar material'), tx('Kronometraia, irteerak, LED pantaila…', 'Cronometraje, salidas, pantalla LED…'))}
     ${card(h('disponibilidad'), '📅', tx('Erabilgarritasuna', 'Disponibilidad'), tx('Zer dagoen libre data bakoitzean', 'Qué hay libre en cada fecha'))}</div>
-    <h2>${tx('Nire lagapenak', 'Mis cesiones')}</h2><div class="card">${list.length ? list.map(row).join('') : `<p class="muted">${tx('Oraindik ez dago bat ere.', 'Todavía no hay ninguna.')}</p>`}</div>`;
+    <h2>${tx('Nire lagapenak', 'Mis cesiones')}</h2>${seasonBar(st)}${filtros({ st, tabs: tabsCes(delTemp) })}
+    <div class="card">${ls.length ? ls.map(row).join('') : `<p class="muted">${tx('Ez dago bat ere.', 'No hay ninguna.')}</p>`}</div>`;
+    bindSeason(view, st, draw); bindFiltros(view, st, draw); };
+  draw();
 }
+const TABS_CES = { pendiente: ['pendiente'], curso: ['aceptada', 'firma', 'firmada', 'entregada'], fin: ['cerrada', 'rechazada'] };
+const tabsCes = (l) => [{ k: 'pendiente', label: tx('Berrikusteko', 'Por revisar') }, { k: 'curso', label: tx('Martxan', 'En curso') }, { k: 'fin', label: tx('Amaituak', 'Terminadas') }]
+  .map((t) => ({ ...t, n: l.filter((c) => TABS_CES[t.k].includes(c.estado)).length }));
 
 async function listFed(view, alive) {
   const C = X.C; const st = (C.S.cesF ||= { tab: 'pendiente' }); view.innerHTML = loading();
   let list = []; try { list = await C.api.colList('cesiones', []); } catch (e) { view.innerHTML = notice(C.errMsg(e)); return; }
   if (!alive()) return;
-  const tabs = { pendiente: ['pendiente'], curso: ['aceptada', 'firma', 'firmada', 'entregada'], fin: ['cerrada', 'rechazada'] };
+  const tabs = TABS_CES;
   const draw = () => {
-    const ls = list.filter((c) => tabs[st.tab].includes(c.estado)).sort((a, b) => (a.ini || '').localeCompare(b.ini || ''));
+    const delTemp = list.filter((c) => enTemporada(st, c.ini || c.fecha));
+    const ls = delTemp.filter((c) => tabs[st.tab].includes(c.estado) && coincide(st, c.evento, c.numero, c.entidad?.nom, c.lugar)).sort((a, b) => (a.ini || '').localeCompare(b.ini || ''));
     view.innerHTML = back(C.href('intranet', C.S.lang)) + `<h1>📦 ${tx('Materialaren lagapena', 'Cesión de material')}</h1>
       <div class="mi-list">${card(h('disponibilidad'), '📅', tx('Erabilgarritasuna eta blokeoak', 'Disponibilidad y bloqueos'), '')}
       ${card(h('firma-presidente'), '✍️', tx('Presidentearen sinadura', 'Firma del presidente'), FED.presidente)}</div>
-      <div class="seg"><button data-t="pendiente" class="${st.tab === 'pendiente' ? 'on' : ''}">${tx('Berrikusteko', 'Por revisar')} (${list.filter((c) => c.estado === 'pendiente').length})</button>
-        <button data-t="curso" class="${st.tab === 'curso' ? 'on' : ''}">${tx('Martxan', 'En curso')}</button><button data-t="fin" class="${st.tab === 'fin' ? 'on' : ''}">${tx('Amaituak', 'Terminadas')}</button></div>
+      ${seasonBar(st)}${filtros({ st, tabs: tabsCes(delTemp) })}
       <div class="card">${ls.length ? ls.map(row).join('') : `<p class="muted">${tx('Ez dago bat ere.', 'No hay ninguna.')}</p>`}</div>`;
-    view.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { st.tab = b.dataset.t; draw(); }; });
+    bindSeason(view, st, draw); bindFiltros(view, st, draw);
   };
   draw();
 }

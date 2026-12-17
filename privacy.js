@@ -6,7 +6,7 @@
 //  pedirá a cada persona usuaria que lo acepte de nuevo.
 // =====================================================================
 
-export const POLICY_VERSION = '2026-12-16.2';
+export const POLICY_VERSION = '2026-12-17.1';
 
 const ORG = {
   eu: 'Gipuzkoako Igeriketa Federazioa',
@@ -83,7 +83,7 @@ export const POLICY = {
     <li>Federazioari bidaltzen dizkiozun mezuak kudeatu eta erantzuteko, eta erantzunaren abisua mugikorrean eta posta elektronikoz bidaltzeko.</li>
     <li>Gastuen likidazioak tramitatu, berrikusi eta ordaintzeko (PDFa info@gif.eus helbidera bidaltzen da eta federazioaren kontabilitateko Drive karpetan gordetzen da).</li>
     <li>Kluben eskaerak kudeatu eta erantzuteko, eta materialaren lagapenak kudeatzeko (kontratua, proforma eta aktak kontabilitateko Drive karpetan gordetzen dira).</li>
-    <li>GITZ: kirolari bakoitzaren jarraipen teknikoa egiteko eta entrenamenduak egokitzeko. Datuak kirolariak berak, GITZeko kudeaketa duten GIFeko langileek eta administratzaileak bakarrik ikusten dituzte. Posta bidezko txostenek ez dute osasun-daturik.</li>
+    <li>GITZ: kirolari bakoitzaren jarraipen teknikoa egiteko eta entrenamenduak egokitzeko. Datuak kirolariak berak eta GITZeko kudeaketa duten pertsonek bakarrik ikusten dituzte (inoiz ez administratzaileak). Kontu bat ezabatzean, GITZeko datuak ere ezabatzen dira. Posta bidezko txostenek ez dute osasun-daturik.</li>
   </ul>
   <p>Ez da profilik egiten eta ez da erabaki automatizaturik hartzen.</p>
   <h3>4. Legitimazioa</h3>
@@ -101,7 +101,7 @@ export const POLICY = {
   <h3>10. Kanpoko edukia</h3>
   <p>Gipuzkoa Aquatics ataleko bideoak YouTube-k (Google) eskaintzen ditu pribatutasun hobetuko moduan (youtube-nocookie.com), eta bideo bat sakatzen duzunean bakarrik kargatzen dira. Dokumentuak (estatutuak, protokoloak, hauteskunde-prozesua) Google Driven ikusten dira, eta salaketa kanala Google Forms bidez kudeatzen da. Zerbitzu horiek beren pribatutasun-politika dute.</p>
   <h3>11. Segurtasuna</h3>
-  <p>Konexio zifratua (HTTPS), posta egiaztatzea eta sarbide-arauak: erabiltzaile bakoitzak bere datuak bakarrik ikus ditzake, eta administrazioak bakarrik ikus dezake erabiltzaileen zerrenda.</p>`,
+  <p>Konexio zifratua (HTTPS), posta egiaztatzea eta sarbide-arauak: erabiltzaile bakoitzak bere datuak bakarrik ikus ditzake, eta administrazioak eta GIFeko langileek bakarrik ikus dezakete erabiltzaileen zerrenda.</p>`,
   es: `
   <p class="muted">Versión: ${POLICY_VERSION}</p>
   <h3>1. ¿Quién es el responsable?</h3>
@@ -128,7 +128,7 @@ export const POLICY = {
     <li>Gestionar y contestar los mensajes que envías a la federación, y avisarte de la respuesta en el móvil y por correo electrónico.</li>
     <li>Tramitar, revisar y pagar las liquidaciones de gastos (el PDF se envía a info@gif.eus y se guarda en la carpeta de contabilidad de la federación en Drive).</li>
     <li>Gestionar y contestar las solicitudes de los clubes, y gestionar las cesiones de material (el contrato, la proforma y las actas se guardan en la carpeta de contabilidad de Drive).</li>
-    <li>CTGN: hacer el seguimiento técnico de cada deportista y ajustar los entrenamientos. Los datos solo los ven la propia persona, el personal GIF con gestión del CTGN y el administrador/a. Los informes por correo no incluyen datos de salud.</li>
+    <li>CTGN: hacer el seguimiento técnico de cada deportista y ajustar los entrenamientos. Los datos solo los ven la propia persona y quienes tienen la gestión del CTGN (nunca el administrador/a). Al borrar una cuenta, también se borran sus datos del CTGN. Los informes por correo no incluyen datos de salud.</li>
   </ul>
   <p>No se elaboran perfiles ni se toman decisiones automatizadas.</p>
   <h3>4. Legitimación</h3>
@@ -146,5 +146,5 @@ export const POLICY = {
   <h3>10. Contenido externo</h3>
   <p>Los vídeos de Gipuzkoa Aquatics los ofrece YouTube (Google) en modo de privacidad mejorada (youtube-nocookie.com) y solo se cargan cuando pulsas un vídeo. Los documentos (estatutos, protocolos, proceso electoral) se visualizan desde Google Drive, y el canal de denuncias se gestiona con Google Forms. Estos servicios tienen su propia política de privacidad.</p>
   <h3>11. Seguridad</h3>
-  <p>Conexión cifrada (HTTPS), verificación del correo y reglas de acceso: cada persona solo puede ver sus propios datos y solo la administración puede ver el listado de personas usuarias.</p>`,
+  <p>Conexión cifrada (HTTPS), verificación del correo y reglas de acceso: cada persona solo puede ver sus propios datos y solo la administración y el personal GIF pueden ver el listado de personas usuarias.</p>`,
 };

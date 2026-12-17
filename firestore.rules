@@ -19,17 +19,23 @@ service cloud.firestore {
     function verified() { return signedIn() && request.auth.token.email_verified == true; }
     function me() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
     // v12: una persona puede tener varios roles (lista "roles"); las fichas antiguas solo tienen "rol"
-    function myRoles() { let d = me(); return ('roles' in d && d.roles is list && d.roles.size() > 0) ? d.roles : [d.rol]; }
+    function myRoles() { return ('roles' in me() && me().roles is list && me().roles.size() > 0) ? me().roles : [me().rol]; }
     function myRole()  { return me().rol; }
-    function has(r)    { return verified() && r in myRoles(); }
-    function hasAny(l) { return verified() && myRoles().hasAny(l); }
-    function isAdmin()   { return has('admin'); }
-    function isStaff()   { return hasAny(['admin', 'personal']); }
-    function isPrivate() { return hasAny(['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal', 'admin']); }
-    function myClub()    { let d = me(); return ('clubId' in d) ? d.clubId : '__sin_club__'; }
-    function clubish()   { return hasAny(['club', 'tecnico']); }
-    // Gestión CTGN: administración o personal GIF con la casilla marcada
-    function isCTGNMgr() { return isAdmin() || (has('personal') && me().get('gestionCTGN', false) == true); }
+    function tieneRol(r)    { return verified() && r in myRoles(); }
+    function tieneAlguno(l) { return verified() && myRoles().hasAny(l); }
+    function isAdmin()   { return tieneRol('admin'); }
+    function isStaff()   { return tieneAlguno(['admin', 'personal', 'presidente']); }
+    // v16: personal GIF y presidente/a = subadministración (todo menos lo del administrador/a y la Gestión CTGN)
+    function isSub()     { return tieneAlguno(['personal', 'presidente']); }
+    function isPrivate() { return tieneAlguno(['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal', 'presidente', 'admin']); }
+    // v16: fichas con roles que solo da, quita o borra el administrador/a
+    function rolesDe(d)   { return ('roles' in d && d.roles is list && d.roles.size() > 0) ? d.roles : [d.get('rol', 'usuario')]; }
+    function protegido(d) { return rolesDe(d).hasAny(['admin', 'personal', 'presidente']); }
+    function myClub()    { return ('clubId' in me()) ? me().clubId : '__sin_club__'; }
+    function clubish()   { return tieneAlguno(['club', 'tecnico']); }
+    // Gestión CTGN (v17): SOLO personal GIF que entrena, con la casilla marcada. NUNCA administración ni presidencia.
+    function gestValida(d) { return rolesDe(d).hasAny(['personal']) && !rolesDe(d).hasAny(['admin', 'presidente']); }
+    function isCTGNMgr() { return tieneRol('personal') && !tieneAlguno(['admin', 'presidente']) && me().get('gestionCTGN', false) == true; }
 
     // ---------- Fichas de usuario ----------
     function validPerson(d) {
@@ -60,7 +66,7 @@ service cloud.firestore {
     }
 
     match /usuarios/{uid} {
-      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow read: if (signedIn() && request.auth.uid == uid) || isStaff();
 
       // Alta libre e inmediata: siempre como "usuario", con datos y consentimiento
       allow create: if verified() && request.auth.uid == uid
@@ -77,16 +83,26 @@ service cloud.firestore {
 
       // Cada persona: sus datos personales, idioma, consentimiento y su solicitud.
       // El rol y el club solo los cambia la administración.
-      allow update: if isAdmin() || (verified() && request.auth.uid == uid
+      // v16: el personal GIF y el presidente/a aprueban solicitudes y dan o quitan roles, salvo
+      // Administrador/a, Personal GIF, Presidente/a y «Gestión CTGN» (solo el administrador/a)
+      allow update: if (request.resource.data.get('gestionCTGN', false) != true || gestValida(request.resource.data)) && (isAdmin()
+        || (isSub() && request.auth.uid != uid && !protegido(resource.data) && !protegido(request.resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['rol', 'roles', 'solicitud', 'club', 'clubId', 'clubFuera', 'entidad', 'sexo', 'consentSalud', 'avisos']))
+        // v16: la deportista indica su sexo si todavía no lo tiene
+        || (verified() && request.auth.uid == uid && tieneRol('ctgn')
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sexo'])
+            && !(resource.data.get('sexo', '') in ['F', 'M']) && request.resource.data.sexo in ['F', 'M'])
+        || (verified() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['nombre', 'apellidos', 'telefono', 'idioma', 'consentimiento', 'solicitud', 'foto', 'avisos', 'tokens', 'datosPago', 'datosFiscales', 'tz'])
         && validPerson(request.resource.data)
         && validExtras(request.resource.data)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['solicitud'])
-            || validRequest(request.resource.data)));
+            || validRequest(request.resource.data))));
 
       // Derecho de supresión: cada uno puede borrar su ficha
-      allow delete: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow delete: if (signedIn() && request.auth.uid == uid) || isAdmin() || (isSub() && !protegido(resource.data));
     }
 
     // ---------- Comunicaciones ----------
@@ -94,10 +110,12 @@ service cloud.firestore {
     match /comunicaciones/{id} {
       // v12: la app hace una consulta por cada rol de la persona
       allow read: if isStaff() || (verified() && ('usuario' in resource.data.destinatarios
-        || (has('club') && 'club' in resource.data.destinatarios) || (has('tecnico') && 'tecnico' in resource.data.destinatarios)
-        || (has('directivo') && 'directivo' in resource.data.destinatarios) || (has('juez') && 'juez' in resource.data.destinatarios)
-        || (has('ctgn') && 'ctgn' in resource.data.destinatarios)));
+        || (tieneRol('club') && 'club' in resource.data.destinatarios) || (tieneRol('tecnico') && 'tecnico' in resource.data.destinatarios)
+        || (tieneRol('directivo') && 'directivo' in resource.data.destinatarios) || (tieneRol('juez') && 'juez' in resource.data.destinatarios)
+        || (tieneRol('ctgn') && 'ctgn' in resource.data.destinatarios)));
+      // v16: solo el presidente/a envía a la Asamblea General y a la Junta Directiva (presidencia)
       allow create: if isStaff()
+        && (request.resource.data.get('presidencia', false) == false || tieneRol('presidente'))
         && request.resource.data.autor == request.auth.uid
         && request.resource.data.destinatarios is list
         && request.resource.data.destinatarios.size() > 0
@@ -154,7 +172,7 @@ service cloud.firestore {
     // Liquidaciones de gastos: equipo arbitral, directivos/as y personal GIF (v12); cada persona ve las suyas
     match /liquidaciones/{id} {
       allow read: if isStaff() || (verified() && resource.data.uid == request.auth.uid);
-      allow create: if hasAny(['juez', 'directivo', 'personal'])
+      allow create: if tieneAlguno(['juez', 'directivo', 'personal', 'presidente'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.estado == 'pendiente'
         && request.resource.data.avisoAdmin == false
@@ -168,7 +186,7 @@ service cloud.firestore {
         && request.resource.data.avisoAdmin == false);
     }
     // Numeración: liquidaciones (liq-2026) y contratos de cesión (ces-2026-27)
-    function canCount(id) { return (id.matches('liq-[0-9]{4}') && hasAny(['juez', 'directivo', 'personal', 'admin'])) || (id.matches('ces-.*') && isStaff()); }
+    function canCount(id) { return (id.matches('liq-[0-9]{4}') && tieneAlguno(['juez', 'directivo', 'personal', 'presidente', 'admin'])) || (id.matches('ces-.*') && isStaff()); }
     match /contadores/{id} {
       allow read: if canCount(id);
       allow create: if canCount(id) && request.resource.data.n == 1;
@@ -196,52 +214,67 @@ service cloud.firestore {
     }
     // v14: tipos de bloque del plan semanal creados por el entrenador/a
     match /config/bloquesCTGN {
-      allow read: if has('ctgn') || isCTGNMgr();
+      allow read: if tieneRol('ctgn') || isCTGNMgr();
       allow write: if isCTGNMgr();
     }
     match /config/ejerciciosCTGN {
-      allow read: if has('ctgn') || isCTGNMgr();
+      allow read: if tieneRol('ctgn') || isCTGNMgr();
       allow write: if isCTGNMgr();
     }
 
     // ---------- CTGN (datos de salud, art. 9 RGPD) ----------
     match /ctgnAtletas/{uid} {
       allow read: if isCTGNMgr() || (verified() && request.auth.uid == uid);
-      allow write: if isAdmin();
+      // v16: la crea quien aprueba el rol (administración, personal GIF o presidente/a)
+      allow write: if isStaff();
+      // v16: la deportista completa su sexo si falta
+      allow update: if verified() && request.auth.uid == uid && tieneRol('ctgn')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sexo'])
+        && request.resource.data.sexo in ['F', 'M'];
     }
     match /ctgnBienestar/{id} {
-      allow read: if isCTGNMgr() || (has('ctgn') && resource.data.uid == request.auth.uid);
-      allow create, update: if has('ctgn') && request.resource.data.uid == request.auth.uid
+      allow read: if isCTGNMgr() || (tieneRol('ctgn') && resource.data.uid == request.auth.uid);
+      allow create, update: if tieneRol('ctgn') && request.resource.data.uid == request.auth.uid
         && id.matches(request.auth.uid + '_.*');
-      allow delete: if (has('ctgn') && resource.data.uid == request.auth.uid) || isAdmin();
+      allow delete: if tieneRol('ctgn') && resource.data.uid == request.auth.uid;
     }
     match /ctgnRM/{id} {
-      allow read: if isCTGNMgr() || (has('ctgn') && resource.data.uid == request.auth.uid);
-      allow create: if has('ctgn') && request.resource.data.uid == request.auth.uid;
-      allow delete: if (has('ctgn') && resource.data.uid == request.auth.uid) || isAdmin();
+      allow read: if isCTGNMgr() || (tieneRol('ctgn') && resource.data.uid == request.auth.uid);
+      allow create: if tieneRol('ctgn') && request.resource.data.uid == request.auth.uid;
+      allow delete: if tieneRol('ctgn') && resource.data.uid == request.auth.uid;
     }
     match /ctgnCiclo/{uid} {
-      allow read: if isCTGNMgr() || (has('ctgn') && request.auth.uid == uid);
-      allow write: if has('ctgn') && request.auth.uid == uid;
+      allow read: if isCTGNMgr() || (tieneRol('ctgn') && request.auth.uid == uid);
+      allow write: if tieneRol('ctgn') && request.auth.uid == uid;
     }
     match /ctgnEntrenos/{id} {
-      allow read: if has('ctgn') || isCTGNMgr();
+      allow read: if tieneRol('ctgn') || isCTGNMgr();
       allow write: if isCTGNMgr();
     }
 
     // ---------- Solicitudes de clubes (casos) ----------
-    // Las ven todas las cuentas del club (club + personal técnico) y la federación
+    // «Como club»: las ven todas las cuentas del club (club + personal técnico) y la federación.
+    // v16 «Como técnico/a»: solo la persona que la envía y la federación.
+    // v17: solicitudes de TODOS los roles; las «como club» las ve el club, el resto solo quien las envía
+    function veCaso(d) { return (d.get('como', 'club') == 'club' && clubish() && d.clubId == myClub()) || (verified() && d.uid == request.auth.uid); }
     match /casos/{id} {
-      allow read: if isStaff() || (clubish() && resource.data.clubId == myClub());
-      allow create: if clubish() && request.resource.data.clubId == myClub()
-        && request.resource.data.uid == request.auth.uid
+      allow read: if isStaff() || veCaso(resource.data);
+      allow create: if request.resource.data.uid == request.auth.uid
+        && ((request.resource.data.como == 'club' && clubish() && request.resource.data.clubId == myClub())
+            || (request.resource.data.como in ['tecnico', 'juez', 'directivo', 'ctgn'] && tieneRol(request.resource.data.como))
+            || (request.resource.data.como == 'usuario' && verified()))
         && request.resource.data.estado == 'pendiente'
-        && request.resource.data.motivo in ['sedes', 'licencias', 'certificados', 'competicion']
+        && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 40
         && request.resource.data.mensajes is list && request.resource.data.mensajes.size() == 1;
-      // El club solo añade mensajes, cierra o lee; una solicitud cerrada no se reabre
-      allow update: if resource.data.estado != 'cerrada' && (isStaff() || (clubish() && resource.data.clubId == myClub()
+      // El club o el técnico/a solo añade mensajes, cierra o lee; una solicitud cerrada no se reabre
+      allow update: if resource.data.estado != 'cerrada' && (isStaff() || (veCaso(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mensajes', 'ultimo', 'avisoFed', 'estado', 'leidoClub', 'cerradoPor', 'cerradoEn'])
         && request.resource.data.estado in ['pendiente', 'cerrada']));
+    }
+    // v16: motivos de las solicitudes (los editan el personal GIF, el presidente/a y el administrador/a)
+    match /config/motivosCasos {
+      allow read: if verified();
+      allow write: if isStaff();
     }
 
     // ---------- Cesión de material ----------

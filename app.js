@@ -2,7 +2,7 @@
 //  APP GIF-FGN · lógica principal
 // =====================================================================
 import { initApi, api, DEMO } from './api.js';
-import { T, ROLES, ROLE_LABELS, ROLE_ONE, PRIVATE_ROLES, STAFF_ROLES, AUDIENCES, COLLECTIVES, errorText } from './i18n.js';
+import { T, ROLES, ROLE_LABELS, ROLE_ONE, PRIVATE_ROLES, STAFF_ROLES, SUB_ROLES, AUDIENCES, COLLECTIVES, errorText } from './i18n.js';
 import { MENU, BY_ID, href, parseHash } from './routes.js';
 import { PAGES } from './content.js';
 import { SECTION_ICONS } from './icons.js';
@@ -10,13 +10,13 @@ import { bindWater, releaseWater } from './water.js';
 import { richContent, driveView, driveOpen, driveDownload } from './fed-content.js';
 import { viewCalendar } from './calendar.js';
 import { POLICY_VERSION, LAYER1, ACCESS, POLICY } from './privacy.js';
-import { initGestiones, viewIntranetV11, viewConsultas, viewLiquidaciones } from './gestiones.js';
+import { initGestiones, viewIntranetV11, viewConsultas, viewLiquidaciones, openPrivate, fileIcon } from './gestiones.js';
 import { viewRecords } from './records.js';
 import { viewCirculares } from './circulares.js';
 import { nombreEs } from './traducir.js';
 import { initV12, rolesOf, mainRole, normRoles, requestFieldsV12, bindRequestFields, readRequestV12, solRoles, requestRowV12, userRowV12,
-  homeRoles, roleTileHtml, fillRoleTiles, pushBannerHtml } from './v12.js';
-import { traducirPares } from './ext-common.js';
+  homeRoles, roleTileHtml, fillRoleTiles, pushBannerHtml, confirmDeleteUser, isProtected, userChips } from './v12.js';
+import { traducirPares, saveState, confirmSheet } from './ext-common.js';
 import { initExtra, viewCTGN, viewCasos, viewCesiones, viewWaterpolo, viewDirecto, viewDirectosAdmin } from './extra.js';
 
 const store = {
@@ -46,9 +46,13 @@ const hasRole = (r) => myRoles().includes(r);
 const role = () => mainRole(myRoles());
 const isAdmin = () => hasRole('admin');
 const isStaff = () => STAFF_ROLES.some(hasRole);
+const isSub = () => SUB_ROLES.some(hasRole);            // v16: personal GIF y presidente/a (subadministración)
 const canPrivate = () => PRIVATE_ROLES.some(hasRole);
-const isCTGNMgr = () => isAdmin() || (hasRole('personal') && !!S.profile?.gestionCTGN);
-const canAccess = (r) => r.access === 'public' || (r.access === 'private' && canPrivate()) || (r.access === 'admin' && isAdmin())
+// v16: los datos de salud del CTGN solo con la casilla «Gestión CTGN» (el administrador/a también la necesita)
+// v17: la Gestión CTGN es SOLO para personal GIF que entrena (nunca administración ni presidencia)
+const gestOk = (rs) => rs.includes('personal') && !rs.includes('admin') && !rs.includes('presidente');
+const isCTGNMgr = () => gestOk(myRoles()) && !!S.profile?.gestionCTGN;
+const canAccess = (r) => r.access === 'public' || (r.access === 'private' && canPrivate()) || (r.access === 'admin' && (isAdmin() || isSub()))
   || (r.access === 'ctgn' && (hasRole('ctgn') || isCTGNMgr())) || (r.access === 'staff' && isStaff());
 const errMsg = (e) => errorText(e?.code, S.lang);
 const MONTHS_EU = ['urtarrilaren', 'otsailaren', 'martxoaren', 'apirilaren', 'maiatzaren', 'ekainaren', 'uztailaren', 'abuztuaren', 'irailaren', 'urriaren', 'azaroaren', 'abenduaren'];
@@ -130,7 +134,7 @@ function updateBell() {
 // ---------- arranque ----------
 async function start() {
   setLang(S.lang);
-  const ctx = { S, esc, t, href, toast, fmtDate, errMsg, fullName, ROLE_LABELS, ROLE_ONE, nombreEs, role, isStaff, hasRole, myRoles, isAdmin, isCTGNMgr,
+  const ctx = { S, esc, t, href, toast, fmtDate, errMsg, fullName, ROLE_LABELS, ROLE_ONE, nombreEs, role, isStaff, isSub, hasRole, myRoles, isAdmin, isCTGNMgr,
     get api() { return api; }, header: (id) => header(BY_ID[id]), openPdf, openBlob, BY_ID, bindDisc, render };
   initGestiones(ctx); initV12(ctx); initExtra(ctx);
   root.innerHTML = splash();
@@ -145,7 +149,7 @@ async function start() {
     render();
     await loadProfile();
   });
-  window.addEventListener('hashchange', render);
+  window.addEventListener('hashchange', () => { document.querySelectorAll('.sheet-modal').forEach((m) => m.remove()); render(); });   // v17: las ventanas abiertas se cierran al cambiar de pantalla
 }
 const splash = () => `<div class="splash"><div class="logo-big"><img src="logo-g.png" alt="GIF-FGN"></div><p>${t('loading')}</p></div>`;
 
@@ -195,7 +199,7 @@ function renderShell() {
     <header class="topbar">
       <button class="icon-btn menu-btn" data-act="menu" aria-label="${t('menu')}">☰</button>
       <a class="brand" href="${href('home', S.lang)}"><span class="logo"><img src="logo-g.png" alt=""></span><span class="brand-txt">GIF<span>-FGN</span></span></a>
-      ${role() === 'usuario' ? `<a class="bell contact-btn" href="${href('consultas', S.lang)}" aria-label="${esc(BY_ID.consultas.t[S.lang])}" title="${esc(BY_ID.consultas.t[S.lang])}">✉️<span class="contact-count" hidden>0</span></a>` : ''}
+      ${role() === 'usuario' ? `<a class="bell contact-btn" href="${href('casos', S.lang)}" aria-label="${esc(BY_ID.casos.t[S.lang])}" title="${esc(BY_ID.casos.t[S.lang])}">✉️<span class="contact-count" hidden>0</span></a>` : ''}
       <a class="bell" href="${href('avisos', S.lang)}" aria-label="${t('comms')}">🔔<span class="bell-count" hidden>0</span></a>
       ${langSwitch(href(route.id, 'eu', extra), href(route.id, 'es', extra))}
     </header>
@@ -288,8 +292,14 @@ function commCards(list) {
       ${isStaff() ? `<small class="aud">${t('sentTo')}: ${audienceText(c.destinatarios)}</small>` : ''}
     </a>`).join('');
 }
+/** v16: a quién envía el presidente/a */
+function organosTxt(c) {
+  const N = { asamblea: { eu: 'Batzar Nagusia (klubak)', es: 'Asamblea General (clubes)' }, junta: { eu: 'Zuzendaritza Batzordea', es: 'Junta Directiva' } };
+  const o = (c.organos || []).map((k) => N[k]?.[S.lang] || ROLE_LABELS[k]?.[S.lang] || k);
+  return (S.lang === 'es' ? 'Presidencia · ' : 'Lehendakaritza · ') + o.join(', ');
+}
 function audienceText(list = []) {
-  const a = list.filter((r) => r !== 'admin');
+  const a = list.filter((r) => r !== 'admin' && ROLE_LABELS[r]);
   if (AUDIENCES.every((r) => a.includes(r))) return t('everyone');
   if (COLLECTIVES.every((r) => a.includes(r)) && a.length === COLLECTIVES.length) return t('allCollectives');
   return a.map((r) => ROLE_LABELS[r][S.lang]).join(', ');
@@ -361,7 +371,7 @@ function viewHome(view, alive) {
     </section>`;
   fillRoleTiles(view).then(() => { if (alive()) bindDisc(view, !S.introPlayed); S.introPlayed = true; });
   withComms(alive, (list) => { document.getElementById('home-comms').innerHTML = commCards(list.slice(0, 3)); });
-  if (isAdmin()) api.countPending().then((n) => {
+  if (isAdmin() || isSub()) api.countPending().then((n) => {
     if (n && alive()) document.getElementById('admin-alert').innerHTML =
       `<a class="card admin-alert" href="${href('admin', S.lang)}">⏳ <strong>${n}</strong> ${n === 1 ? t('pendingOne') : t('pendingReq').toLowerCase()}<span>›</span></a>`;
   }).catch(() => {});
@@ -392,12 +402,15 @@ async function viewCommDetail(view, alive, id) {
       <article class="article card">
         <small>${fmtDate(c.fecha)}</small>
         <h1>${esc(c['titulo_' + L])}</h1>
+        ${c.presidencia ? `<p class="fine pres-tag">🏛️ ${esc(organosTxt(c))}</p>` : ''}
         <div class="prose">${md(c['texto_' + L])}</div>
+        ${(c.adjuntos || []).length ? `<div class="att-list">${c.adjuntos.map((a, i) => `<button class="btn small secondary" data-catt="${i}">${fileIcon(a.mime)} ${esc(a.nombre.slice(0, 40))}</button>`).join('')}</div>` : ''}
         ${link ? `<a class="btn secondary" href="${esc(link)}" target="_blank" rel="noopener">↗ ${esc(link.replace(/^(mailto|tel):/, ''))}</a>` : ''}
         ${isStaff() ? `<p class="aud">${t('sentTo')}: ${audienceText(c.destinatarios)}</p>
           <p class="aud">${c.notificado ? `✅ ${t('notifiedDone')}${c.enviados ? ` (✉️ ${c.enviados.correo || 0} · 📱 ${c.enviados.push || 0})` : ''}` : (c.avisarEmail || c.avisarPush) ? `⏳ ${t('notifiedPending')}` : ''}</p>
           <button class="btn small danger" data-act="del-comm" data-id="${esc(c.id)}">${t('delete')}</button>` : ''}
       </article>`;
+    view.querySelectorAll('[data-catt]').forEach((b) => { b.onclick = () => { const a = c.adjuntos[+b.dataset.catt]; openPrivate(a.id, { col: 'comunicaciones', id: c.id }, a.nombre); }; });
   } catch (e) { if (alive()) view.innerHTML = `<div class="card notice">${errMsg(e)}</div>`; }
 }
 
@@ -466,8 +479,9 @@ async function viewPage(view, alive, route, intro = '') {
       </form>`;
     const form = body.querySelector('#page-form');
     form.querySelector('[data-cancel]').onclick = show;
+    const ss = saveState(form, form.querySelector('.actions .btn'));
     form.onsubmit = async (ev) => {
-      ev.preventDefault();
+      ev.preventDefault(); ss.saving();
       const f = new FormData(form);
       const nd = { eu: { texto: f.get('eu_texto'), enlaces: f.get('eu_enlaces') }, es: { texto: f.get('es_texto'), enlaces: f.get('es_enlaces') } };
       try {
@@ -475,8 +489,8 @@ async function viewPage(view, alive, route, intro = '') {
         const tmp = { eu: nd.eu.texto, es: nd.es.texto, leu: nd.eu.enlaces, les: nd.es.enlaces };
         await traducirPares(api, tmp, [['eu', 'es']]);
         nd.eu.texto = tmp.eu; nd.es.texto = tmp.es;
-        if (!nd.eu.enlaces && nd.es.enlaces) nd.eu.enlaces = nd.es.enlaces; if (!nd.es.enlaces && nd.eu.enlaces) nd.es.enlaces = nd.eu.enlaces; await api.savePage(route.id, nd, S.user.uid); data = nd; toast(t('saved'), 'ok'); show(); }
-      catch (err) { toast(errMsg(err), 'error'); }
+        if (!nd.eu.enlaces && nd.es.enlaces) nd.eu.enlaces = nd.es.enlaces; if (!nd.es.enlaces && nd.eu.enlaces) nd.es.enlaces = nd.eu.enlaces; await api.savePage(route.id, nd, S.user.uid); data = nd; ss.saved(); toast(t('saved'), 'ok'); show(); }
+      catch (err) { ss.failed(); toast(errMsg(err), 'error'); }
     };
   });
 }
@@ -660,17 +674,19 @@ function viewProfile(view) {
         </details>
       </section>
     </div>`;
+  const pss = saveState(view.querySelector('#profile-form'), view.querySelector('#profile-form > button.btn'));
   view.querySelector('#profile-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
     const data = { nombre: f.get('nombre').trim(), apellidos: f.get('apellidos').trim(), telefono: f.get('telefono').trim(), idioma: f.get('idioma') };
     if (!phoneOk(data.telefono)) return toast(t('phoneInvalid'), 'error');
+    pss.saving();
     try {
       await api.updateMyProfile(U.uid, data);
-      Object.assign(S.profile, data);
+      Object.assign(S.profile, data); pss.saved();
       toast(t('saved'), 'ok');
       if (data.idioma !== S.lang) location.hash = href('profile', data.idioma); else render();
-    } catch (err) { toast(errMsg(err), 'error'); }
+    } catch (err) { pss.failed(); toast(errMsg(err), 'error'); }
   });
   view.querySelector('#photo-file').addEventListener('change', async (e) => {
     const file = e.target.files[0]; if (!file) return;
@@ -762,8 +778,8 @@ async function viewAdmin(view, alive) {
     <div class="list">${pending.length ? pending.map(requestRow).join('') : `<p class="muted">${t('noPending')}</p>`}</div>
     <h2>👥 ${t('users')}</h2>
     <p class="fine">${t('usersHint')}</p>
+    <div class="chips-row" id="user-group">${groups.map(([v, l], i) => `<button type="button" class="chip ${i === 0 ? 'on' : ''}" data-ug="${v}">${esc(l)}</button>`).join('')}</div>
     <div class="admin-tools">
-      <label>${t('usersFilter')}<select id="user-group">${groups.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
       <form id="user-find" class="find"><input type="email" id="user-email" placeholder="${t('searchEmail')}" aria-label="${t('searchEmail')}"><button class="btn small">${t('searchBtn')}</button></form>
     </div>
     <input type="search" id="user-search" class="search" placeholder="${t('search')}" aria-label="${t('search')}">
@@ -778,7 +794,35 @@ async function viewAdmin(view, alive) {
     list.querySelectorAll('.user-row').forEach((row) => { const ok = !q || row.dataset.search.includes(q); row.hidden = !ok; if (ok) n++; });
     body.querySelector('#user-count').textContent = n;
   };
-  const draw = () => { list.innerHTML = shown.length ? shown.map(userRow).join('') : `<p class="muted">${t('noResults')}</p>`; filter(); };
+  const draw = () => {
+    list.innerHTML = shown.length ? shown.map(userRow).join('') : `<p class="muted">${t('noResults')}</p>`; filter();
+    // v16: botón Guardar verde/rojo en cada ficha
+    list.querySelectorAll('.user-form').forEach((f) => { f._ss = saveState(f, f.querySelector('.save-btn')); });
+  };
+  // v16: plegar/desplegar y borrar usuario
+  list.addEventListener('click', async (e) => {
+    const del = e.target.closest('[data-u-del]');
+    if (del) {
+      e.stopPropagation();
+      const u = S.uById.get(del.dataset.uDel); if (!u) return;
+      if (isProtected(u) && !isAdmin()) return;
+      if (!(await confirmDeleteUser(u, fullName, rolesOf(u).includes('ctgn')))) return;
+      del.disabled = true;
+      try {
+        const r = await api.deleteUserAdmin(u.uid);
+        shown = shown.filter((x) => x.uid !== u.uid); S.uById.delete(u.uid); draw();
+        toast(S.lang === 'es' ? (r?.acceso === false ? 'Ficha borrada. No se ha podido borrar la cuenta de acceso: revisa los permisos del Apps Script (GUIA).' : 'Usuario borrado') : (r?.acceso === false ? 'Fitxa ezabatuta. Sarbide-kontua ezin izan da ezabatu: berrikusi Apps Script-eko baimenak (GUIA).' : 'Erabiltzailea ezabatuta'), r?.acceso === false ? 'error' : 'ok');
+      } catch (err) {
+        del.disabled = false;
+        // v16: si la aplicación web de Apps Script no está actualizada (paso 1.6)
+        const m = /Acción desconocida/.test(err.message || '') ? (S.lang === 'es' ? 'La aplicación web de Apps Script no está actualizada: Implementar › Gestionar implementaciones › ✏️ › Nueva versión › Implementar.' : 'Apps Script-eko web aplikazioa ez dago eguneratuta: Implementar › Gestionar implementaciones › ✏️ › Nueva versión › Implementar.') : (err.message || errMsg(err));
+        toast(m, 'error');
+      }
+      return;
+    }
+    const tg = e.target.closest('[data-u-toggle]');
+    if (tg) { const row = tg.closest('.u-c'); row.classList.toggle('open'); row.querySelector('.u-det').hidden = !row.classList.contains('open'); }
+  });
   const loadGroup = async (append) => {
     more.disabled = true;
     try {
@@ -791,7 +835,8 @@ async function viewAdmin(view, alive) {
     more.disabled = false;
   };
   const pickGroup = (v) => { roles = v === 'intranet' ? PRIVATE_ROLES : [v]; lastDoc = null; loadGroup(false); };
-  body.querySelector('#user-group').addEventListener('change', (e) => pickGroup(e.target.value));
+  // v17: los grupos como etiquetas (igual que el resto de listas de la app)
+  body.querySelectorAll('[data-ug]').forEach((b) => b.addEventListener('click', () => { body.querySelectorAll('[data-ug]').forEach((x) => x.classList.toggle('on', x === b)); pickGroup(b.dataset.ug); }));
   more.addEventListener('click', () => loadGroup(true));
   body.querySelector('#user-search').addEventListener('input', filter);
   body.querySelector('#user-find').addEventListener('submit', async (e) => {
@@ -1000,7 +1045,7 @@ root.addEventListener('click', async (e) => {
       finally { el.disabled = false; }
     }
     else if (act === 'del-comm') {
-      if (!confirm(t('confirmDelete'))) return;
+      if (!(await confirmSheet({ titulo: S.lang === 'es' ? 'Borrar la comunicación' : 'Komunikazioa ezabatu', borra: [S.lang === 'es' ? 'La comunicación para todas las personas destinatarias' : 'Komunikazioa hartzaile guztientzat'] }))) return;
       await api.deleteComm(el.dataset.id); toast(t('saved'), 'ok');
       await loadComms(); location.hash = href('avisos', S.lang);
     }
@@ -1009,24 +1054,30 @@ root.addEventListener('click', async (e) => {
 
 // Guardar rol/entidad de un usuario (panel admin)
 root.addEventListener('change', (e) => {
-  const cb = e.target.closest('.user-row [name=roles]'); if (!cb) return;
-  const row = cb.closest('.user-row'); const g = row.querySelector('.gest-ctgn');
-  if (g) g.hidden = !row.querySelector('[name=roles][value=personal]').checked;
-  const sx = row.querySelector('.sexo-ctgn'); if (sx) sx.hidden = !row.querySelector('[name=roles][value=ctgn]').checked;
+  const cb = e.target.closest('.user-form [name=roles]'); if (!cb) return;
+  const row = cb.closest('.user-form'); const g = row.querySelector('.gest-ctgn');
+  const ck = (r) => !!row.querySelector(`[name=roles][value=${r}]`)?.checked;
+  if (g) g.hidden = !(ck('personal') && !ck('admin') && !ck('presidente'));   // v17: nunca en cuentas de administración
 });
 root.addEventListener('submit', async (e) => {
-  const form = e.target.closest('.user-row');
+  const form = e.target.closest('.user-form');
   if (!form) return;
   e.preventDefault();
   const f = new FormData(form);
   const uid = form.dataset.uid;
   const u = S.uById.get(uid);
-  let roles = f.getAll('roles'); if (uid === S.user.uid && !roles.includes('admin')) roles.push('admin');
+  // v16: las casillas bloqueadas (roles que solo da el administrador/a) conservan su valor
+  let roles = [...f.getAll('roles'), ...[...form.querySelectorAll('[name=roles]:disabled:checked')].map((x) => x.value)];
+  if (uid === S.user.uid && !roles.includes('admin')) roles.push('admin');
   roles = normRoles(roles);
-  const data = { roles, rol: mainRole(roles), entidad: (f.get('entidad') || '').trim(), club: f.get('club') || '', gestionCTGN: roles.includes('personal') && !!f.get('gestionCTGN') };
-  if (roles.includes('ctgn')) data.sexo = f.get('sexo') || '';   // v15: el sexo de deportistas CTGN lo puede corregir el administrador/a
-  try { await api.updateUser(u, data); Object.assign(u, data); toast(t('saved'), 'ok'); }
-  catch (err) { toast(errMsg(err), 'error'); }
+  const data = { roles, rol: mainRole(roles), entidad: (f.get('entidad') || '').trim(), club: f.get('club') || '' };
+  // «Gestión CTGN»: solo el administrador/a la cambia (y solo tiene sentido en personal GIF, presidente/a o administrador/a)
+  if (isAdmin()) data.gestionCTGN = gestOk(roles) && !!f.get('gestionCTGN');
+  else if (u.gestionCTGN && !gestOk(roles)) data.gestionCTGN = false;
+  form._ss?.saving();
+  try { await api.updateUser(u, data); Object.assign(u, data); form._ss?.saved(); toast(t('saved'), 'ok');
+    const ch = form.closest('.u-c')?.querySelector('.u-chips'); if (ch) ch.innerHTML = userChips(u); }
+  catch (err) { form._ss?.failed(); toast(errMsg(err), 'error'); }
 });
 
 start();
