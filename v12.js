@@ -2,14 +2,14 @@
 //  v12 · ROLES MÚLTIPLES, INICIO SEGÚN EL ROL Y AVISO DE NOTIFICACIONES
 //  · Una persona puede tener varios roles (roles: [...]). El campo "rol"
 //    se mantiene como rol principal para lo antiguo.
-//  · Personal GIF con la casilla «Gestión CTGN» (gestionCTGN) entra al CTGN.
+//  · v18: el rol «Técnico/a CTGN» (tecnicoCTGN) entra a la gestión del CTGN (antes: casilla «Gestión CTGN»).
 //  · En la pantalla de inicio, cada rol tiene su tarjeta (con agua), en orden fijo.
 // =====================================================================
 import { ROLE_ORDER, PROTECTED_ROLES } from './i18n.js';
 import { confirmSheet } from './ext-common.js';
 
-export const REQUESTABLE = ['ctgn', 'juez', 'club', 'tecnico', 'directivo', 'personal'];
-const PRIORITY = ['admin', 'presidente', 'personal', 'directivo', 'club', 'tecnico', 'juez', 'ctgn', 'usuario'];
+export const REQUESTABLE = ['ctgn', 'tecnicoCTGN', 'juez', 'club', 'tecnico', 'directivo', 'personal'];   // v18: + técnico/a CTGN
+const PRIORITY = ['admin', 'presidente', 'personal', 'tecnicoCTGN', 'directivo', 'club', 'tecnico', 'juez', 'ctgn', 'usuario'];
 
 /** Lista de roles de una ficha (las antiguas solo tienen "rol") */
 export function rolesOf(p) {
@@ -43,13 +43,13 @@ const TX = {
     reqTitle: 'Zein kolektibotakoa zara?', reqHelp: 'Aukeratu bat, batzuk edo guztiak. Administratzaileak bakoitza onartuko du.',
     club: 'Kluba', clubPick: 'Aukeratu kluba', clubOut: 'Gipuzkoatik kanpoko kluba', clubOutName: 'Klubaren izena',
     entity: 'Erakundea (aukerakoa)', sexo: 'Sexua (GITZerako derrigorrezkoa)', mujer: 'Emakumea', hombre: 'Gizona',
-    salud: 'Baimena ematen dut GITZeko osasun-datuak (nekea, aldartea, esfortzua eta, emakumeen kasuan, hilekoa) tratatzeko, nire jarraipen teknikorako bakarrik. Neuk eta GITZeko kudeaketa duten langileek bakarrik ikusten ditugu. Edonoiz kendu dezaket baimena.',
+    salud: 'Baimena ematen dut GITZeko osasun-datuak (nekea, aldartea, esfortzua eta, emakumeen kasuan, hilekoa) tratatzeko, nire jarraipen teknikorako bakarrik. Neuk eta GITZeko teknikariek bakarrik ikusten ditugu. Edonoiz kendu dezaket baimena.',
     needClub: 'Aukeratu zure kluba.', needSexo: 'GITZerako, adierazi sexua.', needSalud: 'GITZerako, osasun-datuen baimena eman behar duzu.',
     pushT: 'Aktibatu jakinarazpenak', pushTxt: 'Garrantzitsua da abisuak garaiz jasotzeko (jakinarazpenak, erantzunak, zuzeneko emaitzak…).', pushBtn: 'Aktibatu orain',
     pushIOS: 'iPhonen jakinarazpenak aplikazioa hasierako pantailan instalatuta badago bakarrik dabiltza: sakatu Partekatu ⬆️ › «Gehitu hasierako pantailan», eta ireki aplikazioa handik.',
     pushDenied: 'Jakinarazpenak blokeatuta daude nabigatzaile honetan. Desblokeatzeko: sakatu helbide-barrako 🔒 › Baimenak › Jakinarazpenak › Baimendu, eta kargatu berriro.',
-    approveSel: 'Onartu aukeratutakoak', rejectAll: 'Ukatu', asksRoles: 'Eskatzen du', gestionCTGN: 'GITZeko kudeaketa',
-    gestionHelp: 'GITZeko osasun-datuak ikusi, entrenamenduak argitaratu eta txostenak jaso. GITZen entrenatzen duten GIFeko langileentzat bakarrik (inoiz ez administrazio-kontuetan). Administratzaileak markatzen du.', roles: 'Rolak',
+    approveSel: 'Onartu aukeratutakoak', rejectAll: 'Ukatu', asksRoles: 'Eskatzen du', gestionCTGN: 'GITZeko teknikaria',
+    gestionHelp: 'GITZeko osasun-datuak ikusi, entrenamenduak argitaratu eta txostenak jaso. GITZen entrenatzen duten GIFeko langileentzat bakarrik (inoiz ez administrazio-kontuetan). Administratzaileak markatzen du.', roles: 'Rolak', tecHelp: '«GITZeko teknikaria»: GITZeko osasun-datuak ikusi, entrenamenduak argitaratu eta txostenak jaso. Administratzaileak bakarrik ematen du, eta ezin da izan aldi berean administratzailea edo lehendakaria.',
     onlyAdmin: 'administratzaileak bakarrik', onlyAdminRow: 'Administratzaileak bakarrik alda dezake kontu hau.', delUser: 'Erabiltzailea ezabatu',
     delQ: 'Ziur {n} ezabatu nahi duzula? Ezin da desegin.', delRm: 'Ezabatzen da', delRm1: 'Bere sarbide-kontua eta fitxa', delRm2: 'Bere GITZeko datuak (ongizatea, zikloa eta RMak)',
     delKeep: 'Gordetzen da', delKeep1: 'Bere likidazioak (kontabilitatea)', delKeep2: 'Bere komunikazioak eta eskaerak', delBtn: 'Ezabatu', cancel: 'Utzi', deleted: 'Erabiltzailea ezabatuta',
@@ -59,13 +59,13 @@ const TX = {
     reqTitle: '¿A qué colectivo perteneces?', reqHelp: 'Elige uno, varios o todos. El administrador/a aprobará cada uno.',
     club: 'Club', clubPick: 'Elige el club', clubOut: 'Club de fuera de Gipuzkoa', clubOutName: 'Nombre del club',
     entity: 'Entidad (opcional)', sexo: 'Sexo (obligatorio para el CTGN)', mujer: 'Mujer', hombre: 'Hombre',
-    salud: 'Doy mi consentimiento para que se traten mis datos de salud del CTGN (cansancio, ánimo, esfuerzo y, en el caso de las mujeres, el ciclo menstrual) solo para mi seguimiento técnico. Solo los vemos yo y el personal con gestión del CTGN. Puedo retirarlo cuando quiera.',
+    salud: 'Doy mi consentimiento para que se traten mis datos de salud del CTGN (cansancio, ánimo, esfuerzo y, en el caso de las mujeres, el ciclo menstrual) solo para mi seguimiento técnico. Solo los vemos yo y los técnicos/as CTGN. Puedo retirarlo cuando quiera.',
     needClub: 'Elige tu club.', needSexo: 'Para el CTGN, indica el sexo.', needSalud: 'Para el CTGN, tienes que dar el consentimiento de datos de salud.',
     pushT: 'Activa las notificaciones', pushTxt: 'Es importante para recibir los avisos a tiempo (comunicaciones, respuestas, resultados en directo…).', pushBtn: 'Activar ahora',
     pushIOS: 'En iPhone las notificaciones solo funcionan con la app instalada en la pantalla de inicio: pulsa Compartir ⬆️ › «Añadir a pantalla de inicio» y abre la app desde ahí.',
     pushDenied: 'Las notificaciones están bloqueadas en este navegador. Para desbloquearlas: pulsa el 🔒 de la barra de direcciones › Permisos › Notificaciones › Permitir, y vuelve a cargar.',
-    approveSel: 'Aprobar los marcados', rejectAll: 'Rechazar', asksRoles: 'Solicita', gestionCTGN: 'Gestión CTGN',
-    gestionHelp: 'Ve los datos de salud del CTGN, publica entrenos y recibe los informes. Solo para personal GIF que entrena en el CTGN (nunca en cuentas de administración). La marca el administrador/a.', roles: 'Roles',
+    approveSel: 'Aprobar los marcados', rejectAll: 'Rechazar', asksRoles: 'Solicita', gestionCTGN: 'Técnico/a CTGN',
+    gestionHelp: 'Ve los datos de salud del CTGN, publica entrenos y recibe los informes. Solo para personal GIF que entrena en el CTGN (nunca en cuentas de administración). La marca el administrador/a.', roles: 'Roles', tecHelp: '«Técnico/a CTGN»: ve los datos de salud del CTGN, publica entrenos y recibe los informes. Solo lo da el administrador/a y no puede ser a la vez administrador/a ni presidente/a.',
     onlyAdmin: 'solo administrador/a', onlyAdminRow: 'Solo el administrador/a puede modificar esta cuenta.', delUser: 'Borrar usuario',
     delQ: '¿Seguro que quieres borrar a {n}? No se puede deshacer.', delRm: 'Se borra', delRm1: 'Su cuenta de acceso y su ficha', delRm2: 'Sus datos del CTGN (bienestar, ciclo y RM)',
     delKeep: 'Se conserva', delKeep1: 'Sus liquidaciones (contabilidad)', delKeep2: 'Sus comunicaciones y solicitudes', delBtn: 'Borrar', cancel: 'Cancelar', deleted: 'Usuario borrado',
@@ -146,20 +146,18 @@ export function requestRowV12(u, avatarHtml, fullName, fmtDate) {
     </div></div>`;
 }
 /** v16: fila plegada (nombre + roles); al tocarla se despliega la ficha. Papelera o candado al lado. */
-const CHIP = { admin: 'admin', presidente: 'admin', personal: 'personal', ctgn: 'ctgn', juez: 'juez', usuario: 'usu' };
+const CHIP = { admin: 'admin', presidente: 'admin', personal: 'personal', ctgn: 'ctgn', tecnicoCTGN: 'mgr', juez: 'juez', usuario: 'usu' };
 const AV_COL = ['#0a7fc1', '#3cbcb4', '#7b4fb3', '#e08a1e', '#2fb36b', '#e75480', '#5b6b7a', '#1b4f8a'];
 export const isProtected = (u) => rolesOf(u).some((r) => PROTECTED_ROLES.includes(r));
 /** Etiquetas de rol de una fila (también se repintan al guardar) */
 export function userChips(u) {
-  const L = C.S.lang; const rs = rolesOf(u); const staffRow = rs.includes('personal') && !rs.includes('admin') && !rs.includes('presidente');
-  return (rs.filter((r) => r !== 'usuario').length ? rs.filter((r) => r !== 'usuario') : ['usuario']).map((r) => `<span class="uchip ${CHIP[r] || ''}">${esc(C.ROLE_ONE[r]?.[L] || r)}</span>`).join('')
-    + (u.gestionCTGN && staffRow ? `<span class="uchip mgr">${tx('gestionCTGN')}</span>` : '');
+  const L = C.S.lang; const rs = rolesOf(u);
+  return (rs.filter((r) => r !== 'usuario').length ? rs.filter((r) => r !== 'usuario') : ['usuario']).map((r) => `<span class="uchip ${CHIP[r] || ''}">${esc(C.ROLE_ONE[r]?.[L] || r)}</span>`).join('');
 }
 export function userRowV12(u, me, avatarHtml, fullName) {
   const L = C.S.lang; const rs = rolesOf(u); const adm = C.isAdmin();
   const prot = isProtected(u) && !adm;              // el personal GIF / presidente/a no toca estas cuentas
-  const all = ['ctgn', 'juez', 'club', 'tecnico', 'directivo', 'presidente', 'personal', 'admin'];
-  const staffRow = rs.includes('personal') && !rs.includes('admin') && !rs.includes('presidente');   // v17: Gestión CTGN solo personal que entrena
+  const all = ['ctgn', 'tecnicoCTGN', 'juez', 'club', 'tecnico', 'directivo', 'presidente', 'personal', 'admin'];   // v18: rol Técnico/a CTGN (sustituye a la casilla «Gestión CTGN»)
   const clubSel = `<label>${tx('club')}<select name="club"><option value="">—</option>${CLUBES.map((c) => `<option ${u.club === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}${u.club && !CLUBES.includes(u.club) ? `<option selected>${esc(u.club)}</option>` : ''}</select></label>`;
   const chips = userChips(u);
   const ck = (r) => { const lock = (PROTECTED_ROLES.includes(r) && !adm) || (me && r === 'admin');
@@ -174,7 +172,7 @@ export function userRowV12(u, me, avatarHtml, fullName) {
       <div class="u-det" hidden><small class="fine">${esc(u.email)}${u.telefono ? ` · <a href="tel:${esc(u.telefono.replace(/\s/g, ''))}">${esc(u.telefono)}</a>` : ''}</small>
       ${prot ? `<p class="fine">🔒 ${tx('onlyAdminRow')}</p>` : `<form class="user-form" data-uid="${esc(u.uid)}">
         <fieldset class="role-checks"><legend>${tx('roles')}</legend>${all.map(ck).join('')}</fieldset>
-        <label class="check gest-ctgn ${adm ? '' : 'dis'}" ${staffRow ? '' : 'hidden'}><input type="checkbox" name="gestionCTGN" ${u.gestionCTGN ? 'checked' : ''} ${adm ? '' : 'disabled'}> 🏅 <b>${tx('gestionCTGN')}</b><small class="fine"> · ${tx('gestionHelp')}</small></label>
+        <p class="fine tec-help">🏅 ${tx('tecHelp')}</p>
         ${clubSel}
         <label>${C.t('entity')}<input name="entidad" value="${esc(u.entidad || '')}" maxlength="80"></label>
         <button class="btn small save-btn">${C.t('save')}</button>
@@ -202,10 +200,10 @@ const TILE = {
 };
 /** Roles con tarjeta en el inicio, en orden fijo */
 export function homeRoles(p) {
-  const rs = rolesOf(p); const out = ROLE_ORDER.filter((r) => rs.includes(r));
-  // v16: la tarjeta CTGN para la gestión (personal GIF, presidente/a o administrador/a con la casilla)
-  if (p?.gestionCTGN && rs.includes('personal') && !rs.includes('admin') && !rs.includes('presidente') && !out.includes('ctgn')) out.unshift('ctgn');
-  return out;
+  const rs = rolesOf(p);
+  // v18: los técnicos/as CTGN entran por la misma tarjeta CTGN (nunca si son administración o presidencia)
+  const mgr = rs.includes('tecnicoCTGN') && !rs.includes('admin') && !rs.includes('presidente');
+  return ROLE_ORDER.filter((r) => r !== 'tecnicoCTGN' && (rs.includes(r) || (r === 'ctgn' && mgr)));
 }
 export function roleTileHtml(r) {
   const T = TILE[r]; const L = C.S.lang;
@@ -251,7 +249,7 @@ export async function roleImage(r, L) {
 }
 /** v16: imágenes YA HECHAS (rol-<rol>-<idioma>.png). Antes se dibujaban en el móvil y, con poca memoria,
  *  a veces salían rotas. Si una no carga, se reintenta una vez y, si no, se muestra el nombre. */
-export const roleImageUrl = (r, L) => `rol-${r}-${L}.png?v=17`;
+export const roleImageUrl = (r, L) => `rol-${r}-${L}.png?v=18`;
 export async function fillRoleTiles(container) {
   const els = [...container.querySelectorAll('[data-role-tile]')];
   await Promise.all(els.map((el) => new Promise((res) => {

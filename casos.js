@@ -9,7 +9,7 @@
 //  · Avisos (los envía el Apps Script): móvil + correo a los dos lados.
 // =====================================================================
 import { X, tx, esc, back, card, loading, notice, toastErr, compsCalendario, compName, es, confirmSheet, editorLista, seasonBar, bindSeason, enTemporada, filtros, bindFiltros, coincide } from './ext-common.js';
-import { upload, openPrivate, fileIcon } from './gestiones.js';
+import { upload, openPrivate, fileIcon, galeria, bindGaleria, isMedia } from './gestiones.js';
 import { composer } from './mensaje.js';
 
 // v16: motivos editables por la federación (config/motivosCasos). «comp» = pide la competición del calendario.
@@ -36,15 +36,16 @@ const MOTIVOS_BASE = {
     { id: 'tecnificacion', eu: 'Teknifikazioa', es: 'Tecnificación' },
     { id: 'ctgn', eu: 'GITZ', es: 'CTGN' },
   ],
-  juez: GEN(), directivo: GEN(), ctgn: GEN(), usuario: GEN(),
+  juez: GEN(), directivo: GEN(), ctgn: GEN(), tecnicoCTGN: GEN(), usuario: GEN(),
 };
-const GRUPOS = ['club', 'tecnico', 'juez', 'directivo', 'ctgn', 'usuario'];
+const GRUPOS = ['club', 'tecnico', 'juez', 'directivo', 'ctgn', 'tecnicoCTGN', 'usuario'];
 const COMO = {
   club: { eu: 'Klub gisa', es: 'Como club', ic: '🏢', g: { eu: 'Klubak', es: 'Clubes' } },
   tecnico: { eu: 'Teknikari gisa', es: 'Como técnico/a', ic: '🧑‍🏫', g: { eu: 'Teknikariak', es: 'Técnicos/as' } },
   juez: { eu: 'Epaile gisa', es: 'Como estamento arbitral', ic: '⚖️', g: { eu: 'Epaileak', es: 'Arbitral' } },
   directivo: { eu: 'Zuzendaritzako kide gisa', es: 'Como directivo/a', ic: '👔', g: { eu: 'Zuzendaritza', es: 'Directivos/as' } },
   ctgn: { eu: 'GITZeko kirolari gisa', es: 'Como deportista CTGN', ic: '🏅', g: { eu: 'GITZ', es: 'CTGN' } },
+  tecnicoCTGN: { eu: 'GITZeko teknikari gisa', es: 'Como técnico/a CTGN', ic: '🏋️', g: { eu: 'GITZeko teknikariak', es: 'Técnicos/as CTGN' } },
   usuario: { eu: 'Erabiltzaile gisa', es: 'Como persona usuaria', ic: '👤', g: { eu: 'Erabiltzaileak', es: 'Personas usuarias' } },
 };
 let MOT = null;
@@ -60,7 +61,7 @@ const motDe = (id) => allMot().find((m) => m.id === id);
 function comoOpts() {
   const C = X.C; const P = C.S.profile; const out = [];
   if ((C.hasRole('club') || C.hasRole('tecnico')) && P.clubId) out.push('club');
-  for (const r of ['tecnico', 'juez', 'directivo', 'ctgn']) if (C.hasRole(r)) out.push(r);
+  for (const r of ['tecnico', 'juez', 'directivo', 'ctgn', 'tecnicoCTGN']) if (C.hasRole(r)) out.push(r);
   if (!out.length) out.push('usuario');
   return out;
 }
@@ -188,7 +189,7 @@ async function newCaso(view, como) {
     if (esComp() && (!f.comp.value || (f.comp.value === 'otra' && !f.compOtra.value.trim()))) return C.toast(tx('Aukeratu txapelketa.', 'Elige la competición.'), 'error');
     const btn = view.querySelector('#nc-send'); btn.disabled = true; btn.textContent = tx('Igotzen…', 'Subiendo…');
     try {
-      const adj = await uploadAll(cm.files(), { club: P.club || C.fullName(P) });
+      const adj = await uploadAll(cm.files(), { club: P.club || C.fullName(P), como });
       const otra = f.comp.value === 'otra' ? f.compOtra.value.trim() : '';
       const c = !otra && f.comp.value !== '' && comps[+f.comp.value];
       const m = lista.find((x) => x.id === f.motivo.value);
@@ -219,7 +220,7 @@ async function casoDetail(view, alive, id) {
   const ref = { col: 'casos', id };
   const comp = composer('rp');
   const msgs = (c.mensajes || []).map((m, i) => `<div class="msg-bubble ${m.lado === 'fed' ? 'fed' : 'club'}"><div class="mb-h"><b>${esc(m.lado === 'fed' ? 'GIF-FGN' + (staff ? ' · ' + m.nombre : '') : m.nombre)}</b><small>${C.fmtDate(m.fecha)}</small></div>
-    ${m.texto ? `<p>${esc(m.texto).replace(/\n/g, '<br>')}</p>` : ''}${(m.adjuntos || []).map((a, j) => `<button class="btn small secondary" data-a="${i}.${j}">${fileIcon(a.mime)} ${esc(a.nombre.slice(0, 26))}</button>`).join('')}</div>`).join('');
+    ${m.texto ? `<p>${esc(m.texto).replace(/\n/g, '<br>')}</p>` : ''}${galeria((m.adjuntos || []).filter((a) => isMedia(a.mime)), { key: 'm' + i })}${(m.adjuntos || []).map((a, j) => (isMedia(a.mime) ? '' : `<button class="btn small secondary" data-a="${i}.${j}">${fileIcon(a.mime)} ${esc(a.nombre.slice(0, 26))}</button>`)).join('')}</div>`).join('');
   const closed = c.estado === 'cerrada';
   view.innerHTML = back(staff ? h('federacion') : h('')) + `<h1>${esc(c.asunto)}</h1>
     <p>${pill(c)} <span class="tipo-tag">${esc(motivoTxt(c))}</span></p>
@@ -232,6 +233,7 @@ async function casoDetail(view, alive, id) {
       <button class="btn small danger" id="c-close">🔒 ${tx('Itxi eskaera', 'Cerrar la solicitud')}</button>
       <p class="fine">${tx('Itxitakoan ezin da berriro ireki.', 'Una vez cerrada no se puede reabrir.')}</p></div>`}`;
   view.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => { const [i, j] = b.dataset.a.split('.').map(Number); const a = c.mensajes[i].adjuntos[j]; openPrivate(a.id, ref, a.nombre); }; });
+  (c.mensajes || []).forEach((m, i) => bindGaleria(view, (m.adjuntos || []).filter((a) => isMedia(a.mime)), ref, { key: 'm' + i }));   // v18: fotos visibles
   if (closed) return;
   const cm = comp.bind(view);
   const lado = staff && c.uid !== C.S.user.uid && !((c.como || 'club') === 'club' && c.clubId && c.clubId === C.S.profile.clubId) ? 'fed' : 'club';
@@ -240,7 +242,7 @@ async function casoDetail(view, alive, id) {
     if (!cm.text() && !cm.files().length) return C.toast(tx('Idatzi mezu bat edo gehitu fitxategi bat.', 'Escribe un mensaje o añade un archivo.'), 'error');
     const btn = view.querySelector('#rp-send'); btn.disabled = true;
     try {
-      const adj = await uploadAll(cm.files(), { club: c.club || c.autorNombre });
+      const adj = await uploadAll(cm.files(), { club: c.club || c.autorNombre, como: c.como || 'club' });
       const msg = { uid: C.S.user.uid, nombre: C.fullName(C.S.profile), lado, texto: cm.text(), adjuntos: adj, fecha: Date.now() };
       await C.api.colPush('casos', id, 'mensajes', msg);
       await C.api.colUpdate('casos', id, lado === 'fed' ? { ultimo: Date.now(), avisoClub: true, leidoClub: false } : { ultimo: Date.now(), avisoFed: true, estado: 'pendiente' });

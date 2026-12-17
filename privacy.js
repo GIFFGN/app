@@ -6,7 +6,7 @@
 //  pedirá a cada persona usuaria que lo acepte de nuevo.
 // =====================================================================
 
-export const POLICY_VERSION = '2026-12-17.1';
+export const POLICY_VERSION = '2026-12-17.2';
 
 const ORG = {
   eu: 'Gipuzkoako Igeriketa Federazioa',
@@ -83,7 +83,7 @@ export const POLICY = {
     <li>Federazioari bidaltzen dizkiozun mezuak kudeatu eta erantzuteko, eta erantzunaren abisua mugikorrean eta posta elektronikoz bidaltzeko.</li>
     <li>Gastuen likidazioak tramitatu, berrikusi eta ordaintzeko (PDFa info@gif.eus helbidera bidaltzen da eta federazioaren kontabilitateko Drive karpetan gordetzen da).</li>
     <li>Kluben eskaerak kudeatu eta erantzuteko, eta materialaren lagapenak kudeatzeko (kontratua, proforma eta aktak kontabilitateko Drive karpetan gordetzen dira).</li>
-    <li>GITZ: kirolari bakoitzaren jarraipen teknikoa egiteko eta entrenamenduak egokitzeko. Datuak kirolariak berak eta GITZeko kudeaketa duten pertsonek bakarrik ikusten dituzte (inoiz ez administratzaileak). Kontu bat ezabatzean, GITZeko datuak ere ezabatzen dira. Posta bidezko txostenek ez dute osasun-daturik.</li>
+    <li>GITZ: kirolari bakoitzaren jarraipen teknikoa egiteko eta entrenamenduak egokitzeko. Datuak kirolariak berak eta GITZeko teknikariek (administratzaileak emandako rola) bakarrik ikusten dituzte (inoiz ez administratzaileak edo lehendakariak). Kontu bat ezabatzean, GITZeko datuak ere ezabatzen dira. Posta bidezko txostenek ez dute osasun-daturik.</li>
   </ul>
   <p>Ez da profilik egiten eta ez da erabaki automatizaturik hartzen.</p>
   <h3>4. Legitimazioa</h3>
@@ -128,7 +128,7 @@ export const POLICY = {
     <li>Gestionar y contestar los mensajes que envías a la federación, y avisarte de la respuesta en el móvil y por correo electrónico.</li>
     <li>Tramitar, revisar y pagar las liquidaciones de gastos (el PDF se envía a info@gif.eus y se guarda en la carpeta de contabilidad de la federación en Drive).</li>
     <li>Gestionar y contestar las solicitudes de los clubes, y gestionar las cesiones de material (el contrato, la proforma y las actas se guardan en la carpeta de contabilidad de Drive).</li>
-    <li>CTGN: hacer el seguimiento técnico de cada deportista y ajustar los entrenamientos. Los datos solo los ven la propia persona y quienes tienen la gestión del CTGN (nunca el administrador/a). Al borrar una cuenta, también se borran sus datos del CTGN. Los informes por correo no incluyen datos de salud.</li>
+    <li>CTGN: hacer el seguimiento técnico de cada deportista y ajustar los entrenamientos. Los datos solo los ven la propia persona y los técnicos/as CTGN (rol que da el administrador/a), nunca el administrador/a ni el presidente/a. Al borrar una cuenta, también se borran sus datos del CTGN. Los informes por correo no incluyen datos de salud.</li>
   </ul>
   <p>No se elaboran perfiles ni se toman decisiones automatizadas.</p>
   <h3>4. Legitimación</h3>

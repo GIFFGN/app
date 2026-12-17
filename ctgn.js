@@ -3,13 +3,14 @@
 //          GITZ · Gipuzkoako Igeriketa Teknifikazio Zentroa
 //  Deportistas: bienestar (antes/después), esfuerzo 0-10 (CR-10) y minutos,
 //  RM (fórmula de Epley), ciclo menstrual, entrenamientos y gráficas.
-//  Gestión (admin + personal GIF con «Gestión CTGN»): deportistas, publicar
+//  Gestión (v18: rol «Técnico/a CTGN»): deportistas, publicar
 //  entrenamientos (seco/agua), ejercicios, informes y documentos.
 //  Datos de salud (art. 9 RGPD): solo la propia persona, gestión CTGN y admin.
 // =====================================================================
 import { X, tx, esc, back, card, loading, notice, toastErr, isoDay, addDays, dmy, pdfLib, fetchBytes, pdfSafe, wrap, es, modal, traducirPares, confirmSheet, editorLista, saveState, seasonBar, bindSeason, enTemporada, filtros, bindFiltros, coincide } from './ext-common.js';
-import { prepareFile, upload, openPrivate, blobToBase64 } from './gestiones.js';
+import { prepareFile, upload, openPrivate, blobToBase64, galeria, bindGaleria } from './gestiones.js';
 import { wolfSvg } from './v12.js';
+import { informeVisual, bindInformeVisual } from './informes-ctgn.js';
 
 export const EJ_BASE = ['Press banca', 'Press banca inclinado', 'Remo tumbado', 'Remo mancuerna', 'Dominadas', 'Hip thruster', 'Peso muerto', 'Sentadilla búlgara', 'Sentadilla', 'Power clean', 'Press hombro sentado', 'Face pull', 'Bíceps', 'Tríceps'];
 const FACES = [null, ['#e0453a', 'sad', 'Oso txarto', 'Muy mal'], ['#f08bb0', 'flat', 'Erdipurdi', 'Regular'], ['#f5c518', 'meh', 'Normal', 'Normal'], ['#5cc96b', 'smile', 'Ondo', 'Bien'], ['#1e9e4a', 'star', 'Primeran!', '¡De maravilla!']];
@@ -24,6 +25,9 @@ function face(n) {
   return `<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="${f[0]}"/>${eye}${mouth}</svg>`;
 }
 const epley = (kg, reps) => (reps <= 1 ? kg : Math.round(kg * (1 + reps / 30) * 10) / 10);
+/** v18: «70 % RM → 56 kg» (peso redondeado a 0,5 kg con el mejor 1RM de la deportista; sin RM, solo el %) */
+const pctTxt = (x, mejor = {}) => { if (x.p == null) return ''; const rm = mejor[x.e];
+  return ` · <b class="pct">${x.p} % RM${rm ? ` → ${String(Math.round(rm * x.p / 100 * 2) / 2).replace('.', ',')} kg` : ''}</b>`; };
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 const r1 = (x) => (x == null ? '—' : (Math.round(x * 10) / 10).toLocaleString('es-ES'));
 
@@ -84,6 +88,7 @@ function home(view, alive, mgr, ath) {
       ${card(h('ejercicios'), '📝', tx('Ariketen zerrenda', 'Lista de ejercicios'), '')}</div>` : ''}
     <h2>${tx('Kudeaketak eta dokumentazioa', 'Gestiones y documentación')}</h2><div class="mi-list">
       ${ath && !mgr ? card(C.href('casos', C.S.lang), '🗂️', tx('Eskaerak federazioari', 'Solicitudes a la federación'), tx('Idatzi federazioari', 'Escribir a la federación')) : ''}
+      ${mgr ? card(C.href('casos', C.S.lang), '🗂️', tx('Eskaerak federazioari', 'Solicitudes a la federación'), tx('Idatzi federazioari', 'Escribir a la federación')) + card(C.href('liquidaciones', C.S.lang), '🧾', tx('Nire likidazioak', 'Mis liquidaciones'), tx('Gastuak tramitatu', 'Tramitar gastos')) : ''}
       ${mgr ? card(C.href('casos', C.S.lang, 'federacion/ctgn'), '📥', tx('Kirolarien eskaerak', 'Solicitudes de deportistas'), tx('GITZeko kirolariek bidalitakoak', 'Las que envían las personas deportistas del CTGN')) : ''}
       ${card(C.href('intranet', C.S.lang, 'zona/ctgn/docs'), '📚', tx('Dokumentazioa', 'Documentación'), tx('GITZeko dokumentuak', 'Documentos del CTGN'))}</div>`;
   if (ath) bienDe(C.S.user.uid).then((l) => { const d = isoDay(); const t = l.filter((x) => x.dia === d);
@@ -429,7 +434,10 @@ const DOCS = 'application/pdf,.doc,.docx,.xls,.xlsx,.odt,.ods,application/msword
 async function entrenos(view, alive, id) {
   const C = X.C; view.innerHTML = loading();
   if (id) {
-    const [e, tipos] = await Promise.all([api().colGet('ctgnEntrenos', id).catch(() => null), bloquesTipos()]); if (!alive()) return;
+    // v18: la deportista ve el peso que le toca según el % y su mejor 1RM de cada ejercicio
+    const [e, tipos, misRM] = await Promise.all([api().colGet('ctgnEntrenos', id).catch(() => null), bloquesTipos(),
+      C.hasRole('ctgn') ? api().colList('ctgnRM', [['uid', '==', C.S.user.uid]], null, 2000).catch(() => []) : []]); if (!alive()) return;
+    const mejor = {}; for (const r of misRM) mejor[r.ejercicio] = Math.max(mejor[r.ejercicio] || 0, r.rm || epley(r.kg, r.reps));
     if (!e) { view.innerHTML = notice(C.t('notFound')); return; }
     const ref = { col: 'ctgnEntrenos', id };
     const sem = e.periodo === 'semanal';
@@ -438,13 +446,16 @@ async function entrenos(view, alive, id) {
       <div class="actions dl-bar"><button class="btn small secondary" id="dl-pdf">⬇ ${tx('Deskargatu PDFa', 'Descargar PDF')}</button><button class="btn small secondary" id="dl-jpg">⬇ ${tx('Deskargatu JPGa', 'Descargar JPG')}</button>
         ${C.isCTGNMgr() ? `<button class="btn small secondary" id="ed-txt">✏️ ${tx('Testua aldatu', 'Modificar el texto')}</button><button class="btn small danger" id="del-ent">🗑️ ${tx('Ezabatu', 'Borrar')}</button>` : ''}</div>
       ${sem && sinNada(e.bloques).length ? `<section class="card">${planGrid(e.bloques, tipos, e.semana, false)}</section>` : ''}
-      ${e.tipo === 'seco' && (e.ejercicios || []).length ? `<section class="card">${e.ejercicios.map((x, i) => `<div class="ent-ex"><b>${esc(x.e)}</b><span>${x.s} × ${x.r}</span>${x.txt ? `<small>${esc(x.txt)}</small>` : ''}${x.foto ? `<span class="media-item"><button class="btn small secondary" data-xf="${i}">📷 ${tx('Argazkia', 'Foto')}</button>${C.isCTGNMgr() ? `<button class="link del-x" data-rxf="${i}" title="${tx('Ezabatu', 'Borrar')}">✕</button>` : ''}</span>` : ''}</div>`).join('')}</section>` : ''}
+      ${e.tipo === 'seco' && (e.ejercicios || []).length ? `<section class="card">${e.ejercicios.map((x, i) => `<div class="ent-ex"><b>${esc(x.e)}</b><span>${x.s} × ${x.r}${pctTxt(x, mejor)}</span>${x.txt ? `<small>${esc(x.txt)}</small>` : ''}${x.foto ? galeria([{ ...x.foto, nombre: x.e }], { del: C.isCTGNMgr(), key: 'x' + i, small: true }) : ''}</div>`).join('')}</section>` : ''}
       ${e.texto ? `<section class="card"><p>${esc(e.texto).replace(/\n/g, '<br>')}</p></section>` : ''}
-      ${(e.docs || []).length || (e.fotos || []).length ? `<section class="card">${(e.docs || []).map((f, i) => `<span class="media-item"><button class="btn small secondary" data-d="${i}">📄 ${esc(f.nombre.slice(0, 28))}</button>${C.isCTGNMgr() ? `<button class="link del-x" data-rd="${i}" title="${tx('Ezabatu', 'Borrar')}">✕</button>` : ''}</span>`).join('')}${(e.fotos || []).map((f, i) => `<span class="media-item"><button class="btn small secondary" data-f="${i}">${(f.mime || '').startsWith('video/') ? '🎬' : '📷'} ${i + 1}</button>${C.isCTGNMgr() ? `<button class="link del-x" data-rf="${i}" title="${tx('Ezabatu', 'Borrar')}">✕</button>` : ''}</span>`).join('')}</section>` : ''}`;
-    view.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => openPrivate(e.fotos[+b.dataset.f].id, ref, e.fotos[+b.dataset.f].nombre || 'Foto'); });
+      ${(e.fotos || []).length ? `<section class="card"><h3>${tx('Argazkiak eta bideoak', 'Fotos y vídeos')}</h3>${galeria(e.fotos, { del: C.isCTGNMgr(), key: 'f' })}</section>` : ''}
+      ${(e.docs || []).length ? `<section class="card"><h3>${tx('Dokumentuak', 'Documentos')}</h3>${(e.docs || []).map((f, i) => `<span class="media-item"><button class="btn small secondary" data-d="${i}">📄 ${esc(f.nombre.slice(0, 28))}</button>${C.isCTGNMgr() ? `<button class="link del-x" data-rd="${i}" title="${tx('Ezabatu', 'Borrar')}">✕</button>` : ''}</span>`).join('')}</section>` : ''}`;
+    // v18: fotos y vídeos visibles directamente (miniaturas + visor); la ✕ solo para la gestión
+    let quitarF = null;
+    const bindFotos = () => { bindGaleria(view, e.fotos || [], ref, { key: 'f', onDel: quitarF ? (i) => quitarF('fotos', i) : null });
+      (e.ejercicios || []).forEach((x, i) => { if (x.foto) bindGaleria(view, [{ ...x.foto, nombre: x.e }], ref, { key: 'x' + i, onDel: quitarF ? () => quitarF('ej', i) : null }); }); };
     view.querySelector('[data-edit-sem]')?.addEventListener('click', () => { C.S.pubP = 'semanal'; });
     view.querySelectorAll('[data-d]').forEach((b) => { b.onclick = () => { const f = e.docs[+b.dataset.d]; openPrivate(f.id, ref, f.nombre); }; });
-    view.querySelectorAll('[data-xf]').forEach((b) => { b.onclick = () => openPrivate(e.ejercicios[+b.dataset.xf].foto.id, ref, e.ejercicios[+b.dataset.xf].e); });
     // v15: descargar en PDF o JPG
     const nombre = `CTGN-${sem ? 'plan-' + e.semana : e.dia + '-' + e.tipo}`;
     view.querySelector('#dl-pdf').onclick = async () => { try { descargar(new Blob([await entrenoPdf(e, tipos)], { type: 'application/pdf' }), nombre + '.pdf'); } catch (err) { toastErr(err); } };
@@ -474,10 +485,10 @@ async function entrenos(view, alive, id) {
           C.toast(tx('Ezabatuta', 'Borrado'), 'ok'); entrenos(view, alive, id);
         } catch (err) { toastErr(err); }
       };
-      view.querySelectorAll('[data-rf]').forEach((b) => { b.onclick = () => quitar('fotos', +b.dataset.rf); });
+      quitarF = quitar;
       view.querySelectorAll('[data-rd]').forEach((b) => { b.onclick = () => quitar('docs', +b.dataset.rd); });
-      view.querySelectorAll('[data-rxf]').forEach((b) => { b.onclick = () => quitar('ej', +b.dataset.rxf); });
     }
+    bindFotos();
     return;
   }
   const st = (C.S.entF ||= { p: 'diario' });
@@ -523,6 +534,7 @@ async function publicar(view, alive) {
         : `<label>${tx('Entrenamenduaren eguna', 'Día del entrenamiento')}<input type="date" name="dia" value="${dia}"></label>`}
         ${tipo === 'seco' && !semanal ? `<div id="rows">${rows.map((r, i) => `<div class="ent-row"><select data-i="${i}" data-k="e">${ejs.map((e) => `<option ${r.e === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
           <input data-i="${i}" data-k="s" type="number" min="1" max="20" value="${r.s}" title="${tx('Serieak', 'Series')}"><span>×</span><input data-i="${i}" data-k="r" type="number" min="1" max="100" value="${r.r}" title="${tx('Errep.', 'Reps')}">
+          <label class="pct-in" title="${tx('1RMaren ehunekoa (0-200)', 'Porcentaje del 1RM (0-200)')}"><input data-i="${i}" data-k="p" type="number" min="0" max="200" step="1" inputmode="numeric" value="${r.p ?? ''}" placeholder="—"><span>% RM</span></label>
           <input data-i="${i}" data-k="txt" maxlength="120" placeholder="${tx('Oharra (aukerakoa)', 'Nota (opcional)')}" value="${esc(r.txt)}"><button type="button" class="link" data-rm="${i}">✕</button>
           <span class="ent-foto">${r.foto ? `📷 ${esc(r.foto.name.slice(0, 16))} <button type="button" class="link" data-rf="${i}">✕</button>` : mediaBtns('xf' + i, false, false)}</span></div>`).join('')}</div>
           <button type="button" class="btn small secondary" id="add">＋ ${tx('Ariketa', 'Ejercicio')}</button>` : ''}
@@ -557,7 +569,10 @@ async function publicar(view, alive) {
       view.querySelector('#wk-p').onclick = () => { keep(); dia = addDays(lunes(dia), -7); textos.semanal = ''; draw(); };
       view.querySelector('#wk-n').onclick = () => { keep(); dia = addDays(lunes(dia), 7); textos.semanal = ''; draw(); };
     }
-    view.querySelectorAll('[data-k]').forEach((inp) => { inp.onchange = () => { const r = rows[+inp.dataset.i]; r[inp.dataset.k] = inp.dataset.k === 's' || inp.dataset.k === 'r' ? +inp.value : inp.value; }; });
+    view.querySelectorAll('[data-k]').forEach((inp) => { inp.onchange = () => { const r = rows[+inp.dataset.i]; const k = inp.dataset.k;
+      // v18: % del 1RM entre 0 y 200 (vacío = sin porcentaje)
+      if (k === 'p') { const v = inp.value === '' ? null : Math.max(0, Math.min(200, Math.round(+inp.value))); r.p = v; if (v != null) inp.value = v; return; }
+      r[k] = k === 's' || k === 'r' ? +inp.value : inp.value; }; });
     view.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => { keep(); rows.splice(+b.dataset.rm, 1); draw(); }; });
     view.querySelectorAll('[data-rf]').forEach((b) => { b.onclick = () => { keep(); rows[+b.dataset.rf].foto = null; draw(); }; });
     view.querySelectorAll('[data-rph]').forEach((b) => { b.onclick = () => { keep(); fotos.splice(+b.dataset.rph, 1); draw(); }; });
@@ -578,7 +593,7 @@ async function publicar(view, alive) {
         const fs = semanal ? [...planPrev.fotos] : []; for (const ph of fotos) fs.push(await upload(ph, { tipo: 'ctgn' }));
         const ds = semanal ? [...planPrev.docs] : []; for (const d of docs) ds.push(await upload(d, { tipo: 'ctgn' }));
         const ejercicios = tipo === 'seco' && !semanal ? [] : null;
-        if (ejercicios) for (const r of rows) ejercicios.push({ e: r.e, s: r.s, r: r.r, txt: r.txt, foto: r.foto ? await upload(r.foto, { tipo: 'ctgn' }) : null });
+        if (ejercicios) for (const r of rows) ejercicios.push({ e: r.e, s: r.s, r: r.r, ...(r.p != null ? { p: r.p } : {}), txt: r.txt, foto: r.foto ? await upload(r.foto, { tipo: 'ctgn' }) : null });
         const d = { tipo: semanal ? 'plan' : tipo, periodo, dia: semanal ? lunes(dia) : dia, semana: semanal ? lunes(dia) : '', autor, uid: C.S.user.uid, email: C.S.user.email,
           ejercicios: ejercicios || [], bloques: semanal ? bloques : [], texto: texto.trim(), fotos: fs, docs: ds };
         const pdf = await entrenoPdf(d, tipos); const up = await upload(new File([pdf], `CTGN-${d.dia}-${periodo}.pdf`, { type: 'application/pdf' }), { tipo: 'ctgn' });
@@ -624,7 +639,7 @@ async function entrenoPdf(d, tipos = BLOQUES_BASE) {
     y = yy - 16;
   }
   const np = () => { if (y < 60) { page = doc.addPage([W, H]); y = H - 50; } };
-  for (const x of d.ejercicios || []) { np(); t(`${x.e}`, M, 11, B); t(`${x.s} x ${x.r}`, 380, 11, B); y -= 14; if (x.txt) { t(x.txt, M + 10, 9); y -= 13; } if (x.foto) { t('Argazkia / Foto: app', M + 10, 8, F, rgb(0.4, 0.45, 0.5)); y -= 12; } y -= 4; }
+  for (const x of d.ejercicios || []) { np(); t(`${x.e}`, M, 11, B); t(`${x.s} x ${x.r}${x.p != null ? ` · ${x.p} % RM` : ''}`, 380, 11, B); y -= 14; if (x.txt) { t(x.txt, M + 10, 9); y -= 13; } if (x.foto) { t('Argazkia / Foto: app', M + 10, 8, F, rgb(0.4, 0.45, 0.5)); y -= 12; } y -= 4; }
   if (d.texto) for (const l of wrap(F, d.texto, 10, W - 2 * M)) { np(); t(l, M, 10); y -= 14; }
   if (d.docs?.length) { y -= 6; np(); t('Dokumentuak / Documentos:', M, 9, B); y -= 13; for (const f of d.docs) { np(); t('- ' + f.nombre, M + 8, 9); y -= 12; } }
   if (d.fotos?.length) { np(); t(`Argazkiak eta bideoak / Fotos y videos: ${d.fotos.length} (app)`, M, 9, F, rgb(0.4, 0.45, 0.5)); }
@@ -808,7 +823,7 @@ async function entrenoJpg(e, tipos) {
     }
   }
   x.fillStyle = '#14202e';
-  for (const ej of e.ejercicios || []) { x.font = '700 24px system-ui, sans-serif'; x.fillText(ej.e, 40, y + 30); x.textAlign = 'right'; x.fillText(`${ej.s} × ${ej.r}`, W - 40, y + 30); x.textAlign = 'left'; y += 40;
+  for (const ej of e.ejercicios || []) { x.font = '700 24px system-ui, sans-serif'; x.fillText(ej.e, 40, y + 30); x.textAlign = 'right'; x.fillText(`${ej.s} × ${ej.r}${ej.p != null ? ` · ${ej.p} %` : ''}`, W - 40, y + 30); x.textAlign = 'left'; y += 40;
     if (ej.txt) { x.font = '18px system-ui, sans-serif'; x.fillStyle = '#5f6b7a'; x.fillText(ej.txt, 60, y + 10); x.fillStyle = '#14202e'; y += 32; } }
   if (e.texto) { x.font = '20px system-ui, sans-serif'; for (const l of lineas(x, e.texto, W - 80)) { x.fillText(l, 40, y + 30); y += 30; } y += 10; }
   if ((e.docs || []).length) { x.font = '700 18px system-ui, sans-serif'; x.fillText(tx('Dokumentuak:', 'Documentos:') + ' ' + e.docs.map((d) => d.nombre).join(', ').slice(0, 120), 40, y + 30); y += 34; }
@@ -897,8 +912,10 @@ async function informes(view, alive) {
   const PER = { diario: 'dia', semanal: 'sem', mensual: 'mes', anual: 'ano' };
   const [desde, fin] = rango(PER[st.tipo], st.ref); st.hasta = fin > isoDay() ? isoDay() : fin;
   view.innerHTML = loading();
-  let ath; let bien; let ciclos = [];
-  try { [ath, bien, ciclos] = await Promise.all([api().colList('ctgnAtletas', [['activo', '==', true]]), api().colList('ctgnBienestar', [['dia', '>=', addDays(desde, -28)], ['dia', '<=', st.hasta]], null, 50000), api().colList('ctgnCiclo', [], null, 1000).catch(() => [])]); }
+  let ath; let bien; let ciclos = []; let rms = []; let ents = [];
+  // v18: informes visuales → también RM, entrenamientos de seco y 90 días antes (línea base y ciclo)
+  try { [ath, bien, ciclos, rms, ents] = await Promise.all([api().colList('ctgnAtletas', [['activo', '==', true]]), api().colList('ctgnBienestar', [['dia', '>=', addDays(desde, st.tipo === 'anual' ? -28 : -90)], ['dia', '<=', st.hasta]], null, 50000), api().colList('ctgnCiclo', [], null, 1000).catch(() => []),
+    api().colList('ctgnRM', [], null, 20000).catch(() => []), api().colList('ctgnEntrenos', [['dia', '>=', desde], ['dia', '<=', fin]], null, 500).catch(() => [])]); }
   catch (err) { if (alive()) view.innerHTML = back(h('')) + errorBox(err); return; }
   if (!alive()) return;
   ath.sort((a, b) => a.nombre.localeCompare(b.nombre));
@@ -911,6 +928,8 @@ async function informes(view, alive) {
     <div class="seg">${Object.keys(N).map((k) => `<button data-t="${k}" class="${st.tipo === k ? 'on' : ''}">${N[k]}</button>`).join('')}</div>
     ${perNav(PER[st.tipo], desde, fin)}
     <p class="fine">${tx('Oinarri-lerroa: aurreko 28 egunak', 'Línea base: los 28 días anteriores')}</p>
+    ${informeVisual({ ath, bien: bien.filter((x) => x.dia <= st.hasta), ciclos, rms, entrenos: ents, tipo: st.tipo, desde, fin, tipoDia, cicloColores })}
+    <h3 class="ir-h">${tx('Laburpena kirolariz kirolari', 'Resumen por deportista')}</h3>
     <div class="card table-wrap"><table class="t rep"><thead><tr><th></th><th>${tx('Kirolaria', 'Deportista')}</th><th>${tx('Saioak', 'Ses.')}</th><th>${tx('Nekea', 'Cans.')}</th><th>${tx('Aldartea', 'Ánimo')}</th><th>${tx('Esf.', 'Esf.')}</th><th>min</th><th>UA</th><th>ACWR</th><th title="${esc(tdLab('entrenamiento'))}">${TIPOS_DIA.entrenamiento.ic}</th><th title="${esc(tdLab('competicion'))}">${TIPOS_DIA.competicion.ic}</th><th title="${esc(tdLab('descanso'))}">${TIPOS_DIA.descanso.ic}</th><th title="${esc(tdLab('sin'))}">∅</th></tr></thead>
       <tbody>${rows.map(({ a, r }) => `<tr><td>${sem(r.semaforo)}</td><td><a href="${h('deportistas/' + a.id)}">${esc(a.nombre)}</a>${r.alertas.map((x) => `<div class="alert-line">⚠️ ${esc(x)}</div>`).join('')}${r.ciclo ? `<div class="cy-line">🌸 ${esc(r.ciclo)}</div>` : ''}</td><td>${r.sesiones}</td><td>${r1(r.preC)}→${r1(r.postC)}</td><td>${r1(r.preA)}→${r1(r.postA)}</td><td>${r1(r.esf)}</td><td>${r.min}</td><td>${r.carga}</td><td>${r.acwr ? r1(r.acwr) : '—'}</td><td class="cd e">${r.dias.entrenamiento}</td><td class="cd c">${r.dias.competicion}</td><td class="cd d">${r.dias.descanso}</td><td class="cd s">${r.dias.sin}</td></tr>`).join('')}</tbody></table></div>
     <p class="fine">${Object.keys(TIPOS_DIA).map((k) => `${k === 'sin' ? '∅' : TIPOS_DIA[k].ic} ${esc(tdLab(k))}`).join(' · ')} (${tx('egun kopurua', 'número de días')})</p>
@@ -918,6 +937,7 @@ async function informes(view, alive) {
     <p class="fine">${tx('Eskala 1-5 (5 = primeran). Semaforoa: aldea oinarritik −0,5 (horia) edo −1 (gorria). ACWR > 1,3 eta nekea okertzen = abisua.', 'Escala 1-5 (5 = de maravilla). Semáforo: diferencia con la base de −0,5 (ámbar) o −1 (rojo). ACWR > 1,3 con el cansancio empeorando = aviso.')}</p>`;
   view.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { st.tipo = b.dataset.t; st.ref = isoDay(); informes(view, alive); }; });
   bindPerNav(view, PER[st.tipo], st, () => informes(view, alive));
+  bindInformeVisual(view, { rms });
   view.querySelector('#i-pdf').onclick = async () => {
     const { PDFDocument, StandardFonts, rgb } = await pdfLib(); const doc = await PDFDocument.create(); const F = await doc.embedFont(StandardFonts.Helvetica); const B = await doc.embedFont(StandardFonts.HelveticaBold);
     let p = doc.addPage([841.89, 595.28]); let y = 550; const M = 36;

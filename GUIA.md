@@ -301,3 +301,11 @@ Recuerda el paso 1.6 (Nueva versión de la implementación) también en esta ver
 - **Solicitudes para todos los roles** (sustituye a «Comunicaciones con la federación»; las antiguas quedan como historial). Motivos por rol editables.
 - **Piezas comunes:** cuadro de mensaje único (mensaje.js), hoja de confirmación de borrado, selector de periodo (Día/Semana/Mes/Temporada con ‹ ›), filtros (pestañas + buscador + etiquetas), editor de listas (motivos, bloques, ejercicios, carpetas), selector de temporada en todas las gestiones y en la documentación.
 - **Foto de la hoja de entrenamiento → texto** (Apps Script `ocr`, lector de Google Drive).
+
+## v18 (17/12/2026)
+- **Rol «Técnico/a CTGN»** (`tecnicoCTGN`): sustituye a la casilla «Gestión CTGN». Solo lo da el administrador/a; se puede pedir al registrarse; nunca a la vez que Administrador/a o Presidente/a (app, reglas y Apps Script). Tiene CTGN (gestión), liquidaciones (estamento «CTGN», carpeta «Técnicos CTGN») y solicitudes a la federación («Como técnico/a CTGN»). Recibe comunicaciones como colectivo propio. `migrarV18` pasa a este rol a quien tenía la casilla y le quita «Personal GIF».
+- **Seco: % del 1RM** por ejercicio (0–200). La deportista ve «75 % RM → 52,5 kg» con su mejor 1RM estimado (redondeo 0,5 kg).
+- **Informes visuales** (informes-ctgn.js): diario, semanal, mensual y anual con gráficas, «Ver tabla» y «¿Cómo se calcula?»; la tabla resumen sigue debajo.
+- **Fotos y vídeos visibles** (gestiones.js `galeria`/`bindGaleria`): miniaturas (Apps Script `ver` con `mini`) y visor a pantalla completa en CTGN, solicitudes, comunicaciones, consultas antiguas, justificantes de liquidaciones y actas de cesión.
+- Corrección: los adjuntos de solicitudes de roles distintos de club se subían con error de permiso.
+- Política 2026-12-17.2; sw gif-app-v18; ?v=18.

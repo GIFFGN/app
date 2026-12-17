@@ -27,15 +27,15 @@ service cloud.firestore {
     function isStaff()   { return tieneAlguno(['admin', 'personal', 'presidente']); }
     // v16: personal GIF y presidente/a = subadministración (todo menos lo del administrador/a y la Gestión CTGN)
     function isSub()     { return tieneAlguno(['personal', 'presidente']); }
-    function isPrivate() { return tieneAlguno(['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal', 'presidente', 'admin']); }
+    function isPrivate() { return tieneAlguno(['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'tecnicoCTGN', 'personal', 'presidente', 'admin']); }
     // v16: fichas con roles que solo da, quita o borra el administrador/a
     function rolesDe(d)   { return ('roles' in d && d.roles is list && d.roles.size() > 0) ? d.roles : [d.get('rol', 'usuario')]; }
-    function protegido(d) { return rolesDe(d).hasAny(['admin', 'personal', 'presidente']); }
+    function protegido(d) { return rolesDe(d).hasAny(['admin', 'personal', 'presidente', 'tecnicoCTGN']); }   // v18: + técnico/a CTGN
     function myClub()    { return ('clubId' in me()) ? me().clubId : '__sin_club__'; }
     function clubish()   { return tieneAlguno(['club', 'tecnico']); }
-    // Gestión CTGN (v17): SOLO personal GIF que entrena, con la casilla marcada. NUNCA administración ni presidencia.
-    function gestValida(d) { return rolesDe(d).hasAny(['personal']) && !rolesDe(d).hasAny(['admin', 'presidente']); }
-    function isCTGNMgr() { return tieneRol('personal') && !tieneAlguno(['admin', 'presidente']) && me().get('gestionCTGN', false) == true; }
+    // v18: la gestión del CTGN es el rol «Técnico/a CTGN». NUNCA a la vez que administración o presidencia.
+    function gestValida(d) { return !(rolesDe(d).hasAny(['tecnicoCTGN']) && rolesDe(d).hasAny(['admin', 'presidente'])); }
+    function isCTGNMgr() { return tieneRol('tecnicoCTGN') && !tieneAlguno(['admin', 'presidente']); }
 
     // ---------- Fichas de usuario ----------
     function validPerson(d) {
@@ -56,9 +56,9 @@ service cloud.firestore {
     // Solicitud de Intranet hecha por el propio usuario: siempre "pendiente"
     function validRequest(d) {
       return !('solicitud' in d) || (
-        d.solicitud.rol in ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal']
-        && (!('roles' in d.solicitud) || (d.solicitud.roles is list && d.solicitud.roles.size() <= 6
-             && d.solicitud.roles.toSet().difference(['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal'].toSet()).size() == 0))
+        d.solicitud.rol in ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'tecnicoCTGN', 'personal']
+        && (!('roles' in d.solicitud) || (d.solicitud.roles is list && d.solicitud.roles.size() <= 7
+             && d.solicitud.roles.toSet().difference(['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'tecnicoCTGN', 'personal'].toSet()).size() == 0))
         && (!('club' in d.solicitud) || (d.solicitud.club is string && d.solicitud.club.size() <= 80))
         && d.solicitud.estado == 'pendiente'
         && d.solicitud.entidad is string && d.solicitud.entidad.size() <= 80
@@ -85,7 +85,7 @@ service cloud.firestore {
       // El rol y el club solo los cambia la administración.
       // v16: el personal GIF y el presidente/a aprueban solicitudes y dan o quitan roles, salvo
       // Administrador/a, Personal GIF, Presidente/a y «Gestión CTGN» (solo el administrador/a)
-      allow update: if (request.resource.data.get('gestionCTGN', false) != true || gestValida(request.resource.data)) && (isAdmin()
+      allow update: if gestValida(request.resource.data) && (isAdmin()
         || (isSub() && request.auth.uid != uid && !protegido(resource.data) && !protegido(request.resource.data)
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['rol', 'roles', 'solicitud', 'club', 'clubId', 'clubFuera', 'entidad', 'sexo', 'consentSalud', 'avisos']))
@@ -112,7 +112,8 @@ service cloud.firestore {
       allow read: if isStaff() || (verified() && ('usuario' in resource.data.destinatarios
         || (tieneRol('club') && 'club' in resource.data.destinatarios) || (tieneRol('tecnico') && 'tecnico' in resource.data.destinatarios)
         || (tieneRol('directivo') && 'directivo' in resource.data.destinatarios) || (tieneRol('juez') && 'juez' in resource.data.destinatarios)
-        || (tieneRol('ctgn') && 'ctgn' in resource.data.destinatarios)));
+        || (tieneRol('ctgn') && 'ctgn' in resource.data.destinatarios)
+        || (tieneRol('tecnicoCTGN') && 'tecnicoCTGN' in resource.data.destinatarios)));
       // v16: solo el presidente/a envía a la Asamblea General y a la Junta Directiva (presidencia)
       allow create: if isStaff()
         && (request.resource.data.get('presidencia', false) == false || tieneRol('presidente'))
@@ -172,7 +173,7 @@ service cloud.firestore {
     // Liquidaciones de gastos: equipo arbitral, directivos/as y personal GIF (v12); cada persona ve las suyas
     match /liquidaciones/{id} {
       allow read: if isStaff() || (verified() && resource.data.uid == request.auth.uid);
-      allow create: if tieneAlguno(['juez', 'directivo', 'personal', 'presidente'])
+      allow create: if tieneAlguno(['juez', 'directivo', 'personal', 'presidente', 'tecnicoCTGN'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.estado == 'pendiente'
         && request.resource.data.avisoAdmin == false
@@ -186,7 +187,7 @@ service cloud.firestore {
         && request.resource.data.avisoAdmin == false);
     }
     // Numeración: liquidaciones (liq-2026) y contratos de cesión (ces-2026-27)
-    function canCount(id) { return (id.matches('liq-[0-9]{4}') && tieneAlguno(['juez', 'directivo', 'personal', 'presidente', 'admin'])) || (id.matches('ces-.*') && isStaff()); }
+    function canCount(id) { return (id.matches('liq-[0-9]{4}') && tieneAlguno(['juez', 'directivo', 'personal', 'presidente', 'tecnicoCTGN', 'admin'])) || (id.matches('ces-.*') && isStaff()); }
     match /contadores/{id} {
       allow read: if canCount(id);
       allow create: if canCount(id) && request.resource.data.n == 1;
@@ -261,7 +262,7 @@ service cloud.firestore {
       allow read: if isStaff() || veCaso(resource.data);
       allow create: if request.resource.data.uid == request.auth.uid
         && ((request.resource.data.como == 'club' && clubish() && request.resource.data.clubId == myClub())
-            || (request.resource.data.como in ['tecnico', 'juez', 'directivo', 'ctgn'] && tieneRol(request.resource.data.como))
+            || (request.resource.data.como in ['tecnico', 'juez', 'directivo', 'ctgn', 'tecnicoCTGN'] && tieneRol(request.resource.data.como))
             || (request.resource.data.como == 'usuario' && verified()))
         && request.resource.data.estado == 'pendiente'
         && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 40

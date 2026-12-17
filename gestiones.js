@@ -13,7 +13,7 @@ import { traducirPares, confirmSheet, seasonBar, bindSeason as bindSeasonBar, ed
 import { viewPresidencia, presDocs, apartadoPres } from './presidencia.js';
 
 export const COLECTIVOS = ['club', 'tecnico', 'directivo', 'ctgn', 'juez'];   // con Gestiones + Documentación
-export const LIQ_ROLES = ['juez', 'directivo', 'personal', 'presidente'];   // v16: + presidente/a                    // v12: pueden hacer liquidaciones
+export const LIQ_ROLES = ['juez', 'directivo', 'personal', 'presidente', 'tecnicoCTGN'];   // v18: + técnico/a CTGN   // v16: + presidente/a                    // v12: pueden hacer liquidaciones
 const ZONAS = ['ctgn', 'juez', 'club', 'tecnico', 'directivo'];               // v14: mismo orden que el inicio               // v12: orden de las zonas
 export const TIPOS = ['pregunta', 'duda', 'consulta', 'sugerencia', 'reclamacion'];
 const CONCEPTOS = ['auto', 'colec', 'taxi', 'aloj', 'diet', 'arb', 'otros'];
@@ -75,7 +75,7 @@ const L = {
     personalZone: 'GIFeko langileak', personalSub: 'Nire likidazioak', cesiones: 'Materialaren lagapena', cesionesSub: 'Eskatu materiala · Nire lagapenak',
     casos: 'Eskaerak federazioari', casosSub: 'Egoitzak, lizentziak, ziurtagiriak, txapelketak', casosAdm: 'Klubetako eskaerak', directos: 'Zuzeneko emaitzak', directosSub: 'Argitaratu Splash-eko esteka',
     ctgnZone: 'GITZ kudeaketa', ctgnZoneSub: 'Entrenamenduak, kirolariak eta txostenak', liqsAll: 'Likidazio guztiak', myLiqs: 'Nire likidazioak', calidadPick: 'Zein kalitatean?',
-    est_juez: 'Arbitrala', est_directivo: 'Zuzendaritza', est_personal: 'GIFeko langilea', est_presidente: 'Lehendakaritza', cal_juez: 'Epailea', cal_directivo: 'Zuzendaritzako kidea', cal_personal: 'GIFeko langilea', cal_presidente: 'Lehendakaria',
+    est_juez: 'Arbitrala', est_directivo: 'Zuzendaritza', est_personal: 'GIFeko langilea', est_presidente: 'Lehendakaritza', est_tecnicoCTGN: 'GITZ', cal_tecnicoCTGN: 'GITZeko teknikaria', cal_juez: 'Epailea', cal_directivo: 'Zuzendaritzako kidea', cal_personal: 'GIFeko langilea', cal_presidente: 'Lehendakaria',
     onlyLiq: 'Atal hau epaile taldearentzat, zuzendaritzarentzat eta GIFeko langileentzat da.', wpLiga: 'Ur poloa · Liga eskolarra', normDisc: 'Diziplina',
   },
   es: {
@@ -127,7 +127,7 @@ const L = {
     personalZone: 'Personal GIF', personalSub: 'Mis liquidaciones', cesiones: 'Cesión de material', cesionesSub: 'Solicitar material · Mis cesiones',
     casos: 'Solicitudes a la federación', casosSub: 'Sedes, licencias, certificados, competición', casosAdm: 'Solicitudes de clubes', directos: 'Resultados en directo', directosSub: 'Publicar el enlace de Splash',
     ctgnZone: 'Gestión CTGN', ctgnZoneSub: 'Entrenamientos, deportistas e informes', liqsAll: 'Todas las liquidaciones', myLiqs: 'Mis liquidaciones', calidadPick: '¿En calidad de?',
-    est_juez: 'Arbitral', est_directivo: 'Directivo', est_personal: 'Personal GIF', est_presidente: 'Presidencia', cal_juez: 'Juez/a', cal_directivo: 'Directivo/a', cal_personal: 'Personal GIF', cal_presidente: 'Presidente/a',
+    est_juez: 'Arbitral', est_directivo: 'Directivo', est_personal: 'Personal GIF', est_presidente: 'Presidencia', est_tecnicoCTGN: 'CTGN', cal_tecnicoCTGN: 'Técnico/a CTGN', cal_juez: 'Juez/a', cal_directivo: 'Directivo/a', cal_personal: 'Personal GIF', cal_presidente: 'Presidente/a',
     onlyLiq: 'Esta sección es para el equipo arbitral, directivos/as y personal GIF.', wpLiga: 'Waterpolo · Liga escolar', normDisc: 'Disciplina',
   },
 };
@@ -198,7 +198,7 @@ export async function upload(file, meta) {
     // v14: mensajes claros para los fallos más habituales
     const m = String(e.message || e); const es = C.S.lang === 'es';
     if (/Tipo de archivo desconocido|Acción desconocida/.test(m)) throw new Error(es ? 'La aplicación web de Apps Script no está actualizada: en Apps Script, Implementar › Gestionar implementaciones › ✏️ › Nueva versión › Implementar.' : 'Apps Script-eko web aplikazioa ez dago eguneratuta: Implementar › Gestionar implementaciones › ✏️ › Nueva versión › Implementar.');
-    if (/Sin permiso/.test(m)) throw new Error(es ? 'Tu cuenta no tiene permiso para subir aquí. Pide al administrador/a que revise tus roles (en el CTGN hace falta «Gestión CTGN»).' : 'Zure kontuak ez du hemen igotzeko baimenik. Eskatu administratzaileari zure rolak berrikusteko (GITZen «GITZeko kudeaketa» behar da).');
+    if (/Sin permiso/.test(m)) throw new Error(es ? 'Tu cuenta no tiene permiso para subir aquí. Pide al administrador/a que revise tus roles (en el CTGN hace falta el rol «Técnico/a CTGN»).' : 'Zure kontuak ez du hemen igotzeko baimenik. Eskatu administratzaileari zure rolak berrikusteko (GITZen «GITZeko teknikaria» rola behar da).');
     if (/demasiado grande/.test(m)) throw new Error(tt('tooBig'));
     throw e;
   }
@@ -214,6 +214,65 @@ export async function openPrivate(fileId, ref, title) {
     const bytes = Uint8Array.from(atob(r.datos), (c) => c.charCodeAt(0));
     C.openBlob(new Blob([bytes], { type: r.mime }), title || r.nombre);
   } catch (e) { C.toast(e.message || String(e), 'error'); }
+}
+
+// ---------------------------------------------------------------------
+//  v18 · FOTOS Y VÍDEOS VISIBLES DIRECTAMENTE
+//  Miniaturas que se cargan solas al aparecer en pantalla (versión pequeña
+//  desde Apps Script) y visor a pantalla completa para deslizar entre ellas.
+// ---------------------------------------------------------------------
+export const isMedia = (m = '') => m.startsWith('image/') || m.startsWith('video/');
+export const esFoto = (a) => !a?.mime || isMedia(a.mime);
+const MINI = new Map(); const FULL = new Map(); let cola = Promise.resolve(); let activos = 0;
+const b64Blob = (r) => new Blob([Uint8Array.from(atob(r.datos), (c) => c.charCodeAt(0))], { type: r.mime || 'application/octet-stream' });
+async function verBlob(id, ref, mini) {
+  const M = mini ? MINI : FULL; if (M.has(id)) return M.get(id);
+  const p = (async () => { while (activos >= 3) await new Promise((r) => setTimeout(r, 120)); activos++;
+    try { const r = await C.api.callScript('ver', { fileId: id, ref, ...(mini ? { mini: true } : {}) }); return URL.createObjectURL(b64Blob(r)); } finally { activos--; } })();
+  M.set(id, p); p.catch(() => M.delete(id)); return p;
+}
+/** HTML de la cuadrícula. items: [{ id, mime, nombre }]; del: muestra la ✕; key: identifica la galería */
+export function galeria(items, { del = false, key = 'g', small = false } = {}) {
+  if (!items?.length) return '';
+  const cls = small ? 'uno small' : items.length === 1 ? 'uno' : items.length === 2 ? 'dos' : '';
+  return `<div class="gal ${cls}" data-gal="${key}">${items.map((a, i) => { const vid = (a.mime || '').startsWith('video/');
+    return `<div class="th" data-gk="${key}" data-gi="${i}" role="button" tabindex="0" aria-label="${esc(a.nombre || (vid ? 'Vídeo' : 'Foto'))}"><img alt="">${vid ? '<span class="play"><i>▶</i></span>' : ''}${del ? `<button type="button" class="x" data-gdel="${i}" title="${C.S.lang === 'es' ? 'Borrar' : 'Ezabatu'}">✕</button>` : ''}</div>`; }).join('')}</div>`;
+}
+/** Carga las miniaturas, abre el visor y avisa del borrado (onDel(i)) */
+export function bindGaleria(root, items, ref, { key = 'g', onDel } = {}) {
+  const ths = [...root.querySelectorAll(`.th[data-gk="${key}"]`)]; if (!ths.length) return;
+  const carga = (t) => { if (t.dataset.ld) return; t.dataset.ld = 1; const a = items[+t.dataset.gi]; const im = t.querySelector('img');
+    verBlob(a.id, ref, true).then((u) => { im.onload = () => t.classList.add('ok'); im.onerror = () => t.classList.add('ok', 'err'); im.src = u; })
+      .catch(() => { t.classList.add('ok', 'err'); }); };
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); carga(e.target); } }), { rootMargin: '200px' }) : null;
+  ths.forEach((t) => { if (io) io.observe(t); else carga(t);
+    const abrir = (e) => { const d = e.target.closest('[data-gdel]'); if (d) { e.stopPropagation(); onDel?.(+d.dataset.gdel); return; } visor(items, +t.dataset.gi, ref); };
+    t.onclick = abrir; t.onkeydown = (e) => { if (e.key === 'Enter') abrir(e); }; });
+}
+function visor(items, i0, ref) {
+  const es = C.S.lang === 'es'; document.querySelector('.gv')?.remove();
+  const v = document.createElement('div'); v.className = 'gv sheet-modal'; v.setAttribute('role', 'dialog');
+  v.innerHTML = `<div class="gv-top"><span class="gv-n"></span><button type="button" class="gv-x" aria-label="✕">✕</button></div>
+    <div class="gv-track">${items.map((a) => `<div class="gv-s" data-v="${(a.mime || '').startsWith('video/') ? 1 : ''}"><span class="gv-ld">⏳</span></div>`).join('')}</div>
+    ${items.length > 1 ? '<button type="button" class="gv-a l" aria-label="‹">‹</button><button type="button" class="gv-a r" aria-label="›">›</button>' : ''}
+    <div class="gv-bot"><button type="button" class="gv-dl">⬇️ ${es ? 'Descargar' : 'Deskargatu'}</button></div>
+    <div class="gv-dots">${items.length > 1 ? items.map(() => '<b></b>').join('') : ''}</div>`;
+  document.body.appendChild(v); document.body.classList.add('gv-open');
+  const tr = v.querySelector('.gv-track'); const S = [...v.querySelectorAll('.gv-s')];
+  const cur = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+  const cargar = (i) => { const s = S[i]; if (!s || s.dataset.ok) return; s.dataset.ok = 1; const a = items[i];
+    verBlob(a.id, ref, false).then((u) => { s.innerHTML = s.dataset.v ? `<video src="${u}" controls playsinline preload="metadata"></video>` : `<img src="${u}" alt="">`; })
+      .catch((e) => { s.innerHTML = `<p class="gv-err">${esc(e.message || 'Error')}</p>`; delete s.dataset.ok; }); };
+  const marca = () => { const i = cur(); v.querySelector('.gv-n').textContent = `${i + 1} ${es ? 'de' : '/'} ${items.length}`; v.querySelectorAll('.gv-dots b').forEach((b, k) => b.classList.toggle('on', k === i)); cargar(i); cargar(i + 1);
+    S.forEach((s, k) => { if (k !== i) s.querySelector('video')?.pause(); }); };
+  const ir = (i) => tr.scrollTo({ left: Math.max(0, Math.min(items.length - 1, i)) * tr.clientWidth, behavior: 'smooth' });
+  let raf = 0; tr.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(marca); });
+  const cerrar = () => { v.remove(); document.body.classList.remove('gv-open'); removeEventListener('keydown', tecla); };
+  const tecla = (e) => { if (e.key === 'Escape') cerrar(); if (e.key === 'ArrowRight') ir(cur() + 1); if (e.key === 'ArrowLeft') ir(cur() - 1); };
+  addEventListener('keydown', tecla);
+  v.querySelector('.gv-x').onclick = cerrar; v.querySelector('.gv-a.l')?.addEventListener('click', () => ir(cur() - 1)); v.querySelector('.gv-a.r')?.addEventListener('click', () => ir(cur() + 1));
+  v.querySelector('.gv-dl').onclick = async () => { const a = items[cur()]; try { const u = await verBlob(a.id, ref, false); const l = document.createElement('a'); l.href = u; l.download = a.nombre || 'archivo'; document.body.appendChild(l); l.click(); l.remove(); } catch (e) { C.toast(e.message || String(e), 'error'); } };
+  requestAnimationFrame(() => { tr.scrollLeft = i0 * tr.clientWidth; marca(); });
 }
 
 // ---------------------------------------------------------------------
@@ -617,7 +676,7 @@ async function viewConsulta(view, alive, id) {
   if (!c) { view.innerHTML = `<div class="card notice">${C.t('notFound')}</div>`; return; }
   const staff = C.isStaff();
   if (!staff && c.estado === 'respondida' && !c.leida) C.api.markConsultaLeida(id).then(() => { if (C.S.consCount) { C.S.consCount--; document.querySelectorAll('.contact-count').forEach((el) => { el.textContent = C.S.consCount; el.hidden = !C.S.consCount; }); } }).catch(() => {});
-  const atts = (c.adjuntos || []).map((a, i) => `<button class="att" data-att="${i}">${fileIcon(a.mime)} ${esc(a.nombre)}</button>`).join('');
+  const atts = galeria((c.adjuntos || []).filter((a) => isMedia(a.mime)), { key: 'k' }) + (c.adjuntos || []).map((a, i) => (isMedia(a.mime) ? '' : `<button class="att" data-att="${i}">${fileIcon(a.mime)} ${esc(a.nombre)}</button>`)).join('');
   view.innerHTML = back(staff ? hCons('recibidas') : hCons('')) + `<h1>${esc(tt(c.tipo))}${staff ? ' · ' + esc(c.nombre) : ''}</h1>
     ${staff ? `<p class="fine">${esc(colLabel(c.colectivo))} · ${esc(c.email || '')}</p>` : ''}
     <div class="bubble me">${c.texto ? `<p>${esc(c.texto).replace(/\n/g, '<br>')}</p>` : ''}${atts ? `<div class="att-list">${atts}</div>` : ''}<small>${tt('sentOn')} ${C.fmtDate(c.fecha)}</small></div>
@@ -626,6 +685,7 @@ async function viewConsulta(view, alive, id) {
       : staff ? `<form class="card form" id="ans"><label>${tt('answerOne')}<textarea name="r" rows="5" required maxlength="5000"></textarea></label><button class="btn">${tt('answerBtn')}</button></form>`
         : `<p class="fine">⏳ ${tt('waitAnswer')}</p>`}`;
   view.querySelectorAll('[data-att]').forEach((b) => { b.onclick = () => { const a = c.adjuntos[+b.dataset.att]; openPrivate(a.id, { col: 'consultas', id }, a.nombre); }; });
+  bindGaleria(view, (c.adjuntos || []).filter((a) => isMedia(a.mime)), { col: 'consultas', id }, { key: 'k' });   // v18
   const f = view.querySelector('#ans');
   if (f) f.onsubmit = async (e) => {
     e.preventDefault(); const r = f.r.value.trim(); if (!r) return;
@@ -866,7 +926,7 @@ function liqForm(view, existing) {
     } catch (err) { console.error(err); C.toast(err.message && !err.code ? err.message : C.errMsg(err), 'error'); btn.disabled = false; btn.textContent = existing ? tt('corrSend') : tt('sendLiq'); }
   };
 }
-const EST_PDF = { juez: ['Arbitrala / Arbitral', 'Epailea / Juez/a'], directivo: ['Zuzendaritza / Directivo', 'Zuzendaritzako kidea / Directivo/a'], personal: ['GIFeko langilea / Personal GIF', 'GIFeko langilea / Personal GIF'], presidente: ['Lehendakaritza / Presidencia', 'Lehendakaria / Presidente/a'] };
+const EST_PDF = { juez: ['Arbitrala / Arbitral', 'Epailea / Juez/a'], directivo: ['Zuzendaritza / Directivo', 'Zuzendaritzako kidea / Directivo/a'], personal: ['GIFeko langilea / Personal GIF', 'GIFeko langilea / Personal GIF'], presidente: ['Lehendakaritza / Presidencia', 'Lehendakaria / Presidente/a'], tecnicoCTGN: ['GITZ / CTGN', 'GITZeko teknikaria / Técnico/a CTGN'] };
 const provOf = (loc) => PROVS.find((p) => LOCALIDADES[p].includes(loc)) || '';
 
 export function signaturePad(canvas, onDraw) {
@@ -900,10 +960,12 @@ async function liqDetail(view, alive, id) {
     <div id="lt">${table(false)}</div>
     <div class="total-band"><span>${tt('total')}</span><b>${eur(l.total)}</b></div>
     <section class="card"><button class="btn small secondary" id="v-pdf">📄 ${tt('viewPdf')}</button>
-      ${(l.justificantes || []).map((j, i) => `<button class="btn small secondary" data-j="${i}">${fileIcon(j.mime)} ${esc(j.nombre.slice(0, 20))}</button>`).join('')}</section>
+      ${(l.justificantes || []).map((j, i) => (isMedia(j.mime) ? '' : `<button class="btn small secondary" data-j="${i}">${fileIcon(j.mime)} ${esc(j.nombre.slice(0, 20))}</button>`)).join('')}
+      ${galeria((l.justificantes || []).filter((j) => isMedia(j.mime)), { key: 'j' })}</section>
     ${staff && l.estado === 'pendiente' ? `<div id="adm-act"><button class="btn ok" id="l-ok">✔ ${tt('accept')}</button><button class="btn warn" id="l-corr">✏️ ${tt('correct')}</button></div>` : ''}`;
   view.querySelector('#v-pdf').onclick = () => openPrivate(l.pdfId, ref, `${tt('number')} ${l.numero}`);
   view.querySelectorAll('[data-j]').forEach((b) => { b.onclick = () => { const j = l.justificantes[+b.dataset.j]; openPrivate(j.id, ref, j.nombre); }; });
+  bindGaleria(view, (l.justificantes || []).filter((j) => isMedia(j.mime)), ref, { key: 'j' });   // v18: justificantes en foto, visibles
   if (staff && l.estado === 'pendiente') {
     view.querySelector('#l-ok').onclick = async (e) => { e.target.disabled = true; try { await C.api.acceptLiq(id, C.S.user.uid); C.toast(tt('acceptedOk'), 'ok'); location.hash = hLiq(''); } catch (err) { C.toast(C.errMsg(err), 'error'); e.target.disabled = false; } };
     view.querySelector('#l-corr').onclick = () => {

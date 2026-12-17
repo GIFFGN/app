@@ -8,7 +8,7 @@
 //  bloqueos a mano de la federación). Sin coste · seguro RC · 30 días.
 // =====================================================================
 import { X, tx, esc, back, card, loading, notice, toastErr, dmy, isoDay, addDays, modal, temporadaCorta, pdfLib, fetchBytes, dataUrlBytes, pdfSafe, wrap, es, seasonBar, bindSeason, enTemporada, filtros, bindFiltros, coincide } from './ext-common.js';
-import { prepareFile, upload, openPrivate, signaturePad } from './gestiones.js';
+import { prepareFile, upload, openPrivate, signaturePad, galeria, bindGaleria } from './gestiones.js';
 import { CATALOGO, GRUPOS, byId, clausulas, FED } from './cesion-catalogo.js';
 
 const h = (x) => X.C.href('cesiones', X.C.S.lang, x);
@@ -182,7 +182,9 @@ async function detail(view, alive, id) {
       ${Object.entries(c.items).map(([k, q]) => `<div class="ces-it"><span class="n">${esc(nm(byId(k)))}</span><b>${q}</b></div>`).join('')}
       ${c.obs ? `<p class="fine">💬 ${esc(c.obs)}</p>` : ''}</section>
     ${docs ? `<section class="card"><h3>${tx('Dokumentuak', 'Documentos')}</h3>${docs}</section>` : ''}
+    ${['actaE', 'actaD'].map((k) => (c[k]?.fotos?.length ? `<section class="card"><h3>📷 ${k === 'actaE' ? tx('Entrega-aktako argazkiak', 'Fotos del acta de entrega') : tx('Itzultze-aktako argazkiak', 'Fotos del acta de devolución')}</h3>${galeria(c[k].fotos.map((fid, i) => ({ id: fid, mime: 'image/jpeg', nombre: `${k}-${i + 1}.jpg` })), { key: k })}</section>` : '')).join('')}
     <div id="ces-act"></div>`;
+  ['actaE', 'actaD'].forEach((k) => bindGaleria(view, (c[k]?.fotos || []).map((fid, i) => ({ id: fid, mime: 'image/jpeg', nombre: `${k}-${i + 1}.jpg` })), ref, { key: k }));   // v18
   view.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => openPrivate(b.dataset.f, ref, b.textContent.trim()); });
   view.querySelector('#d-con')?.addEventListener('click', () => (c.contratoPdfId ? openPrivate(c.contratoPdfId, ref, c.numero) : showContrato(c)));
   const act = view.querySelector('#ces-act');

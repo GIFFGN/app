@@ -4,13 +4,13 @@
 // =====================================================================
 
 // juez = equipo arbitral · ctgn = deportistas del CTGN / GITZ (v8)
-export const ROLES = ['usuario', 'club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal', 'presidente', 'admin'];
-export const PRIVATE_ROLES = ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal', 'presidente', 'admin'];  // ven la Intranet y reciben avisos por correo
+export const ROLES = ['usuario', 'club', 'tecnico', 'directivo', 'juez', 'ctgn', 'tecnicoCTGN', 'personal', 'presidente', 'admin'];
+export const PRIVATE_ROLES = ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'tecnicoCTGN', 'personal', 'presidente', 'admin'];  // ven la Intranet y reciben avisos por correo
 export const STAFF_ROLES = ['personal', 'presidente', 'admin'];        // editan páginas y envían comunicaciones (v16: + presidente/a)
 export const SUB_ROLES = ['personal', 'presidente'];                  // v16: subadministración (todo menos lo del administrador/a)
-export const PROTECTED_ROLES = ['admin', 'personal', 'presidente'];   // v16: solo los da, quita o borra el administrador/a
-export const AUDIENCES = ['usuario', 'club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal'];   // colectivos destinatarios
-export const COLLECTIVES = ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'personal'];             // "todos los colectivos"
+export const PROTECTED_ROLES = ['admin', 'personal', 'presidente', 'tecnicoCTGN'];   // v18: + técnico/a CTGN   // v16: solo los da, quita o borra el administrador/a
+export const AUDIENCES = ['usuario', 'club', 'tecnico', 'directivo', 'juez', 'ctgn', 'tecnicoCTGN', 'personal'];   // colectivos destinatarios
+export const COLLECTIVES = ['club', 'tecnico', 'directivo', 'juez', 'ctgn', 'tecnicoCTGN', 'personal'];             // "todos los colectivos"
 
 export const ROLE_LABELS = {
   usuario:   { eu: 'Erabiltzaile erregistratuak', es: 'Personas usuarias registradas' },
@@ -19,6 +19,7 @@ export const ROLE_LABELS = {
   directivo: { eu: 'Zuzendaritzako kideak', es: 'Personas directivas' },
   juez:      { eu: 'Epaile taldea',         es: 'Equipo arbitral' },
   ctgn:      { eu: 'GITZ kirolariak',       es: 'Deportistas CTGN' },
+  tecnicoCTGN: { eu: 'GITZeko teknikariak', es: 'Técnicos/as CTGN' },
   personal:  { eu: 'GIFeko langileak',      es: 'Personal GIF' },
   presidente: { eu: 'Lehendakaritza',       es: 'Presidencia' },
   admin:     { eu: 'Administratzailea',     es: 'Administrador/a' },
@@ -30,12 +31,13 @@ export const ROLE_ONE = {
   directivo: { eu: 'Zuzendaritzako kidea', es: 'Directivo/a' },
   juez:      { eu: 'Epaile taldea',        es: 'Equipo arbitral' },
   ctgn:      { eu: 'GITZ kirolaria',       es: 'Deportista CTGN' },
+  tecnicoCTGN: { eu: 'GITZeko teknikaria', es: 'Técnico/a CTGN' },
   personal:  { eu: 'GIFeko langilea',      es: 'Personal GIF' },
   presidente: { eu: 'Lehendakaria',        es: 'Presidente/a' },
   admin:     { eu: 'Administratzailea',    es: 'Administrador/a' },
 };
 // v12: orden fijo de las tarjetas de inicio y de prioridad de roles
-export const ROLE_ORDER = ['ctgn', 'juez', 'club', 'tecnico', 'directivo', 'presidente', 'personal', 'admin'];
+export const ROLE_ORDER = ['ctgn', 'tecnicoCTGN', 'juez', 'club', 'tecnico', 'directivo', 'presidente', 'personal', 'admin'];
 
 export const T = {
   eu: {
@@ -153,6 +155,7 @@ export const T = {
     cancel: 'Utzi',
     save: 'Gorde',
     saved: 'Gordeta',
+    tecNoAdmin: 'GITZeko teknikaria ezin da izan aldi berean administratzailea edo lehendakaria.',
     // Comunicaciones
     comms: 'Jakinarazpenak',
     latestComms: 'Azken jakinarazpenak',
@@ -320,6 +323,7 @@ export const T = {
     cancel: 'Cancelar',
     save: 'Guardar',
     saved: 'Guardado',
+    tecNoAdmin: 'Un técnico/a CTGN no puede ser a la vez administrador/a ni presidente/a.',
     comms: 'Comunicaciones',
     latestComms: 'Últimas comunicaciones',
     allComms: 'Todas las comunicaciones',

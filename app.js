@@ -10,7 +10,7 @@ import { bindWater, releaseWater } from './water.js';
 import { richContent, driveView, driveOpen, driveDownload } from './fed-content.js';
 import { viewCalendar } from './calendar.js';
 import { POLICY_VERSION, LAYER1, ACCESS, POLICY } from './privacy.js';
-import { initGestiones, viewIntranetV11, viewConsultas, viewLiquidaciones, openPrivate, fileIcon } from './gestiones.js';
+import { initGestiones, viewIntranetV11, viewConsultas, viewLiquidaciones, openPrivate, fileIcon, galeria, bindGaleria, isMedia } from './gestiones.js';
 import { viewRecords } from './records.js';
 import { viewCirculares } from './circulares.js';
 import { nombreEs } from './traducir.js';
@@ -50,8 +50,9 @@ const isSub = () => SUB_ROLES.some(hasRole);            // v16: personal GIF y p
 const canPrivate = () => PRIVATE_ROLES.some(hasRole);
 // v16: los datos de salud del CTGN solo con la casilla «Gestión CTGN» (el administrador/a también la necesita)
 // v17: la Gestión CTGN es SOLO para personal GIF que entrena (nunca administración ni presidencia)
-const gestOk = (rs) => rs.includes('personal') && !rs.includes('admin') && !rs.includes('presidente');
-const isCTGNMgr = () => gestOk(myRoles()) && !!S.profile?.gestionCTGN;
+// v18: la gestión del CTGN es el rol «Técnico/a CTGN» (nunca a la vez que administración o presidencia)
+const gestOk = (rs) => rs.includes('tecnicoCTGN') && !rs.includes('admin') && !rs.includes('presidente');
+const isCTGNMgr = () => gestOk(myRoles());
 const canAccess = (r) => r.access === 'public' || (r.access === 'private' && canPrivate()) || (r.access === 'admin' && (isAdmin() || isSub()))
   || (r.access === 'ctgn' && (hasRole('ctgn') || isCTGNMgr())) || (r.access === 'staff' && isStaff());
 const errMsg = (e) => errorText(e?.code, S.lang);
@@ -149,7 +150,7 @@ async function start() {
     render();
     await loadProfile();
   });
-  window.addEventListener('hashchange', () => { document.querySelectorAll('.sheet-modal').forEach((m) => m.remove()); render(); });   // v17: las ventanas abiertas se cierran al cambiar de pantalla
+  window.addEventListener('hashchange', () => { document.querySelectorAll('.sheet-modal').forEach((m) => m.remove()); document.body.classList.remove('gv-open'); render(); });   // v17: las ventanas abiertas se cierran al cambiar de pantalla
 }
 const splash = () => `<div class="splash"><div class="logo-big"><img src="logo-g.png" alt="GIF-FGN"></div><p>${t('loading')}</p></div>`;
 
@@ -404,13 +405,15 @@ async function viewCommDetail(view, alive, id) {
         <h1>${esc(c['titulo_' + L])}</h1>
         ${c.presidencia ? `<p class="fine pres-tag">🏛️ ${esc(organosTxt(c))}</p>` : ''}
         <div class="prose">${md(c['texto_' + L])}</div>
-        ${(c.adjuntos || []).length ? `<div class="att-list">${c.adjuntos.map((a, i) => `<button class="btn small secondary" data-catt="${i}">${fileIcon(a.mime)} ${esc(a.nombre.slice(0, 40))}</button>`).join('')}</div>` : ''}
+        ${galeria((c.adjuntos || []).filter((a) => isMedia(a.mime)), { key: 'c' })}
+        ${(c.adjuntos || []).some((a) => !isMedia(a.mime)) ? `<div class="att-list">${c.adjuntos.map((a, i) => (isMedia(a.mime) ? '' : `<button class="btn small secondary" data-catt="${i}">${fileIcon(a.mime)} ${esc(a.nombre.slice(0, 40))}</button>`)).join('')}</div>` : ''}
         ${link ? `<a class="btn secondary" href="${esc(link)}" target="_blank" rel="noopener">↗ ${esc(link.replace(/^(mailto|tel):/, ''))}</a>` : ''}
         ${isStaff() ? `<p class="aud">${t('sentTo')}: ${audienceText(c.destinatarios)}</p>
           <p class="aud">${c.notificado ? `✅ ${t('notifiedDone')}${c.enviados ? ` (✉️ ${c.enviados.correo || 0} · 📱 ${c.enviados.push || 0})` : ''}` : (c.avisarEmail || c.avisarPush) ? `⏳ ${t('notifiedPending')}` : ''}</p>
           <button class="btn small danger" data-act="del-comm" data-id="${esc(c.id)}">${t('delete')}</button>` : ''}
       </article>`;
     view.querySelectorAll('[data-catt]').forEach((b) => { b.onclick = () => { const a = c.adjuntos[+b.dataset.catt]; openPrivate(a.id, { col: 'comunicaciones', id: c.id }, a.nombre); }; });
+    bindGaleria(view, (c.adjuntos || []).filter((a) => isMedia(a.mime)), { col: 'comunicaciones', id: c.id }, { key: 'c' });   // v18
   } catch (e) { if (alive()) view.innerHTML = `<div class="card notice">${errMsg(e)}</div>`; }
 }
 
@@ -717,7 +720,7 @@ function downloadMyData() {
     exportado: new Date().toISOString(),
     responsable: 'Gipuzkoako Igeriketa Federazioa / Federación Gipuzkoana de Natación (GIF-FGN)',
     cuenta: { uid: U.uid, email: U.email, forma_de_acceso: U.provider, alta: U.created, ultimo_acceso: U.lastLogin },
-    perfil: { nombre: P.nombre, apellidos: P.apellidos, telefono: P.telefono, roles: myRoles(), club: P.club || null, entidad: P.entidad, idioma: P.idioma, foto: P.foto || null, sexo: P.sexo || null, gestionCTGN: !!P.gestionCTGN },
+    perfil: { nombre: P.nombre, apellidos: P.apellidos, telefono: P.telefono, roles: myRoles(), club: P.club || null, entidad: P.entidad, idioma: P.idioma, foto: P.foto || null, sexo: P.sexo || null },
     avisos: { correo: canPrivate() && P.avisos?.email !== false, notificaciones: !!P.avisos?.push, dispositivos_registrados: (P.tokens || []).length },
     solicitud_intranet: P.solicitud ? { ...P.solicitud, fecha: iso(P.solicitud.fecha) } : null,
     datos_de_pago_guardados: P.datosPago || null,
@@ -1055,9 +1058,11 @@ root.addEventListener('click', async (e) => {
 // Guardar rol/entidad de un usuario (panel admin)
 root.addEventListener('change', (e) => {
   const cb = e.target.closest('.user-form [name=roles]'); if (!cb) return;
-  const row = cb.closest('.user-form'); const g = row.querySelector('.gest-ctgn');
-  const ck = (r) => !!row.querySelector(`[name=roles][value=${r}]`)?.checked;
-  if (g) g.hidden = !(ck('personal') && !ck('admin') && !ck('presidente'));   // v17: nunca en cuentas de administración
+  const row = cb.closest('.user-form');
+  const box = (r) => row.querySelector(`[name=roles][value=${r}]`);
+  // v18: Técnico/a CTGN nunca a la vez que administrador/a o presidente/a
+  if (cb.checked && cb.value === 'tecnicoCTGN' && (box('admin')?.checked || box('presidente')?.checked)) { cb.checked = false; toast(t('tecNoAdmin'), 'error'); }
+  else if (cb.checked && ['admin', 'presidente'].includes(cb.value) && box('tecnicoCTGN')?.checked) { box('tecnicoCTGN').checked = false; toast(t('tecNoAdmin'), 'error'); }
 });
 root.addEventListener('submit', async (e) => {
   const form = e.target.closest('.user-form');
@@ -1071,9 +1076,8 @@ root.addEventListener('submit', async (e) => {
   if (uid === S.user.uid && !roles.includes('admin')) roles.push('admin');
   roles = normRoles(roles);
   const data = { roles, rol: mainRole(roles), entidad: (f.get('entidad') || '').trim(), club: f.get('club') || '' };
-  // «Gestión CTGN»: solo el administrador/a la cambia (y solo tiene sentido en personal GIF, presidente/a o administrador/a)
-  if (isAdmin()) data.gestionCTGN = gestOk(roles) && !!f.get('gestionCTGN');
-  else if (u.gestionCTGN && !gestOk(roles)) data.gestionCTGN = false;
+  // v18: Técnico/a CTGN nunca con administración o presidencia
+  if (roles.includes('tecnicoCTGN') && (roles.includes('admin') || roles.includes('presidente'))) { toast(t('tecNoAdmin'), 'error'); return; }
   form._ss?.saving();
   try { await api.updateUser(u, data); Object.assign(u, data); form._ss?.saved(); toast(t('saved'), 'ok');
     const ch = form.closest('.u-c')?.querySelector('.u-chips'); if (ch) ch.innerHTML = userChips(u); }

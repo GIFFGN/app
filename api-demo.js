@@ -32,6 +32,32 @@ const cnt = {}; const cols = { ctgnAtletas: [{ id: 'u3', nombre: 'Ane Etxeberria
   waterpolo: [], directos: [] };
 let liqs = []; let consultas = []; let carpetas = []; let documentos = [];
 const wait = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+// v18: datos inventados del CTGN para probar los informes visuales (modo prueba)
+globalThis.__gifDemoCTGN = (dias = 140) => {
+  let sd = 11; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  const iso = (d) => d.toISOString().slice(0, 10); const hoy = new Date(); hoy.setHours(12);
+  const A = [['u3', 'Ane Etxeberria', 'F'], ['d2', 'Iker Lasa', 'M'], ['d3', 'Maialen Garmendia', 'F'], ['d4', 'Jon Arrieta', 'M'], ['d5', 'Leire Otaegi', 'F'], ['d6', 'Unai Zubizarreta', 'M']];
+  cols.ctgnAtletas = A.map(([id, nombre, sexo]) => ({ id, nombre, sexo, club: 'Zarautz Balea', activo: true }));
+  cols.ctgnBienestar = []; cols.ctgnRM = []; cols.ctgnCiclo = [];
+  const cl = (v) => Math.max(1, Math.min(5, Math.round(v)));
+  A.forEach(([id, , sexo], k) => {
+    const bc = 3.2 + rnd() * 0.8; const cyc = {}; const off = Math.floor(rnd() * 28);
+    for (let i = dias; i >= 0; i--) {
+      const d = new Date(hoy); d.setDate(d.getDate() - i); const dia = iso(d); const w = (d.getDay() + 6) % 7;
+      if (sexo === 'F') { const c = (i + off) % 28; if (c === 0) cyc[dia] = 'reg'; else if (c === 4) cyc[dia] = 'fin'; else if (c === 26) cyc[dia] = 'pre'; }
+      if (rnd() < 0.1) continue;
+      const tipo = w === 6 ? 'descanso' : (w === 5 && rnd() < 0.25 ? 'competicion' : 'entrenamiento');
+      const pc = cl(bc + (rnd() - 0.5) * 2); const pa = cl(bc + 0.3 + (rnd() - 0.5) * 2);
+      if (tipo === 'descanso') { cols.ctgnBienestar.push({ id: `${id}_${dia}_d`, uid: id, dia, s: 0, tipo, rest: { c: pc, a: pa } }); continue; }
+      const e = Math.max(1, Math.min(10, Math.round(5 + (rnd() - 0.5) * 5 + (tipo === 'competicion' ? 2 : 0)))); const m = tipo === 'competicion' ? 150 : 60 + Math.round(rnd() * 60);
+      cols.ctgnBienestar.push({ id: `${id}_${dia}_1`, uid: id, dia, s: 1, tipo, pre: { c: pc, a: pa }, post: { c: cl(pc - 0.6 + (rnd() - 0.5)), a: cl(pa + (rnd() - 0.5)), e, m, carga: e * m } });
+      if (i % 14 === 3) ['Press banca', 'Sentadilla', 'Power clean'].forEach((x, j) => { const reps = [3, 5, 8][Math.floor(rnd() * 3)]; const kg = Math.round((40 + j * 15 + k * 3) * (1 + (dias - i) / dias * 0.12) / (1 + reps / 30) * 2) / 2;
+        cols.ctgnRM.push({ id: 'rm' + (++fileN), uid: id, dia, ejercicio: x, kg, reps, rm: Math.round(kg * (1 + reps / 30) * 10) / 10 }); });
+    }
+    if (sexo === 'F') cols.ctgnCiclo.push({ id, dias: cyc });
+  });
+  return cols.ctgnBienestar.length;
+};
 
 export default {
   async init() {},
