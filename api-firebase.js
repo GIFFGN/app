@@ -199,10 +199,11 @@ export default {
     const prev = Array.isArray(u.roles) && u.roles.length ? u.roles : [u.rol || 'usuario'];
     const roles = [...new Set([...prev, ...ok])].filter((r) => r !== 'usuario');
     // v19.1: + técnico/a CTGN (antes quedaba sin rol principal y fallaba al aprobar)
-    const PR = ['admin', 'presidente', 'personal', 'tecnicoCTGN', 'directivo', 'club', 'tecnico', 'juez', 'ctgn'];
+    const PR = ['admin', 'presidente', 'personal', 'tecnicoCTGN', 'directivo', 'club', 'externo', 'tecnico', 'juez', 'ctgn'];   // v20: + entidad externa
     const d = { roles, rol: PR.find((r) => roles.includes(r)) || 'usuario', 'solicitud.estado': 'aprobada', 'solicitud.aprobados': ok, 'avisos.email': true };
     if (s.club && (ok.includes('club') || ok.includes('tecnico'))) { d.club = s.club; d.clubId = clubId(s.club); d.clubFuera = !!s.clubFuera; }
     if (s.entidad) d.entidad = s.entidad;
+    if (ok.includes('externo') && s.externa) d.entidad = s.externa;   // v20
     if (ok.includes('ctgn')) { d.sexo = s.sexo || ''; d.consentSalud = { fecha: serverTimestamp() }; }
     await updateDoc(doc(db, 'usuarios', u.uid), d);
     await syncCTGN({ ...u, ...d }, roles);
@@ -318,7 +319,7 @@ export default {
   async listCarpetas(temporada, colectivo) {
     return (await getDocs(query(collection(db, 'intranetCarpetas'), where('temporada', '==', temporada), where('colectivo', '==', colectivo)))).docs.map((d) => ({ id: d.id, ...d.data() }));
   },
-  async addCarpeta(d) { await addDoc(collection(db, 'intranetCarpetas'), { ...d, creada: serverTimestamp() }); },
+  async addCarpeta(d) { return (await addDoc(collection(db, 'intranetCarpetas'), { ...d, creada: serverTimestamp() })).id; },   // v20: devuelve el id
   async updateCarpeta(id, d) { await updateDoc(doc(db, 'intranetCarpetas', id), d); },
   async deleteCarpeta(id) { await deleteDoc(doc(db, 'intranetCarpetas', id)); },
   async listDocumentos(temporada, colectivo) {

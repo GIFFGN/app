@@ -115,14 +115,16 @@ const readSet = () => new Set(JSON.parse(store.get(readKey()) || '[]'));
 function markRead(id) { const s = readSet(); s.add(id); store.set(readKey(), JSON.stringify([...s])); }
 const unreadCount = () => { if (!S.comms) return 0; const r = readSet(); return S.comms.filter((c) => !r.has(c.id)).length; };
 const COMMS_PAGE = 20;
+// v20: la presidencia puede escribir a clubes concretos (destinatario «club:<id>»)
+const commRoles = () => [...myRoles(), ...(hasRole('club') && S.profile?.clubId ? ['club:' + S.profile.clubId] : [])];
 async function loadComms() {
-  try { S.comms = await api.listComms(myRoles(), isStaff(), COMMS_PAGE); } catch (e) { console.error(e); S.comms = []; }
+  try { S.comms = await api.listComms(commRoles(), isStaff(), COMMS_PAGE); } catch (e) { console.error(e); S.comms = []; }
   S.commsMore = S.comms.length === COMMS_PAGE;
   updateBell();
 }
 async function loadMoreComms() {
   const last = S.comms[S.comms.length - 1];
-  const more = await api.listComms(myRoles(), isStaff(), COMMS_PAGE, last ? last.fecha : null);
+  const more = await api.listComms(commRoles(), isStaff(), COMMS_PAGE, last ? last.fecha : null);
   S.comms = S.comms.concat(more.filter((c) => !S.comms.some((x) => x.id === c.id)));
   S.commsMore = more.length === COMMS_PAGE;
 }
@@ -199,6 +201,7 @@ function renderShell() {
     ${DEMO ? `<div class="demo-banner">${t('demo')}</div>` : ''}
     <header class="topbar">
       <button class="icon-btn menu-btn" data-act="menu" aria-label="${t('menu')}">☰</button>
+      <a class="home-btn" href="${href('home', S.lang)}" aria-label="${esc(BY_ID.home.t[S.lang])}" title="${esc(BY_ID.home.t[S.lang])}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></a>
       <a class="brand" href="${href('home', S.lang)}"><span class="logo"><img src="logo-g.png" alt=""></span><span class="brand-txt">GIF<span>-FGN</span></span></a>
       ${role() === 'usuario' ? `<a class="bell contact-btn" href="${href('casos', S.lang)}" aria-label="${esc(BY_ID.casos.t[S.lang])}" title="${esc(BY_ID.casos.t[S.lang])}">✉️<span class="contact-count" hidden>0</span></a>` : ''}
       <a class="bell" href="${href('avisos', S.lang)}" aria-label="${t('comms')}">🔔<span class="bell-count" hidden>0</span></a>
@@ -295,8 +298,9 @@ function commCards(list) {
 }
 /** v16: a quién envía el presidente/a */
 function organosTxt(c) {
-  const N = { asamblea: { eu: 'Batzar Nagusia (klubak)', es: 'Asamblea General (clubes)' }, junta: { eu: 'Zuzendaritza Batzordea', es: 'Junta Directiva' } };
-  const o = (c.organos || []).map((k) => N[k]?.[S.lang] || ROLE_LABELS[k]?.[S.lang] || k);
+  const N = { asamblea: { eu: 'Batzar Nagusia', es: 'Asamblea General' }, junta: { eu: 'Zuzendaritza Batzordea', es: 'Junta Directiva' }, clubes: { eu: 'Klubak', es: 'Clubes' } };
+  // v20: clubes concretos (nombres guardados en la comunicación)
+  const o = (c.organos || []).map((k) => (k === 'clubes' && (c.clubesNom || []).length ? c.clubesNom.join(', ') : N[k]?.[S.lang] || ROLE_LABELS[k]?.[S.lang] || k));
   return (S.lang === 'es' ? 'Presidencia · ' : 'Lehendakaritza · ') + o.join(', ');
 }
 function audienceText(list = []) {
@@ -314,8 +318,9 @@ const calCtx = () => ({ lang: S.lang, t, esc, api, header: () => header(BY_ID['n
 
 // Iconos de la pantalla de inicio (v8): 4 disciplinas + Federación + Podcast, con agua en movimiento
 const DISCIPLINES = [
-  { id: 'natacion', img: 'disc-natacion.webp', surf: 54 }, { id: 'waterpolo', img: 'disc-waterpolo.webp', surf: 58 },
-  { id: 'artistica', img: 'disc-artistica.webp', surf: 57 }, { id: 'salvamento', img: 'disc-salvamento.webp', surf: 51 },
+  // v20: ilustraciones nuevas (agua: línea de superficie en % de la altura)
+  { id: 'natacion', img: 'disc-natacion.webp?v=20', surf: 62 }, { id: 'waterpolo', img: 'disc-waterpolo.webp?v=20', surf: 62 },
+  { id: 'artistica', img: 'disc-artistica.webp?v=20', surf: 88 }, { id: 'salvamento', img: 'disc-salvamento.webp?v=20', surf: 78 },
 ];
 const EXTRA_TILES = [
   { id: 'federacion', img: 'disc-federacion.webp', surf: 0, k: 0.45 },

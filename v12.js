@@ -8,8 +8,8 @@
 import { ROLE_ORDER, PROTECTED_ROLES } from './i18n.js';
 import { confirmSheet } from './ext-common.js';
 
-export const REQUESTABLE = ['ctgn', 'tecnicoCTGN', 'juez', 'club', 'tecnico', 'directivo', 'personal'];   // v18: + técnico/a CTGN
-const PRIORITY = ['admin', 'presidente', 'personal', 'tecnicoCTGN', 'directivo', 'club', 'tecnico', 'juez', 'ctgn', 'usuario'];
+export const REQUESTABLE = ['ctgn', 'tecnicoCTGN', 'juez', 'club', 'externo', 'tecnico', 'directivo', 'personal'];   // v20: + entidad externa   // v18: + técnico/a CTGN
+const PRIORITY = ['admin', 'presidente', 'personal', 'tecnicoCTGN', 'directivo', 'club', 'externo', 'tecnico', 'juez', 'ctgn', 'usuario'];
 
 /** Lista de roles de una ficha (las antiguas solo tienen "rol") */
 export function rolesOf(p) {
@@ -42,7 +42,7 @@ const TX = {
   eu: {
     reqTitle: 'Zein kolektibotakoa zara?', reqHelp: 'Aukeratu bat, batzuk edo guztiak. Administratzaileak bakoitza onartuko du.',
     club: 'Kluba', clubPick: 'Aukeratu kluba', clubOut: 'Gipuzkoatik kanpoko kluba', clubOutName: 'Klubaren izena',
-    entity: 'Erakundea (aukerakoa)', sexo: 'Sexua (GITZerako derrigorrezkoa)', mujer: 'Emakumea', hombre: 'Gizona',
+    entity: 'Erakundea (aukerakoa)', extName: 'Kanpoko erakundearen izena (enpresa, erakundea…)', needExt: 'Idatzi kanpoko erakundearen izena.', sexo: 'Sexua (GITZerako derrigorrezkoa)', mujer: 'Emakumea', hombre: 'Gizona',
     salud: 'Baimena ematen dut GITZeko osasun-datuak (nekea, aldartea, esfortzua eta, emakumeen kasuan, hilekoa) tratatzeko, nire jarraipen teknikorako bakarrik. Neuk eta GITZeko teknikariek bakarrik ikusten ditugu. Edonoiz kendu dezaket baimena.',
     needClub: 'Aukeratu zure kluba.', needSexo: 'GITZerako, adierazi sexua.', needSalud: 'GITZerako, osasun-datuen baimena eman behar duzu.',
     pushT: 'Aktibatu jakinarazpenak', pushTxt: 'Garrantzitsua da abisuak garaiz jasotzeko (jakinarazpenak, erantzunak, zuzeneko emaitzak…).', pushBtn: 'Aktibatu orain',
@@ -58,7 +58,7 @@ const TX = {
   es: {
     reqTitle: '¿A qué colectivo perteneces?', reqHelp: 'Elige uno, varios o todos. El administrador/a aprobará cada uno.',
     club: 'Club', clubPick: 'Elige el club', clubOut: 'Club de fuera de Gipuzkoa', clubOutName: 'Nombre del club',
-    entity: 'Entidad (opcional)', sexo: 'Sexo (obligatorio para el CTGN)', mujer: 'Mujer', hombre: 'Hombre',
+    entity: 'Entidad (opcional)', extName: 'Nombre de la entidad externa (empresa, institución…)', needExt: 'Escribe el nombre de la entidad externa.', sexo: 'Sexo (obligatorio para el CTGN)', mujer: 'Mujer', hombre: 'Hombre',
     salud: 'Doy mi consentimiento para que se traten mis datos de salud del CTGN (cansancio, ánimo, esfuerzo y, en el caso de las mujeres, el ciclo menstrual) solo para mi seguimiento técnico. Solo los vemos yo y los técnicos/as CTGN. Puedo retirarlo cuando quiera.',
     needClub: 'Elige tu club.', needSexo: 'Para el CTGN, indica el sexo.', needSalud: 'Para el CTGN, tienes que dar el consentimiento de datos de salud.',
     pushT: 'Activa las notificaciones', pushTxt: 'Es importante para recibir los avisos a tiempo (comunicaciones, respuestas, resultados en directo…).', pushBtn: 'Activar ahora',
@@ -89,6 +89,7 @@ export function requestFieldsV12() {
       <label>${tx('club')}<select name="sol_club"><option value="">${tx('clubPick')}</option>${CLUBES.map((c) => `<option>${esc(c)}</option>`).join('')}<option value="${CLUB_FUERA}">${tx('clubOut')}</option></select></label>
       <label data-if="fuera" hidden>${tx('clubOutName')}<input name="sol_club_otro" maxlength="80"></label>
     </div>
+    <label data-if="externo" hidden>${tx('extName')}<input name="sol_ext" maxlength="80"></label>
     <label data-if="entidad">${tx('entity')}<input name="sol_entidad" maxlength="80"></label>
     <div data-if="ctgn" hidden>
       <label>${tx('sexo')}<select name="sol_sexo"><option value="">—</option><option value="F">${tx('mujer')}</option><option value="M">${tx('hombre')}</option></select></label>
@@ -104,6 +105,7 @@ export function bindRequestFields(form) {
     show('club', r.includes('club') || r.includes('tecnico'));
     show('fuera', form.sol_club?.value === CLUB_FUERA && (r.includes('club') || r.includes('tecnico')));
     show('ctgn', r.includes('ctgn'));
+    show('externo', r.includes('externo'));   // v20
   };
   form.addEventListener('change', upd); upd();
 }
@@ -121,6 +123,10 @@ export function readRequestV12(f) {
     } else sol.club = c;
     if (!sol.entidad) sol.entidad = sol.club;
   }
+  if (roles.includes('externo')) {   // v20: entidad externa (empresa, institución…)
+    const e = (f.get('sol_ext') || '').trim(); if (!e) throw new Error(tx('needExt'));
+    sol.externa = e; if (!sol.entidad) sol.entidad = e;
+  }
   if (roles.includes('ctgn')) {
     const s = f.get('sol_sexo'); if (!s) throw new Error(tx('needSexo'));
     if (!f.get('sol_salud')) throw new Error(tx('needSalud'));
@@ -137,7 +143,7 @@ export function requestRowV12(u, avatarHtml, fullName, fmtDate) {
   const s = u.solicitud; const L = C.S.lang; const rs = solRoles(s);
   return `<div class="card request-row" data-req="${esc(u.uid)}">
     <div class="user-id with-av">${avatarHtml(u, 'sm')}<div><strong>${esc(fullName(u) || '—')}</strong><small>${esc(u.email)} · ${esc(u.telefono || '')}</small></div></div>
-    <p class="fine">${tx('asksRoles')} <small class="muted">(${fmtDate(s.fecha)})</small>${s.club ? ` · 🏢 ${esc(s.club)}${s.clubFuera ? ' (' + tx('clubOut') + ')' : ''}` : ''}${s.entidad && s.entidad !== s.club ? ' · ' + esc(s.entidad) : ''}${s.sexo ? ' · ' + (s.sexo === 'F' ? tx('mujer') : tx('hombre')) : ''}</p>
+    <p class="fine">${tx('asksRoles')} <small class="muted">(${fmtDate(s.fecha)})</small>${s.club ? ` · 🏢 ${esc(s.club)}${s.clubFuera ? ' (' + tx('clubOut') + ')' : ''}` : ''}${s.externa ? ` · 🤝 ${esc(s.externa)}` : ''}${s.entidad && s.entidad !== s.club ? ' · ' + esc(s.entidad) : ''}${s.sexo ? ' · ' + (s.sexo === 'F' ? tx('mujer') : tx('hombre')) : ''}</p>
     <div class="role-checks">${rs.map((r) => { const lock = PROTECTED_ROLES.includes(r) && !C.isAdmin();   // v16: Personal GIF solo lo aprueba el administrador/a
       return `<label class="check ${lock ? 'dis' : ''}"><input type="checkbox" data-ok-role="${r}" ${lock ? 'disabled' : 'checked'}> ${esc(C.ROLE_ONE[r][L])}${lock ? ` <small>🔒 ${tx('onlyAdmin')}</small>` : ''}</label>`; }).join('')}</div>
     <div class="actions">
@@ -146,7 +152,7 @@ export function requestRowV12(u, avatarHtml, fullName, fmtDate) {
     </div></div>`;
 }
 /** v16: fila plegada (nombre + roles); al tocarla se despliega la ficha. Papelera o candado al lado. */
-const CHIP = { admin: 'admin', presidente: 'admin', personal: 'personal', ctgn: 'ctgn', tecnicoCTGN: 'mgr', juez: 'juez', usuario: 'usu' };
+const CHIP = { externo: 'ext', admin: 'admin', presidente: 'admin', personal: 'personal', ctgn: 'ctgn', tecnicoCTGN: 'mgr', juez: 'juez', usuario: 'usu' };
 const AV_COL = ['#0a7fc1', '#3cbcb4', '#7b4fb3', '#e08a1e', '#2fb36b', '#e75480', '#5b6b7a', '#1b4f8a'];
 export const isProtected = (u) => rolesOf(u).some((r) => PROTECTED_ROLES.includes(r));
 /** Etiquetas de rol de una fila (también se repintan al guardar) */
@@ -157,7 +163,7 @@ export function userChips(u) {
 export function userRowV12(u, me, avatarHtml, fullName) {
   const L = C.S.lang; const rs = rolesOf(u); const adm = C.isAdmin();
   const prot = isProtected(u) && !adm;              // el personal GIF / presidente/a no toca estas cuentas
-  const all = ['ctgn', 'tecnicoCTGN', 'juez', 'club', 'tecnico', 'directivo', 'presidente', 'personal', 'admin'];   // v18: rol Técnico/a CTGN (sustituye a la casilla «Gestión CTGN»)
+  const all = ['ctgn', 'tecnicoCTGN', 'juez', 'club', 'externo', 'tecnico', 'directivo', 'presidente', 'personal', 'admin'];   // v18: rol Técnico/a CTGN (sustituye a la casilla «Gestión CTGN»)
   const clubSel = `<label>${tx('club')}<select name="club"><option value="">—</option>${CLUBES.map((c) => `<option ${u.club === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}${u.club && !CLUBES.includes(u.club) ? `<option selected>${esc(u.club)}</option>` : ''}</select></label>`;
   const chips = userChips(u);
   const ck = (r) => { const lock = (PROTECTED_ROLES.includes(r) && !adm) || (me && r === 'admin');
@@ -192,6 +198,7 @@ const TILE = {
   ctgn: { route: 'ctgn', short: { eu: ['GITZ'], es: ['CTGN'] }, lab: { eu: 'GITZ', es: 'CTGN' } },
   juez: { route: 'intranet', x: 'zona/juez', short: { eu: ['epaile', 'taldea'], es: ['estamento', 'arbitral'] }, lab: { eu: 'Epaile taldea', es: 'Estamento arbitral' } },
   club: { route: 'intranet', x: 'zona/club', short: { eu: ['kluba'], es: ['club'] }, lab: { eu: 'Kluba', es: 'Club' } },
+  externo: { route: 'intranet', x: 'zona/externo', short: { eu: ['kanpoko', 'erakundea'], es: ['entidad', 'externa'] }, lab: { eu: 'Kanpoko erakundea', es: 'Entidad externa' } },   // v20
   tecnico: { route: 'intranet', x: 'zona/tecnico', short: { eu: ['teknikariak'], es: ['personal', 'técnico'] }, lab: { eu: 'Teknikariak', es: 'Personal técnico' } },
   directivo: { route: 'intranet', x: 'zona/directivo', short: { eu: ['zuzendaritza'], es: ['directivos/as'] }, lab: { eu: 'Zuzendaritza', es: 'Directivos/as' } },
   presidente: { route: 'intranet', x: 'presidencia', short: { eu: ['lehendakaria'], es: ['presidente/a'] }, lab: { eu: 'Lehendakaritza', es: 'Presidencia' } },
@@ -249,7 +256,7 @@ export async function roleImage(r, L) {
 }
 /** v16: imágenes YA HECHAS (rol-<rol>-<idioma>.png). Antes se dibujaban en el móvil y, con poca memoria,
  *  a veces salían rotas. Si una no carga, se reintenta una vez y, si no, se muestra el nombre. */
-export const roleImageUrl = (r, L) => `rol-${r}-${L}.png?v=19`;
+export const roleImageUrl = (r, L) => `rol-${r}-${L}.png?v=20`;
 export async function fillRoleTiles(container) {
   const els = [...container.querySelectorAll('[data-role-tile]')];
   await Promise.all(els.map((el) => new Promise((res) => {

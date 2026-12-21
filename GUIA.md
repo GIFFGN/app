@@ -317,3 +317,17 @@ Recuerda el paso 1.6 (Nueva versión de la implementación) también en esta ver
 - PDF de los informes del CTGN: cifras clave y gráficas (SVG → PNG) antes de la tabla.
 - sw gif-app-v19; ?v=19.
 - Liquidaciones: provincia con Gipuzkoa primero, separador y el resto de provincias de España (localidades.js con 8.132 municipios, carga diferida) + «Fuera de España» (destino libre «ciudad, país»; Google Maps calcula los km). Apps Script `calcularKm_` añade «España» solo si el texto no lleva coma.
+
+
+## Versión 20 (20/12/2026)
+- Botón 🏠 (casa) arriba a la izquierda en todas las pantallas; el logo también lleva al inicio.
+- Imágenes nuevas de las 4 disciplinas con el agua en movimiento.
+- Natación › «Récords y mejores marcas»: récords = columna Absoluta y relevos; mejores marcas = 17–13 años. Avisos separados en dos bloques.
+- Presidencia: sin «Gestión GIF» (el presidente/a ya no tiene los accesos del personal GIF). Envía a Asamblea General (correo a la lista de asamblearios + copias info@ y presidentea@, y en la app de los clubes), Junta Directiva, Clubes (todos o elegidos), Estamento arbitral, Personal técnico, Personal GIF y todas las personas usuarias. Sin Deportistas CTGN.
+- Asamblea General: correos (hasta 3 por club) y votos en config/asamblea (Gestión GIF › Asamblea General). Documentación propia (colectivo «asamblea») con 7 carpetas iniciales.
+- Documentación de los clubes: «Presidencia» y «Asamblea General» por separado. El CTGN sin «Presidencia».
+- Rol nuevo «Entidad externa» (externo): solicitudes (cesión de material · contratación de servicios) y cesiones (clubId «ext-<uid>»).
+- La federación puede pedir material en nombre de una entidad (porFederacion); firma la persona representante en el mismo dispositivo.
+- Documentación: «＋ Nueva carpeta», «＋ Añadir documento» con explorador del Drive de info@gif.eus (acción `drive` del Apps Script) y «Añadir a: carpeta / nueva carpeta». También Personal GIF y Técnicos/as CTGN tienen documentación.
+- Corregido: los adjuntos de las comunicaciones de la presidencia (el formulario tenía el mismo id que el botón de archivos).
+- Apps Script: V20.gs (explorarDrive_, enviarAsamblea_, migrarV20). Ejecutar migrarV20 una vez.

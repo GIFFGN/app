@@ -88,7 +88,8 @@ function home(view, alive, mgr, ath) {
       ${card(h('ejercicios'), '📝', tx('Ariketen zerrenda', 'Lista de ejercicios'), '')}</div>` : ''}
     <h2>${tx('Kudeaketak eta dokumentazioa', 'Gestiones y documentación')}</h2><div class="mi-list">
       ${mgr ? card(C.href('casos', C.S.lang), '🗂️', tx('Eskaerak federazioari', 'Solicitudes a la federación'), tx('Idatzi federazioari', 'Escribir a la federación')) + card(C.href('liquidaciones', C.S.lang), '🧾', tx('Nire likidazioak', 'Mis liquidaciones'), tx('Gastuak tramitatu', 'Tramitar gastos')) : ''}
-      ${card(C.href('intranet', C.S.lang, 'zona/ctgn/docs'), '📚', tx('Dokumentazioa', 'Documentación'), mgr ? tx('Argitaratu eta kudeatu GITZeko dokumentuak', 'Publicar y gestionar los documentos del CTGN') : tx('GITZeko dokumentuak', 'Documentos del CTGN'))}</div>`;
+      ${card(C.href('intranet', C.S.lang, 'zona/ctgn/docs'), '📚', tx('Dokumentazioa', 'Documentación'), mgr ? tx('Argitaratu eta kudeatu GITZeko dokumentuak', 'Publicar y gestionar los documentos del CTGN') : tx('GITZeko dokumentuak', 'Documentos del CTGN'))}
+      ${mgr ? card(C.href('intranet', C.S.lang, 'zona/tecnicoCTGN/docs'), '🗂️', tx('Teknikarien dokumentazioa', 'Documentación de técnicos/as'), tx('Federazioak teknikarientzat argitaratzen duena', 'Lo que publica la federación para los técnicos/as CTGN')) : ''}</div>`;
   if (ath) bienDe(C.S.user.uid).then((l) => { const d = isoDay(); const t = l.filter((x) => x.dia === d);
     if ((!t.length || t.some((x) => x.tipo !== 'descanso' && !x.post)) && alive()) { const b = view.querySelector('#b-n'); if (b) b.hidden = false; } }).catch(() => {});
 }

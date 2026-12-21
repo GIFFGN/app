@@ -146,6 +146,15 @@ export default {
       if (col === 'liquidaciones') { const l = liqs.find((x) => x.id === id); if (l?.estado === 'aceptada') throw new Error('Una liquidación aceptada no se puede borrar'); liqs = rm(liqs); }
       else if (col === 'consultas') consultas = rm(consultas); else if (col === 'comunicaciones') comms = rm(comms); else if (cols[col]) cols[col] = rm(cols[col]);
       return { ok: true, archivos: 0 }; }
+    if (action === 'drive') {   // v20: explorador del Drive de info@gif.eus (datos de prueba)
+      const T = { '': [['sd1', '2.- KONTABILITATEA', 'd'], ['sd2', '12.- MULTIMEDIA', 'd'], ['my', 'Mi unidad', 'f']], my: [['arb', 'Estamento arbitral 26-27', 'f'], ['asm', 'Asamblea General', 'f'], ['g1', 'Memoria 2025-26.pdf', 'application/pdf', 820000]],
+        arb: [['nor', 'Normativas', 'f'], ['r1', 'Reglamento natación RFEN 2026.pdf', 'application/pdf', 2100000], ['r2', 'Circular vocalía nº 3.pdf', 'application/pdf', 480000], ['r3', 'Designaciones enero.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 35000], ['r4', 'Guía acta digital.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 210000]],
+        asm: [['a1', 'Acta Asamblea 2026-06.pdf', 'application/pdf', 300000], ['a2', 'Presupuesto 2027.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 50000]], sd1: [['k1', 'Cuentas 2025.pdf', 'application/pdf', 400000]], sd2: [['asm', 'Asamblea General', 'f']], nor: [] };
+      const NM = { sd1: '2.- KONTABILITATEA', sd2: '12.- MULTIMEDIA', my: 'Mi unidad', arb: 'Estamento arbitral 26-27', asm: 'Asamblea General', nor: 'Normativas' };
+      const it = (x) => ({ id: x[0], name: x[1], folder: x[2] === 'f' || x[2] === 'd', drive: x[2] === 'd', mime: x[2].length > 1 ? x[2] : '', size: x[3] || 0, mod: Date.now() - 864e5 * 9 });
+      if (d.q) { const q = d.q.toLowerCase(); return { ok: true, path: [], items: Object.values(T).flat().filter((x) => x[1].toLowerCase().includes(q)).map(it) }; }
+      const id = d.folderId || ''; return { ok: true, path: id ? [{ id, name: NM[id] || id }] : [], items: (T[id] || []).map(it) };
+    }
     if (action === 'ocr') return { ok: true, texto: 'Calentamiento 400 libre\n8x50 técnica\nPrincipal: 10x100 a 1:40' };
     if (action === 'traducir') return { ok: true, textos: d.textos.map((x) => `[${d.a.toUpperCase()}] ${x}`) };
     if (action === 'subir') { const id = 'demo-' + (++fileN); files[id] = d; return { ok: true, id }; }
@@ -187,7 +196,7 @@ export default {
   async answerConsulta(id, respuesta) { Object.assign(consultas.find((x) => x.id === id), { estado: 'respondida', respuesta, fechaRespuesta: Date.now() }); },
   async markConsultaLeida(id) { consultas.find((x) => x.id === id).leida = true; },
   async listCarpetas(t, c) { await wait(); return clone(carpetas.filter((x) => x.temporada === t && x.colectivo === c)); },
-  async addCarpeta(d) { carpetas.push({ id: 'f' + (++fileN), ...d }); },
+  async addCarpeta(d) { const id = 'f' + (++fileN); carpetas.push({ id, ...d }); return id; },
   async updateCarpeta(id, d) { Object.assign(carpetas.find((x) => x.id === id), d); },
   async deleteCarpeta(id) { carpetas = carpetas.filter((x) => x.id !== id); },
   async listDocumentos(t, c) { await wait(); return clone(documentos.filter((x) => x.temporada === t && x.colectivo === c)); },

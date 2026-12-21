@@ -10,6 +10,10 @@
 import { X, tx, esc, back, card, loading, notice, toastErr, dmy, isoDay, addDays, modal, temporadaCorta, pdfLib, fetchBytes, dataUrlBytes, pdfSafe, wrap, es, seasonBar, bindSeason, enTemporada, filtros, bindFiltros, coincide } from './ext-common.js';
 import { prepareFile, upload, openPrivate, signaturePad, galeria, bindGaleria, borrarPropioBtn, bindBorrarPropio } from './gestiones.js';
 import { CATALOGO, GRUPOS, byId, clausulas, FED } from './cesion-catalogo.js';
+import { CLUBES, clubKey } from './v12.js';
+// v20: entidades externas (su id de cesión es «ext-<uid>») y solicitudes que hace la federación en nombre de una entidad
+const cesId = () => { const C = X.C; const P = C.S.profile || {}; return (C.hasRole('club') || C.hasRole('tecnico')) && P.clubId ? P.clubId : C.hasRole('externo') ? 'ext-' + C.S.user.uid : ''; };
+const cesZona = () => (X.C.hasRole('club') ? 'club' : X.C.hasRole('tecnico') ? 'tecnico' : 'externo');
 
 const h = (x) => X.C.href('cesiones', X.C.S.lang, x);
 const nm = (it) => (X.C.S.lang === 'es' ? it.es : it.eu);
@@ -36,10 +40,11 @@ async function libres(desde, hasta, excl) {
 }
 
 export async function viewCesiones(view, alive, extra) {
-  const C = X.C; const staff = C.isStaff(); const clubish = C.hasRole('club') || C.hasRole('tecnico');
+  const C = X.C; const staff = C.isStaff(); const clubish = C.hasRole('club') || C.hasRole('tecnico') || C.hasRole('externo');   // v20: + entidad externa
   if (!staff && !clubish) { view.innerHTML = notice('🔒 ' + C.t('noAccess')); return; }
   const p = String(extra || '').split('/').filter(Boolean);
-  if (p[0] === 'nueva' && clubish) return newCesion(view, alive);
+  if (p[0] === 'nueva' && staff && (p[1] === 'federacion' || !clubish)) return newCesion(view, alive, true);   // v20: la federación en nombre de una entidad
+  if (p[0] === 'nueva' && clubish) return newCesion(view, alive, false);
   if (p[0] === 'disponibilidad') return disponibilidad(view, alive, staff);
   if (p[0] === 'firma-presidente' && staff) return firmaPresidente(view, alive);
   if (p[0] === 'federacion' && staff) return listFed(view, alive);
@@ -54,10 +59,10 @@ const row = (c) => `<a class="msg-row" href="${h(c.id)}"><span class="msg-t"><st
   <small>${c.numero ? esc(c.numero) + ' · ' : ''}${X.C.isStaff() ? esc(c.entidad?.nom || '') + ' · ' : ''}${dmy(c.ini)}${c.fin !== c.ini ? '–' + dmy(c.fin) : ''} · ${nItems(c)} ${tx('unitate', 'unidades')}</small></span>${pill(c)}</a>`;
 
 async function listClub(view, alive) {
-  const C = X.C; const P = C.S.profile; const zone = C.hasRole('club') ? 'club' : 'tecnico';
+  const C = X.C; const P = C.S.profile; const zone = cesZona();
   view.innerHTML = loading();
-  if (!P.clubId) { view.innerHTML = back(C.href('intranet', C.S.lang, `zona/${zone}/gestiones`)) + notice(tx('Zure kontuak ez du klubik esleituta. Idatzi administratzaileari.', 'Tu cuenta no tiene club asignado. Escribe al administrador/a.')); return; }
-  let list = []; try { list = await C.api.colList('cesiones', [['clubId', '==', P.clubId]]); } catch (e) { toastErr(e); }
+  if (!cesId()) { view.innerHTML = back(C.href('intranet', C.S.lang, `zona/${zone}/gestiones`)) + notice(tx('Zure kontuak ez du klubik esleituta. Idatzi administratzaileari.', 'Tu cuenta no tiene club asignado. Escribe al administrador/a.')); return; }
+  let list = []; try { list = await C.api.colList('cesiones', [['clubId', '==', cesId()]]); } catch (e) { toastErr(e); }
   if (!alive()) return;
   list.sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
   // v17: por temporada y con los filtros comunes
@@ -85,7 +90,8 @@ async function listFed(view, alive) {
     const delTemp = list.filter((c) => enTemporada(st, c.ini || c.fecha));
     const ls = delTemp.filter((c) => tabs[st.tab].includes(c.estado) && coincide(st, c.evento, c.numero, c.entidad?.nom, c.lugar)).sort((a, b) => (a.ini || '').localeCompare(b.ini || ''));
     view.innerHTML = back(C.href('intranet', C.S.lang)) + `<h1>📦 ${tx('Materialaren lagapena', 'Cesión de material')}</h1>
-      <div class="mi-list">${card(h('disponibilidad'), '📅', tx('Erabilgarritasuna eta blokeoak', 'Disponibilidad y bloqueos'), '')}
+      <div class="mi-list">${card(h('nueva/federacion'), '＋', tx('Eskaera berria (erakunde baten izenean)', 'Nueva solicitud (en nombre de una entidad)'), tx('Federazioak betetzen du; ordezkariak gailu honetan sinatzen du', 'La rellena la federación; la persona representante firma en este dispositivo'))}
+      ${card(h('disponibilidad'), '📅', tx('Erabilgarritasuna eta blokeoak', 'Disponibilidad y bloqueos'), '')}
       ${card(h('firma-presidente'), '✍️', tx('Presidentearen sinadura', 'Firma del presidente'), FED.presidente)}</div>
       ${seasonBar(st)}${filtros({ st, tabs: tabsCes(delTemp) })}
       <div class="card">${ls.length ? ls.map(row).join('') : `<p class="muted">${tx('Ez dago bat ere.', 'No hay ninguna.')}</p>`}</div>`;
@@ -97,20 +103,22 @@ async function listFed(view, alive) {
 // ---------------------------------------------------------------------
 //  Solicitud
 // ---------------------------------------------------------------------
-async function newCesion(view, alive) {
-  const C = X.C; const P = C.S.profile; const F = P.datosFiscales || {};
-  if (!P.clubId) { view.innerHTML = back(h('')) + notice(tx('Zure kontuak ez du klubik esleituta.', 'Tu cuenta no tiene club asignado.')); return; }
+async function newCesion(view, alive, porFed) {
+  const C = X.C; const P = C.S.profile; const F = porFed ? {} : (P.datosFiscales || {});
+  if (!porFed && !cesId()) { view.innerHTML = back(h('')) + notice(tx('Zure kontuak ez du klubik esleituta.', 'Tu cuenta no tiene club asignado.')); return; }
   const g = (k, d = '') => esc(F[k] ?? d);
-  view.innerHTML = back(h('')) + `<h1>＋ ${tx('Eskatu materiala', 'Solicitar material')}</h1>
+  view.innerHTML = back(porFed ? h('federacion') : h('')) + `<h1>＋ ${tx('Eskatu materiala', 'Solicitar material')}</h1>
+    ${porFed ? `<div class="card notice">👤 ${tx('Federazioak erakunde baten izenean betetzen du. Kontratua prest dagoenean, erakundearen ordezkariak gailu honetan sinatuko du.', 'La federación la rellena en nombre de una entidad. Cuando el contrato esté listo, la persona representante de la entidad lo firmará en este dispositivo.')}</div>` : ''}
     <form id="ns" class="form">
       <section class="card form"><h3>${tx('Erakundea', 'Entidad')}</h3>
+        ${porFed ? `<label>${tx('Zerrendako kluba edo beste erakunde bat', 'Club de la lista u otra entidad')}<select name="ent"><option value="">— ${tx('Beste erakunde bat', 'Otra entidad')} —</option>${CLUBES.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>` : ''}
         <label>${tx('Mota', 'Tipo')}<select name="tipo">${['Club deportivo', 'Asociación', 'Ayuntamiento', 'Centro escolar', 'Empresa', 'Otra'].map((t) => `<option ${F.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>${tx('Izena', 'Nombre')}<input name="nom" value="${g('nom', P.club || '')}" required maxlength="120"></label>
         <div class="two"><label>NIF/CIF<input name="nif" value="${g('nif')}" required maxlength="15"></label><label>${tx('Telefonoa', 'Teléfono')}<input name="tel" value="${g('tel')}" maxlength="20"></label></div>
         <label>${tx('Helbidea', 'Dirección')}<input name="dir" value="${g('dir')}" maxlength="140"></label>
         <div class="two"><label>${tx('PK', 'CP')}<input name="cp" value="${g('cp')}" maxlength="5"></label><label>${tx('Herria', 'Localidad')}<input name="loc" value="${g('loc')}" maxlength="60"></label></div>
         <label>${tx('Posta elektronikoa', 'Correo electrónico')}<input name="mail" type="email" value="${g('mail', C.S.user.email)}" maxlength="120"></label>
-        <label class="check"><input type="checkbox" name="guardar" checked> ${tx('Gorde datu fiskal hauek hurrengorako', 'Guardar estos datos fiscales para la próxima vez')}</label></section>
+        ${porFed ? '' : `<label class="check"><input type="checkbox" name="guardar" checked> ${tx('Gorde datu fiskal hauek hurrengorako', 'Guardar estos datos fiscales para la próxima vez')}</label>`}</section>
       <section class="card form"><h3>${tx('Ekitaldia', 'Evento')}</h3>
         <label>${tx('Txapelketa edo ekitaldia', 'Competición o evento')}<input name="evento" required maxlength="140"></label>
         <label>${tx('Lekua', 'Lugar')}<input name="lugar" required maxlength="140"></label>
@@ -121,6 +129,7 @@ async function newCesion(view, alive) {
         <p class="fine">ℹ️ ${tx('Garraioa, muntaketa eta langile teknikoak ez daude lagapenean sartuta; behar badituzu, idatzi hemen eta aparte aurrekontatuko dira.', 'El transporte, el montaje y el personal técnico no están incluidos en la cesión; si los necesitas, indícalo aquí y se presupuestan aparte.')}</p></section>
       <button class="btn" id="ns-send">${tx('Bidali eskaera', 'Enviar solicitud')}</button></form>`;
   const f = view.querySelector('#ns'); const sel = {};
+  if (porFed) f.ent.onchange = () => { if (f.ent.value) { f.nom.value = f.ent.value; f.tipo.value = 'Club deportivo'; } };
   const drawItems = async () => {
     const a = f.entrega.value; const b = f.devolucion.value; const box = view.querySelector('#ns-items');
     if (!a || !b || b < a) { box.innerHTML = ''; return; }
@@ -143,10 +152,12 @@ async function newCesion(view, alive) {
     const ent = Object.fromEntries(['tipo', 'nom', 'nif', 'dir', 'cp', 'loc', 'tel', 'mail'].map((k) => [k, f[k].value.trim()]));
     const btn = view.querySelector('#ns-send'); btn.disabled = true;
     try {
-      if (f.guardar.checked) { await C.api.saveMyFiscal(C.S.user.uid, ent); P.datosFiscales = ent; }
-      const id = await C.api.colAdd('cesiones', { clubId: P.clubId, club: P.club, uid: C.S.user.uid, solicitante: C.fullName(P), email: C.S.user.email, idioma: C.S.lang,
-        rolSolicitante: C.hasRole('club') ? 'club' : 'tecnico', entidad: ent, evento: f.evento.value.trim(), lugar: f.lugar.value.trim(), ini: f.ini.value, fin: f.fin.value,
-        entrega: f.entrega.value, devolucion: f.devolucion.value, items, obs: f.obs.value.trim(), estado: 'pendiente', avisoFed: true, avisoClub: false, temporada: temporadaCorta(new Date(f.ini.value)) });
+      if (!porFed && f.guardar.checked) { await C.api.saveMyFiscal(C.S.user.uid, ent); P.datosFiscales = ent; }
+      if (porFed && !ent.nom) throw new Error(tx('Idatzi erakundearen izena.', 'Escribe el nombre de la entidad.'));
+      const cid = porFed ? (f.ent.value ? clubKey(f.ent.value) : 'fed-' + clubKey(ent.nom)) : cesId();
+      const id = await C.api.colAdd('cesiones', { clubId: cid, club: porFed ? (f.ent.value || ent.nom) : (P.club || ent.nom), uid: C.S.user.uid, solicitante: C.fullName(P), email: C.S.user.email, idioma: C.S.lang,
+        rolSolicitante: porFed ? 'personal' : cesZona(), porFederacion: !!porFed, entidad: ent, evento: f.evento.value.trim(), lugar: f.lugar.value.trim(), ini: f.ini.value, fin: f.fin.value,
+        entrega: f.entrega.value, devolucion: f.devolucion.value, items, obs: f.obs.value.trim(), estado: 'pendiente', avisoFed: !porFed, avisoClub: false, temporada: temporadaCorta(new Date(f.ini.value)) });
       C.toast(tx('Eskaera bidalita.', 'Solicitud enviada.'), 'ok'); location.hash = h(id);
     } catch (err) { toastErr(err); btn.disabled = false; }
   };
@@ -197,11 +208,12 @@ async function detail(view, alive, id) {
         <form class="card form" id="rech"><label>${tx('Ukatzeko arrazoia (erakundeak jasoko du)', 'Motivo del rechazo (lo recibe la entidad)')}<textarea name="m" rows="2" required maxlength="600"></textarea></label><button class="btn danger">✕ ${tx('Ukatu', 'Rechazar')}</button></form>`;
       act.querySelector('#rech').onsubmit = async (e) => { e.preventDefault();
         try { await C.api.colUpdate('cesiones', id, { estado: 'rechazada', motivoRechazo: e.target.m.value.trim(), avisoClub: true, revisadoPor: C.S.user.uid }); C.toast(C.t('saved'), 'ok'); detail(view, alive, id); } catch (err) { toastErr(err); } };
-    } else if (c.estado === 'firma') act.innerHTML = notice(tx('Erakundearen sinaduraren zain. Mugikorrean eta posta elektronikoz abisatu zaio.', 'Esperando la firma de la entidad. Se le ha avisado por móvil y correo.'));
+    } else if (c.estado === 'firma' && c.porFederacion) { /* v20: firma la persona representante en este dispositivo (más abajo) */ }
+    else if (c.estado === 'firma') act.innerHTML = notice(tx('Erakundearen sinaduraren zain. Mugikorrean eta posta elektronikoz abisatu zaio.', 'Esperando la firma de la entidad. Se le ha avisado por móvil y correo.'));
     else if (c.estado === 'firmada') act.innerHTML = `<a class="btn" href="${h(id + '/acta-entrega')}">📋 ${tx('Egin entrega-akta', 'Hacer el acta de entrega')}</a>`;
     else if (c.estado === 'entregada') act.innerHTML = `<a class="btn" href="${h(id + '/acta-devolucion')}">📋 ${tx('Egin itzultze-akta', 'Hacer el acta de devolución')}</a>`;
   }
-  if (mine && c.estado === 'firma') signForm(act, c, () => detail(view, alive, id));
+  if ((mine || (staff && c.porFederacion)) && c.estado === 'firma') signForm(act, c, () => detail(view, alive, id));
 }
 
 // ---------------------------------------------------------------------
@@ -287,12 +299,12 @@ function showContrato(c) {
     <p class="fine">${tx('Testu osoa euskaraz eta gaztelaniaz dago PDFan.', 'El PDF incluye el texto completo en euskera y castellano.')}</p></div>`);
 }
 function signForm(box, c, done) {
-  const C = X.C; const P = C.S.profile;
+  const C = X.C; const P = C.S.profile; const pf = !!c.porFederacion;   // v20: en nombre de la entidad → firma su representante aquí
   box.innerHTML = `<form class="card form sign-box" id="sg"><h3>✍️ ${tx('Kontratua sinatu', 'Firma del contrato')}</h3>
-    <p class="fine">${tx('Irakurri kontratua eta proforma. Erakundea ordezkatzen duenak sinatu behar du.', 'Revisa el contrato y la proforma. Debe firmar quien representa a la entidad.')}</p>
+    <p class="fine">${pf ? tx('Erakundearen ordezkariak sinatzen du gailu honetan: idatzi bere datuak eta eman gailua sinatzeko.', 'Firma la persona representante de la entidad en este dispositivo: escribe sus datos y pásale el dispositivo para firmar.') : tx('Irakurri kontratua eta proforma. Erakundea ordezkatzen duenak sinatu behar du.', 'Revisa el contrato y la proforma. Debe firmar quien representa a la entidad.')}</p>
     <button type="button" class="btn small secondary" id="sg-see">📄 ${tx('Ikusi kontratua', 'Ver el contrato')}</button>
-    <label>${tx('Izen-abizenak', 'Nombre y apellidos')}<input name="nombre" value="${esc(C.fullName(P))}" required maxlength="100"></label>
-    <div class="two"><label>${tx('NAN', 'DNI')}<input name="dni" required maxlength="12" value="${esc(P.datosPago?.dni || '')}"></label><label>${tx('Kargua', 'Cargo')}<input name="cargo" required maxlength="60" placeholder="${tx('Presidentea', 'Presidente/a')}"></label></div>
+    <label>${tx('Izen-abizenak', 'Nombre y apellidos')}<input name="nombre" value="${pf ? '' : esc(C.fullName(P))}" required maxlength="100"></label>
+    <div class="two"><label>${tx('NAN', 'DNI')}<input name="dni" required maxlength="12" value="${pf ? '' : esc(P.datosPago?.dni || '')}"></label><label>${tx('Kargua', 'Cargo')}<input name="cargo" required maxlength="60" placeholder="${tx('Presidentea', 'Presidente/a')}"></label></div>
     <canvas class="sig" id="sg-sig"></canvas><div class="sig-bar"><span>${tx('Sinatu hemen', 'Firma aquí')}</span><button type="button" class="link" id="sg-clr">${tx('Garbitu', 'Borrar')}</button></div>
     <label class="check"><input type="checkbox" name="acepto" required> ${tx('Kontratua irakurri dut eta erakundearen izenean onartzen dut.', 'He leído el contrato y lo acepto en nombre de la entidad.')}</label>
     <button class="btn" id="sg-btn" disabled>${tx('Sinatu kontratua', 'Firmar el contrato')}</button>
@@ -309,7 +321,7 @@ function signForm(box, c, done) {
       const full = { ...c, rep };
       const bytes = await buildContratoPdf(full);
       const up = await upload(new File([bytes], `${c.numero}.pdf`, { type: 'application/pdf' }), { tipo: 'cesion', temporada: c.temporada, carpeta: c.entidad.nom });
-      await C.api.colUpdate('cesiones', c.id, { estado: 'firmada', rep, contratoPdfId: up.id, avisoFed: true, avisoClub: true });
+      await C.api.colUpdate('cesiones', c.id, { estado: 'firmada', rep, contratoPdfId: up.id, avisoFed: true, avisoClub: true, ...(pf ? { firmadoEnFederacion: true } : {}) });
       C.toast(tx('Sinatuta. PDFa bi aldeei bidaliko zaie.', 'Firmado. El PDF se enviará a las dos partes.'), 'ok'); done();
     } catch (err) { toastErr(err); btn.disabled = false; btn.textContent = tx('Sinatu kontratua', 'Firmar el contrato'); }
   };

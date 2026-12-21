@@ -929,3 +929,54 @@ body.gv-open { overflow: hidden; }
 @media (hover: none) { .gv-a { display: none; } }
 .own-del { margin: 1rem 0 .5rem; text-align: center; }
 label[hidden], p[hidden] { display: none !important; }   /* v19 */
+
+/* ---------- v20 ---------- */
+/* Botón de inicio (casa) siempre visible en la barra superior */
+.home-btn { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--turquesa); color: #fff; text-decoration: none; }
+.home-btn svg { width: 21px; height: 21px; }
+.home-btn:active { transform: scale(.94); }
+/* Explorador del Drive */
+.drv { border: 1px solid var(--borde); border-radius: 14px; padding: .6rem; margin: .5rem 0; background: #fbfdff; }
+.drv[hidden] { display: none !important; }
+.drv-path { font-size: .8rem; color: var(--gris); margin-bottom: .4rem; line-height: 1.6; }
+.drv-path button { background: none; border: 0; padding: 0; color: var(--agua); text-decoration: underline; font: inherit; cursor: pointer; }
+.drv-path b { color: var(--azul); }
+.drv-q input { width: 100%; }
+.drv-list { max-height: 46vh; overflow: auto; margin-top: .4rem; }
+.fi { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .55rem .4rem; border: 0; border-bottom: 1px solid var(--borde); background: none; font: inherit; text-align: left; color: var(--texto); cursor: pointer; }
+.fi .fic { width: 28px; text-align: center; font-size: 1.2rem; flex: none; }
+.fi .fn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fi .fn small { display: block; color: var(--gris); font-size: .74rem; }
+.fi input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--azul); flex: none; }
+.fi.sel { background: var(--agua-claro); border-radius: 10px; }
+/* Presidencia: elegir clubes */
+.club-pick { margin: .2rem 0 .6rem 1.8rem; }
+.club-pick .seg { margin: .3rem 0; }
+.club-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .1rem .8rem; max-height: 300px; overflow: auto; padding: .3rem; border: 1px solid var(--borde); border-radius: 12px; }
+.club-list[hidden] { display: none; }
+/* Asamblea General: correos y votos */
+.asam-h, .asam-tot { display: flex; justify-content: space-between; font-size: .75rem; text-transform: uppercase; color: var(--gris); font-weight: 700; padding: 0 .2rem .4rem; }
+.asam-tot { font-size: .9rem; color: var(--azul); text-transform: none; padding-top: .7rem; border-top: 2px solid var(--borde); margin-top: .4rem; }
+.asam-c { border-top: 1px solid var(--borde); padding: .6rem 0; }
+.asam-top { display: flex; gap: .4rem; align-items: center; }
+.asam-n { flex: 1; font-weight: 700; color: var(--azul); }
+.asam-v { width: 64px; text-align: center; font-weight: 800; }
+.asam-d { display: flex; gap: .2rem .8rem; flex-wrap: wrap; font-size: .8rem; margin: .3rem 0; }
+.asam-d .check { margin: 0; }
+.asam-m { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.mail-chip { display: inline-flex; align-items: center; gap: .25rem; background: var(--agua-claro); color: var(--azul); border-radius: 8px; padding: .2rem .45rem; font-size: .8rem; }
+.mail-chip button { background: none; border: 0; color: var(--rojo); cursor: pointer; font-size: .85rem; padding: 0 .1rem; }
+.mail-add { display: inline-flex; gap: .3rem; align-items: center; }
+.mail-add input { width: 190px; padding: .35rem .5rem; font-size: .85rem; }
+/* Récords y mejores marcas */
+.rec-tag { display: inline-block; font-size: .66rem; font-weight: 800; letter-spacing: .03em; border-radius: 6px; padding: .1rem .4rem; margin-right: .3rem; vertical-align: middle; }
+.rec-tag.r { background: var(--azul); color: #fff; } .rec-tag.m { background: var(--turquesa); color: #063a37; }
+.rec-switch { display: flex; align-items: center; gap: .6rem; font-weight: 700; color: var(--azul); margin: .5rem 0; cursor: pointer; }
+.rec-switch input { width: 42px; height: 24px; appearance: none; -webkit-appearance: none; border-radius: 999px; background: #c9d3dd; position: relative; cursor: pointer; transition: background .2s; margin: 0; flex: none; }
+.rec-switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .2s; }
+.rec-switch input:checked { background: var(--turquesa); } .rec-switch input:checked::after { left: 21px; }
+.uchip.ext { background: #eaf6e9; color: #2e6b2a; }
+.sheet [hidden], .drv [hidden] { display: none !important; }
+.drv label.fi, .drv .fi { display: flex !important; flex-direction: row !important; align-items: center !important; margin: 0 !important; font-weight: 400; }
+.drv .fi .fic { font-size: 1.25rem; }
+.rec-ev .rec-tag { display: table; margin: 0 0 .25rem; }

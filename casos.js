@@ -36,11 +36,17 @@ const MOTIVOS_BASE = {
     { id: 'tecnificacion', eu: 'Teknifikazioa', es: 'Tecnificación' },
     { id: 'ctgn', eu: 'GITZ', es: 'CTGN' },
   ],
+  // v20: entidades externas: cesión de material (abre la solicitud de material) y contratación de servicios
+  externo: [
+    { id: 'cesion', eu: 'Materialaren lagapena', es: 'Cesión de material', cesion: true },
+    { id: 'servicios', eu: 'Zerbitzuen kontratazioa', es: 'Contratación de servicios' },
+  ],
   juez: GEN(), directivo: GEN(), ctgn: GEN(), tecnicoCTGN: GEN(), usuario: GEN(),
 };
-const GRUPOS = ['club', 'tecnico', 'juez', 'directivo', 'ctgn', 'tecnicoCTGN', 'usuario'];
+const GRUPOS = ['club', 'externo', 'tecnico', 'juez', 'directivo', 'ctgn', 'tecnicoCTGN', 'usuario'];
 const COMO = {
   club: { eu: 'Klub gisa', es: 'Como club', ic: '🏢', g: { eu: 'Klubak', es: 'Clubes' } },
+  externo: { eu: 'Kanpoko erakunde gisa', es: 'Como entidad externa', ic: '🤝', g: { eu: 'Kanpoko erakundeak', es: 'Entidades externas' } },
   tecnico: { eu: 'Teknikari gisa', es: 'Como técnico/a', ic: '🧑‍🏫', g: { eu: 'Teknikariak', es: 'Técnicos/as' } },
   juez: { eu: 'Epaile gisa', es: 'Como estamento arbitral', ic: '⚖️', g: { eu: 'Epaileak', es: 'Arbitral' } },
   directivo: { eu: 'Zuzendaritzako kide gisa', es: 'Como directivo/a', ic: '👔', g: { eu: 'Zuzendaritza', es: 'Directivos/as' } },
@@ -61,7 +67,7 @@ const motDe = (id) => allMot().find((m) => m.id === id);
 function comoOpts() {
   const C = X.C; const P = C.S.profile; const out = [];
   if ((C.hasRole('club') || C.hasRole('tecnico')) && P.clubId) out.push('club');
-  for (const r of ['tecnico', 'juez', 'directivo', 'tecnicoCTGN']) if (C.hasRole(r)) out.push(r);   // v19: sin «como deportista CTGN»
+  for (const r of ['externo', 'tecnico', 'juez', 'directivo', 'tecnicoCTGN']) if (C.hasRole(r)) out.push(r);   // v20: + entidad externa   // v19: sin «como deportista CTGN»
   if (!out.length && !C.hasRole('ctgn')) out.push('usuario');   // v19: deportistas CTGN no escriben a la federación
   return out;
 }
@@ -95,7 +101,7 @@ async function listMias(view, alive) {
   const C = X.C; const P = C.S.profile; const uid = C.S.user.uid;
   const ops = comoOpts();
   const st = (C.S.casosC ||= { como: ops[0], tab: 'pendiente', q: '' }); if (!ops.includes(st.como)) st.como = ops[0];
-  const zonas = ['club', 'tecnico', 'juez', 'directivo'].filter((r) => C.hasRole(r));
+  const zonas = ['club', 'externo', 'tecnico', 'juez', 'directivo'].filter((r) => C.hasRole(r));
   const bk = back(zonas.length ? C.href('intranet', C.S.lang, `zona/${st.como === 'club' && C.hasRole('club') ? 'club' : zonas.includes(st.como) ? st.como : zonas[0]}/gestiones`) : st.como === 'ctgn' ? C.href('ctgn', C.S.lang) : C.href('home', C.S.lang));
   view.innerHTML = bk + `<h1>🗂️ ${tx('Eskaerak federazioari', 'Solicitudes a la federación')}</h1>${loading()}`;
   let list = []; let viejas = [];
@@ -179,6 +185,8 @@ async function newCaso(view, como) {
   const f = view.querySelector('#nc'); const cm = comp.bind(view);
   let comps = []; const esComp = () => !!lista.find((m) => m.id === f.motivo.value)?.comp;
   f.motivo.onchange = async () => {
+    // v20: «Cesión de material» va al formulario de cesión (con contrato)
+    if (lista.find((m) => m.id === f.motivo.value)?.cesion) { location.hash = C.href('cesiones', C.S.lang, 'nueva'); return; }
     const on = esComp(); view.querySelector('#nc-comp').hidden = !on;
     if (on && !comps.length) { comps = await compsCalendario();
       f.comp.innerHTML = `<option value="">—</option>` + comps.map((c, i) => `<option value="${i}">${c.inicio.split('-').reverse().join('/')} · ${esc(compName(c))}</option>`).join('') + `<option value="otra">${tx('Beste bat (egutegian ez dagoena)', 'Otra (no está en el calendario)')}</option>`; }

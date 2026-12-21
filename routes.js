@@ -24,7 +24,7 @@ const TREE = [
     { id: 'natacion', eu: 'igeriketa', es: 'natacion', t: { eu: 'Igeriketa', es: 'Natación' }, children: [
       { id: 'nat-calendario', eu: 'egutegia', es: 'calendario', t: { eu: 'Egutegia', es: 'Calendario' } },
       { id: 'nat-circulares', eu: 'zirkularrak', es: 'circulares', t: { eu: 'Zirkularrak', es: 'Circulares' } },
-      { id: 'nat-records', eu: 'errekorrak', es: 'records', t: { eu: 'Errekorrak', es: 'Récords' } },
+      { id: 'nat-records', eu: 'errekorrak', es: 'records', t: { eu: 'Errekorrak eta marka onenak', es: 'Récords y mejores marcas' } },   // v20
       { id: 'nat-resultados', eu: 'zuzeneko-emaitzak', es: 'resultados-en-directo', t: { eu: 'Zuzeneko emaitzak', es: 'Resultados en directo' } },
     ] },
     { id: 'artistica', eu: 'igeriketa-artistikoa', es: 'natacion-artistica', t: { eu: 'Igeriketa artistikoa', es: 'Natación artística' }, children: [

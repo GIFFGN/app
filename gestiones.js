@@ -9,11 +9,11 @@
 // =====================================================================
 import { temporadaDe } from './traducir.js';
 import { traducirPares, confirmSheet, seasonBar, bindSeason as bindSeasonBar, editorLista, enTemporada, filtros, bindFiltros, coincide } from './ext-common.js';
-import { viewPresidencia, presDocs, apartadoPres } from './presidencia.js';
+import { viewPresidencia, presDocs, apartadoPres, viewAsamblea } from './presidencia.js';
 
-export const COLECTIVOS = ['club', 'tecnico', 'directivo', 'ctgn', 'juez'];   // con Gestiones + Documentación
+export const COLECTIVOS = ['club', 'externo', 'tecnico', 'directivo', 'ctgn', 'tecnicoCTGN', 'juez', 'personal'];   // con Gestiones + Documentación (v20: + entidad externa, técnicos/as CTGN y personal GIF)
 export const LIQ_ROLES = ['juez', 'directivo', 'personal', 'presidente', 'tecnicoCTGN'];   // v18: + técnico/a CTGN   // v16: + presidente/a                    // v12: pueden hacer liquidaciones
-const ZONAS = ['ctgn', 'juez', 'club', 'tecnico', 'directivo'];               // v14: mismo orden que el inicio               // v12: orden de las zonas
+const ZONAS = ['ctgn', 'juez', 'club', 'externo', 'tecnico', 'directivo'];   // v20: + entidad externa               // v14: mismo orden que el inicio               // v12: orden de las zonas
 export const TIPOS = ['pregunta', 'duda', 'consulta', 'sugerencia', 'reclamacion'];
 const CONCEPTOS = ['auto', 'colec', 'taxi', 'aloj', 'diet', 'arb', 'otros'];
 const KM_EUR = 0.25;
@@ -296,6 +296,13 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
   const hRoute = (id, x) => C.href(id, L, x);
   // Rutas: '' · zona/<rol>[/gestiones|/docs[/carpeta]] · enviar · (antiguas: gestiones, docs)
   if (parts[0] === 'presidencia') return viewPresidencia(view, alive, parts);   // v16
+  if (parts[0] === 'asamblea') return viewAsamblea(view, alive);                 // v20: correos y votos de la Asamblea
+  // v20: documentación de la Asamblea General (clubes la ven; la gestionan el personal GIF y la presidencia)
+  if (parts[0] === 'zona' && parts[1] === 'asamblea') {
+    const adm = staff || C.hasRole('presidente');
+    if (!adm && !C.hasRole('club')) { view.innerHTML = `<div class="card notice">🔒 ${C.t('noAccess')}</div>`; return; }
+    return viewDocs(view, alive, 'asamblea', parts[3] || null, adm);
+  }
   if (!parts.length) {
     if (staff) {
       view.innerHTML = C.header('intranet') + `<div class="mi-list">
@@ -309,7 +316,12 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
       </div><h2>${tt('zones')}</h2><div class="mi-list">
         ${ZONAS.filter((r) => r !== 'ctgn').map((r) => card(hIntranet('zona/' + r), zoneIcon(r), C.ROLE_LABELS[r][L], tt('zoneSub'))).join('')}
         ${C.isCTGNMgr() ? card(C.href('ctgn', L), zoneIcon('ctgn'), C.ROLE_LABELS.ctgn[L], tt('zoneSub')) : ''}
+        ${card(hIntranet('zona/ctgn/docs'), zoneIcon('ctgn'), C.ROLE_LABELS.ctgn[L], L === 'es' ? 'Documentación' : 'Dokumentazioa')}
+        ${card(hIntranet('zona/tecnicoCTGN/docs'), zoneIcon('tecnicoCTGN'), C.ROLE_LABELS.tecnicoCTGN[L], L === 'es' ? 'Documentación' : 'Dokumentazioa')}
         ${card(hIntranet('zona/personal'), '🏛️', tt('personalZone'), tt('personalSub'))}
+      </div><h2>${L === 'es' ? 'Asamblea General' : 'Batzar Nagusia'}</h2><div class="mi-list">
+        ${card(hIntranet('asamblea'), '🗳️', L === 'es' ? 'Asamblea General · correos y votos' : 'Batzar Nagusia · helbideak eta botoak', L === 'es' ? 'Quién recibe lo que se envía a la Asamblea' : 'Batzarrera bidaltzen dena nork jasotzen duen')}
+        ${card(hIntranet('zona/asamblea/docs'), '📚', L === 'es' ? 'Asamblea General · documentación' : 'Batzar Nagusia · dokumentazioa', L === 'es' ? 'Actas, cuentas, presupuestos, convocatorias…' : 'Aktak, kontuak, aurrekontuak, deialdiak…')}
       </div>`;
       C.api.listLiqs().then((l) => { const n = l.filter((c) => c.estado === 'pendiente').length; badge(view, '#liq-n', n, alive); }).catch(() => {});
       C.api.listCasos?.(null).then((l) => badge(view, '#casos-n', l.filter((c) => c.estado === 'pendiente').length, alive)).catch(() => {});
@@ -324,11 +336,13 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
   // compatibilidad con enlaces antiguos (avisos de documentos)
   if (parts[0] === 'gestiones') return viewGestiones(view, mine[0] || 'club', false);
   if (parts[0] === 'docs') return viewDocs(view, alive, mine[0] || 'club', parts[1] || null, false);
-  if (parts[0] === 'zona' && parts[1] === 'personal' && staff) return zonePersonal(view);
+  if (parts[0] === 'zona' && parts[1] === 'personal' && staff && parts[2] !== 'docs') return zonePersonal(view);
   if (parts[0] === 'zona' && COLECTIVOS.includes(parts[1]) && (staff || C.hasRole(parts[1]) || (parts[1] === 'ctgn' && C.isCTGNMgr()))) {
     // v19: en el CTGN gestionan la documentación los técnicos/as CTGN
-    const col = parts[1]; const adm = col === 'ctgn' ? C.isCTGNMgr() : staff;
-    if (col === 'ctgn' && staff && !C.isCTGNMgr() && !C.hasRole('ctgn')) { view.innerHTML = `<div class="card notice">${C.t('notFound')}</div>`; return; }
+    // v20: el personal GIF y el administrador/a también gestionan la documentación del CTGN (solo documentos, nunca datos de salud)
+    const col = parts[1]; const adm = col === 'ctgn' ? (C.isCTGNMgr() || staff) : staff;
+    if (col === 'ctgn' && staff && !C.isCTGNMgr() && !C.hasRole('ctgn') && parts[2] !== 'docs') { location.replace(hIntranet('zona/ctgn/docs')); return; }
+    if (col === 'tecnicoCTGN' && parts[2] !== 'docs') { location.replace(hIntranet('zona/tecnicoCTGN/docs')); return; }
     if (parts[2] === 'docs') return viewDocs(view, alive, col, parts[3] || null, adm);
     if (parts[2] === 'gestiones') return viewGestiones(view, col, adm);
     // v14: la zona CTGN es la propia sección CTGN (allí están Gestiones y Documentación)
@@ -345,18 +359,19 @@ function zoneHome(view, col, admin) {
     ${card(hIntranet(`zona/${col}/docs`), '📚', tt('docs'), tt('docsSub'))}
   </div>`;
 }
-const gestSub = (col) => (col === 'club' || col === 'tecnico' ? tt('casos') + ' · ' + tt('cesiones') : LIQ_ROLES.includes(col) ? tt('gestionesSub') : tt('gestionesSubX'));
+const gestSub = (col) => (col === 'club' || col === 'tecnico' || col === 'externo' ? tt('casos') + ' · ' + tt('cesiones') : LIQ_ROLES.includes(col) ? tt('gestionesSub') : tt('gestionesSubX'));
 function zonePersonal(view) {
   view.innerHTML = back(hIntranet('')) + `<h1>🏛️ ${tt('personalZone')}</h1><div class="mi-list">
     ${card(hLiq('nueva'), '🧾', tt('liqNew'), tt('liqNewSub'))}
-    ${card(hLiq('entregadas'), '📂', tt('myLiqs'), tt('liqDoneSub'))}</div>`;
+    ${card(hLiq('entregadas'), '📂', tt('myLiqs'), tt('liqDoneSub'))}
+    ${card(hIntranet('zona/personal/docs'), '📚', tt('docs'), tt('docsSub'))}</div>`;   // v20
 }
-const zoneIcon = (r) => ({ club: '🏢', tecnico: '🧑‍🏫', directivo: '👔', ctgn: '🏅', juez: '⚖️', personal: '🏛️' }[r] || '👥');
+const zoneIcon = (r) => ({ club: '🏢', externo: '🤝', tecnico: '🧑‍🏫', directivo: '👔', ctgn: '🏅', tecnicoCTGN: '🏋️', juez: '⚖️', personal: '🏛️', asamblea: '🗳️' }[r] || '👥');
 
 function viewGestiones(view, col, admin) {
   const L = C.S.lang;
   const base = hIntranet('zona/' + col);
-  const clubish = col === 'club' || col === 'tecnico';
+  const clubish = col === 'club' || col === 'tecnico' || col === 'externo';   // v20: + entidad externa
   view.innerHTML = back(base) + `<h1>🗂️ ${tt('gestiones')}${admin ? ' · ' + esc(C.ROLE_LABELS[col][L]) : ''}</h1><div class="mi-list">
     ${LIQ_ROLES.includes(col) ? card(admin ? hLiq('') : hLiq(''), '🧾', tt('liqs'), tt('liqsSub')) : ''}
     ${card(C.href('casos', L, admin ? 'federacion/' + col : ''), '🗂️', L === 'es' ? 'Solicitudes a la federación' : 'Eskaerak federazioari', L === 'es' ? 'Conversación con la federación, por motivos' : 'Elkarrizketa federazioarekin, arrazoien arabera')}
@@ -369,14 +384,22 @@ const SEASONS = () => { const cur = temporadaDe(); const y0 = 2026; const y = Nu
 async function viewDocs(view, alive, col, folderId, admin) {
   const st = (C.S.docs ||= { temporada: temporadaDe() });
   const base = `zona/${col}/docs`;   // v16: también sin ser administración (antes 'docs' y se perdía el colectivo con varios roles)
-  const up = hIntranet('zona/' + col);
+  const up = col === 'asamblea' ? (C.hasRole('club') ? hIntranet('zona/club/docs') : C.isStaff() ? hIntranet('') : hIntranet('presidencia'))
+    : (col === 'ctgn' || col === 'tecnicoCTGN') && !C.isStaff() ? C.href('ctgn', C.S.lang) : col === 'tecnicoCTGN' || (col === 'ctgn' && C.isStaff() && !C.isCTGNMgr()) ? hIntranet('') : hIntranet('zona/' + col);
   // v16: apartado con lo que envía la presidencia (Asamblea General / Junta Directiva / Presidencia)
-  if (folderId === '_pres') return presDocs(view, alive, col, hIntranet(base));
+  // v20: sin apartado de la presidencia en el CTGN, técnicos/as CTGN y entidades externas
+  const conPres = !SIN_PRES.includes(col);
+  if (folderId === '_pres') { if (!conPres) { location.hash = hIntranet(base); return; } return presDocs(view, alive, col, hIntranet(base)); }
   view.innerHTML = `<p class="muted">${C.t('loading')}</p>`;
   let carpetas = []; let docs = [];
   try {
     [carpetas, docs] = await Promise.all([C.api.listCarpetas(st.temporada, col), C.api.listDocumentos(st.temporada, col)]);
     // Primera vez: carpetas iniciales del equipo arbitral
+    // v20: carpetas iniciales de la Asamblea General
+    if (admin && col === 'asamblea' && st.temporada === temporadaDe() && !carpetas.length) {
+      let o = 0; for (const [eu, esN] of SEED_ASAM) await C.api.addCarpeta({ temporada: st.temporada, colectivo: 'asamblea', nombre_eu: eu, nombre_es: esN, orden: ++o });
+      carpetas = await C.api.listCarpetas(st.temporada, col);
+    }
     if (admin && col === 'juez' && st.temporada === temporadaDe()) {
       if (await seedJuez(st.temporada, carpetas, docs)) [carpetas, docs] = await Promise.all([C.api.listCarpetas(st.temporada, col), C.api.listDocumentos(st.temporada, col)]);
     }
@@ -390,16 +413,33 @@ async function viewDocs(view, alive, col, folderId, admin) {
   const bindSeason = () => bindSeasonBar(view, stS, () => { st.temporada = `${stS.temp.slice(0, 4)}-${Number(stS.temp.slice(0, 4)) + 1}`; location.hash = hIntranet(base); viewDocs(view, alive, col, null, admin); });
 
   if (!folderId) {
-    view.innerHTML = back(up) + `<h1>📚 ${tt('docs')}${admin ? ' · ' + esc(C.ROLE_LABELS[col][C.S.lang]) : ''}</h1>${seasonSel}
-      <div class="mi-list">${card(hIntranet(`${base}/_pres`), '🏛️', apartadoPres(col), C.S.lang === 'es' ? 'Comunicaciones de la presidencia, por fecha' : 'Lehendakaritzaren komunikazioak, dataren arabera')}</div>
+    view.innerHTML = back(up) + `<h1>${col === 'asamblea' ? '🗳️ ' + (C.S.lang === 'es' ? 'Asamblea General' : 'Batzar Nagusia') : `📚 ${tt('docs')}${admin || col === 'tecnicoCTGN' ? ' · ' + esc(C.ROLE_LABELS[col][C.S.lang]) : ''}`}</h1>${seasonSel}
+      ${conPres ? `<div class="mi-list">${card(hIntranet(`${base}/_pres`), col === 'asamblea' ? '📨' : '🏛️', apartadoPres(col), col === 'asamblea' ? (C.S.lang === 'es' ? 'Convocatorias y comunicaciones a la Asamblea, por fecha' : 'Batzarrerako deialdiak eta komunikazioak, dataren arabera') : (C.S.lang === 'es' ? 'Comunicaciones de la presidencia, por fecha' : 'Lehendakaritzaren komunikazioak, dataren arabera'))}
+        ${col === 'club' ? card(hIntranet('zona/asamblea/docs'), '🗳️', C.S.lang === 'es' ? 'Asamblea General' : 'Batzar Nagusia', C.S.lang === 'es' ? 'Convocatorias, actas, cuentas, presupuestos, memorias, elecciones' : 'Deialdiak, aktak, kontuak, aurrekontuak, memoriak, hauteskundeak') : ''}</div>` : ''}
       <div class="mi-list">${carpetas.length ? carpetas.map((f) => {
         const n = docs.filter((d) => d.carpeta === f.id).length;
         return `<div class="folder-row ${f.oculto ? 'oculto' : ''}">${card(hIntranet(`${base}/${f.id}`), f.designaciones ? '📋' : '📘', fname(f) + (f.oculto ? (C.S.lang === 'es' ? ' (oculta)' : ' (ezkutuan)') : ''), `${n} ${C.S.lang === 'es' ? 'documento(s)' : 'dokumentu'}`)}
           ${admin ? `<span class="folder-tools"><button class="icon-btn" data-f-del="${esc(f.id)}" title="${tt('delFolder')}">🗑️</button></span>` : ''}</div>`;
       }).join('') : `<p class="muted">${tt('noFolders')}</p>`}</div>
-      ${admin ? `<button class="btn secondary" id="f-new">⚙️ ${C.S.lang === 'es' ? 'Gestionar carpetas' : 'Karpetak kudeatu'}</button><p class="fine">${C.S.lang === 'es' ? 'Cada 1 de octubre se empieza una temporada nueva.' : 'Urriaren 1ean denboraldi berria hasten da.'}</p>` : ''}`;
+      ${admin ? `<div class="actions"><button class="btn" id="f-add">＋ ${C.S.lang === 'es' ? 'Nueva carpeta' : 'Karpeta berria'}</button><button class="btn" id="d-add0">＋ ${tt('addDoc')}</button></div>
+        <button class="btn secondary" id="f-new">⚙️ ${C.S.lang === 'es' ? 'Gestionar carpetas' : 'Karpetak kudeatu'}</button><p class="fine">${C.S.lang === 'es' ? 'Cada 1 de octubre se empieza una temporada nueva.' : 'Urriaren 1ean denboraldi berria hasten da.'}</p>` : ''}`;
     bindSeason();
     if (admin) {
+      // v20: crear una carpeta a la vista y añadir documentos eligiendo la carpeta (o creándola)
+      view.querySelector('#f-add').onclick = () => {
+        const L0 = C.S.lang === 'es';
+        const mm = modal(`<h3>＋ ${L0 ? 'Nueva carpeta' : 'Karpeta berria'}</h3><form class="form" id="nf"><label>${L0 ? 'Nombre (castellano)' : 'Izena (gaztelaniaz)'}<input name="es" maxlength="80"></label>
+          <label>${L0 ? 'Nombre (euskera)' : 'Izena (euskaraz)'}<input name="eu" maxlength="80"></label><p class="fine">${L0 ? 'Si solo escribes uno, se traduce al otro idioma.' : 'Bat bakarrik idazten baduzu, beste hizkuntzara itzultzen da.'}</p>
+          <div class="actions"><button class="btn">${L0 ? 'Crear' : 'Sortu'}</button><button type="button" class="btn secondary" data-close>${tt('cancel')}</button></div></form>`);
+        const nf = mm.querySelector('#nf'); nf.es.focus();
+        nf.onsubmit = async (e) => { e.preventDefault(); const d = { nombre_es: nf.es.value.trim(), nombre_eu: nf.eu.value.trim() };
+          if (!d.nombre_es && !d.nombre_eu) return C.toast(L0 ? 'Escribe el nombre.' : 'Idatzi izena.', 'error');
+          nf.querySelector('.btn').disabled = true;
+          try { await traducirPares(C.api, d, [['nombre_eu', 'nombre_es']]); } catch { d.nombre_es ||= d.nombre_eu; d.nombre_eu ||= d.nombre_es; }
+          try { const id = await C.api.addCarpeta({ temporada: st.temporada, colectivo: col, ...d, orden: carpetas.length + 1 }); mm.remove(); location.hash = hIntranet(`${base}/${id}`); }
+          catch (err) { C.toast(C.errMsg(err), 'error'); nf.querySelector('.btn').disabled = false; } };
+      };
+      view.querySelector('#d-add0').onclick = () => docDialog(null, col, st.temporada, (fid) => { location.hash = hIntranet(`${base}/${fid}`); }, carpetas);
       // v17: el mismo editor de listas que motivos, bloques y ejercicios
       view.querySelector('#f-new').onclick = () => {
         const L0 = C.S.lang === 'es';
@@ -448,10 +488,13 @@ async function viewDocs(view, alive, col, folderId, admin) {
   view.querySelectorAll('[data-doc]').forEach((el) => { el.onclick = (e) => { if (e.target.closest('[data-d-del]')) return; const d = mine.find((x) => x.id === el.dataset.doc);
     if (d.url) window.open(d.url, '_blank', 'noopener'); else C.openPdf(d.driveId, d.nombre); }; });
   if (admin) {
-    view.querySelector('#d-add').onclick = () => docDialog(f, col, st.temporada, () => viewDocs(view, alive, col, folderId, admin));
+    view.querySelector('#d-add').onclick = () => docDialog(f, col, st.temporada, (fid) => { if (fid !== folderId) location.hash = hIntranet(`${base}/${fid}`); else viewDocs(view, alive, col, folderId, admin); }, carpetas);
     view.querySelectorAll('[data-d-del]').forEach((b) => { b.onclick = async () => { if (!(await confirmSheet({ titulo: C.S.lang === 'es' ? 'Borrar el documento' : 'Dokumentua ezabatu', borra: [C.S.lang === 'es' ? 'El documento de esta carpeta' : 'Karpeta honetako dokumentua'], conserva: [C.S.lang === 'es' ? 'El archivo en Google Drive' : 'Fitxategia Google Driven'] }))) return; await C.api.deleteDocumento(b.dataset.dDel); viewDocs(view, alive, col, folderId, admin); }; });
   }
 }
+const SIN_PRES = ['ctgn', 'tecnicoCTGN', 'externo'];
+const SEED_ASAM = [['Aktak', 'Actas'], ['Kontuak', 'Cuentas'], ['Aurrekontuak', 'Presupuestos'], ['Memoriak', 'Memorias'],
+  ['Ohiko deialdiak', 'Convocatorias ordinarias'], ['Ezohiko deialdiak', 'Convocatorias extraordinarias'], ['Hauteskundeak', 'Elecciones']];
 // v12: carpetas y documentos iniciales del equipo arbitral (normativas de natación y waterpolo)
 const SEED_DOCS = [
   ['nat', 1, 'Igeriketako araudia', 'Reglamento de natación', 'RFEN (2026/03)', '1FBov3pu12i-UiQwsaFtcXqFLGJoitXdd'],
@@ -493,7 +536,7 @@ const docName = (d) => (C.S.lang === 'es' ? d.nombre_es || d.nombre : d.nombre_e
 
 function modal(html) {
   const m = document.createElement('div'); m.className = 'sheet-modal'; m.innerHTML = `<div class="sheet">${html}</div>`;
-  document.body.appendChild(m); m.addEventListener('click', (e) => { if (e.target === m) m.remove(); });
+  document.body.appendChild(m); m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
   return m;
 }
 function folderDialog(f, save) {
@@ -516,9 +559,17 @@ function folderDialog(f, save) {
 }
 const driveIdOf = (u) => { const m = String(u || '').match(/\/d\/([\w-]{20,})|[?&]id=([\w-]{20,})|^([\w-]{25,})$/); return m ? m[1] || m[2] || m[3] : null; };
 
-async function docDialog(f, col, temporada, done) {
-  let src = 'drive'; let comps = [];
-  if (f.designaciones) {
+// v20: «Añadir documento»: explorador del Drive de info@gif.eus (marcar uno o varios archivos), enlace o archivo del ordenador,
+//      y «Añadir a: [carpeta ▾]» con «+ Nueva carpeta» para crearla en el mismo paso.
+const NUEVA = '__nueva';
+async function docDialog(f, col, temporada, done, carpetas = []) {
+  const L0 = C.S.lang === 'es';
+  let src = 'explorer'; let comps = [];
+  const sel = new Map();   // id → { name, mime }
+  const folders = carpetas.length ? carpetas : (f ? [f] : []);
+  const fold = () => { const v = m.querySelector('[name=dest]').value; return v === NUEVA ? null : folders.find((x) => x.id === v); };
+  const needComps = folders.some((x) => x.designaciones);
+  if (needComps) {
     try {
       const idx = await C.api.getCalendarIndex();
       const cal = idx?.actual ? await C.api.getCalendar(idx.actual) : null;
@@ -527,62 +578,106 @@ async function docDialog(f, col, temporada, done) {
     } catch (e) { console.warn(e); }
   }
   const compName = (c) => (C.S.lang === 'es' ? (c.nombre_es || C.nombreEs(c.nombre)) : String(c.nombre).split('\n')[0]);
-  const m = modal(`<h3>＋ ${tt('addDoc')} · ${esc(fname(f))}</h3><form class="form" id="dd">
-    <div class="chips"><button type="button" class="chip on" data-src="drive">📁 ${tt('fromDrive')}</button><button type="button" class="chip" data-src="pc">💻 ${tt('fromPc')}</button></div>
-    <label id="d-link">${tt('driveLink')}<input name="link" placeholder="${tt('driveLinkPh')}"></label>
+  const m = modal(`<h3>＋ ${tt('addDoc')}</h3><form class="form" id="dd">
+    <label>${L0 ? 'Añadir a' : 'Hona gehitu'}<select name="dest">${folders.map((x) => `<option value="${esc(x.id)}" ${f && x.id === f.id ? 'selected' : ''}>${esc(fname(x))}</option>`).join('')}<option value="${NUEVA}" ${!folders.length ? 'selected' : ''}>＋ ${L0 ? 'Nueva carpeta…' : 'Karpeta berria…'}</option></select></label>
+    <div id="d-newf" hidden class="two"><label>${L0 ? 'Nombre (castellano)' : 'Izena (gaztelaniaz)'}<input name="nf_es" maxlength="80"></label><label>${L0 ? 'Nombre (euskera)' : 'Izena (euskaraz)'}<input name="nf_eu" maxlength="80"></label></div>
+    <div class="chips"><button type="button" class="chip on" data-src="explorer">📁 ${L0 ? 'Desde Google Drive' : 'Google Drivetik'}</button><button type="button" class="chip" data-src="drive">🔗 ${L0 ? 'Pegar enlace' : 'Esteka itsatsi'}</button><button type="button" class="chip" data-src="pc">💻 ${tt('fromPc')}</button></div>
+    <div id="d-exp" class="drv"><div class="drv-path" id="dx-path"></div>
+      <div class="drv-q"><input type="search" id="dx-q" placeholder="🔍 ${L0 ? 'Buscar en el Drive…' : 'Drivean bilatu…'}"></div>
+      <div class="drv-list" id="dx-list"><p class="muted">${C.t('loading')}</p></div>
+      <p class="fine" id="dx-n"></p></div>
+    <label id="d-link" hidden>${tt('driveLink')}<input name="link" placeholder="${tt('driveLinkPh')}"></label>
     <label id="d-file" hidden>${tt('file')}<input name="file" type="file"></label>
-    <p class="fine" id="d-note">${tt('driveNote')}</p>
-    <label>${tt('docName')}<input name="nombre" maxlength="140" required></label>
-    ${f.designaciones ? `<label>${tt('disc')}<select name="disc">${DISC.map((d) => `<option value="${d}">${tt(d)}</option>`).join('')}</select></label><div id="d-cs"></div>` : ''}
-    ${f.porDisciplina ? `<label>${tt('normDisc')}<select name="ndisc">${DISC.map((d) => `<option value="${d}">${tt(d)}</option>`).join('')}</select></label>` : ''}
+    <p class="fine" id="d-note">${L0 ? 'Solo se publica lo que marcas; el documento sigue en el Drive de la federación.' : 'Markatzen duzuna bakarrik argitaratzen da; dokumentua federazioaren Driven geratzen da.'}</p>
+    <label id="d-name" hidden>${tt('docName')}<input name="nombre" maxlength="140"></label>
+    <div id="d-desig" hidden><label>${tt('disc')}<select name="disc">${DISC.map((d) => `<option value="${d}">${tt(d)}</option>`).join('')}</select></label><div id="d-cs"></div></div>
+    <label id="d-ndisc" hidden>${tt('normDisc')}<select name="ndisc">${DISC.map((d) => `<option value="${d}">${tt(d)}</option>`).join('')}</select></label>
     <label class="check"><input type="checkbox" name="avisar" checked> ${tt('notify')}</label>
-    <div class="actions"><button class="btn">${tt('publish')}</button><button type="button" class="btn secondary" data-x>${tt('cancel')}</button></div></form>`);
+    <div class="actions"><button class="btn" id="dd-ok">${tt('publish')}</button><button type="button" class="btn secondary" data-x>${tt('cancel')}</button></div></form>`);
   const form = m.querySelector('#dd');
   m.querySelector('[data-x]').onclick = () => m.remove();
-  m.querySelectorAll('[data-src]').forEach((b) => { b.onclick = () => {
-    src = b.dataset.src; m.querySelectorAll('[data-src]').forEach((x) => x.classList.toggle('on', x === b));
-    m.querySelector('#d-link').hidden = src !== 'drive'; m.querySelector('#d-file').hidden = src !== 'pc';
-    m.querySelector('#d-note').textContent = src === 'drive' ? tt('driveNote') : tt('pcNote');
-  }; });
-  form.file.onchange = () => { if (!form.nombre.value && form.file.files[0]) form.nombre.value = form.file.files[0].name.replace(/\.\w+$/, ''); };
+  const okBtn = m.querySelector('#dd-ok');
+  const refreshBtn = () => { okBtn.textContent = src === 'explorer' ? (sel.size ? (L0 ? `Añadir ${sel.size} archivo(s)` : `${sel.size} fitxategi gehitu`) : tt('publish')) : tt('publish');
+    m.querySelector('#dx-n').textContent = sel.size ? (L0 ? `${sel.size} marcado(s): ` : `${sel.size} markatuta: `) + [...sel.values()].map((x) => x.name).join(' · ') : ''; };
   const drawCS = () => {
     const box = m.querySelector('#d-cs'); if (!box) return;
     if (form.disc.value === 'nat' && comps.length) {
       box.innerHTML = `<label>${tt('compNat')}<select name="comp">${comps.map((c, i) => `<option value="${i}">${dayFmt(c.inicio)} · ${esc(compName(c))}</option>`).join('')}</select></label>
         <label>${tt('sede')}<select name="sede"></select></label>`;
-      const fill = () => { const c = comps[form.comp.value]; const s = (c.sedes || []).map((x) => x.lugar).filter(Boolean); form.sede.innerHTML = (s.length ? s : ['—']).map((x) => `<option>${esc(x)}</option>`).join('');
-        if (!form.nombre.value || form.nombre.dataset.auto) { form.nombre.value = (C.S.lang === 'es' ? 'Designación ' : 'Izendapena ') + compName(c); form.nombre.dataset.auto = '1'; } };
+      const fill = () => { const c = comps[form.comp.value]; const sd = (c.sedes || []).map((x) => x.lugar).filter(Boolean); form.sede.innerHTML = (sd.length ? sd : ['—']).map((x) => `<option>${esc(x)}</option>`).join('');
+        if (src !== 'explorer' && (!form.nombre.value || form.nombre.dataset.auto)) { form.nombre.value = (L0 ? 'Designación ' : 'Izendapena ') + compName(c); form.nombre.dataset.auto = '1'; } };
       form.comp.onchange = fill; fill();
-    } else {
-      box.innerHTML = `<label>${tt('comp')}<input name="compT" maxlength="140" required></label><label>${tt('sede')}<input name="sedeT" maxlength="80" required></label><p class="fine">${tt('manualComp')}</p>`;
-    }
+    } else box.innerHTML = `<label>${tt('comp')}<input name="compT" maxlength="140"></label><label>${tt('sede')}<input name="sedeT" maxlength="80"></label><p class="fine">${tt('manualComp')}</p>`;
   };
-  if (f.designaciones) { form.disc.onchange = drawCS; drawCS(); }
+  const destUpd = () => { const fo = fold(); m.querySelector('#d-newf').hidden = !!fo || !form.dest.value || form.dest.value !== NUEVA;
+    m.querySelector('#d-desig').hidden = !fo?.designaciones; m.querySelector('#d-ndisc').hidden = !fo?.porDisciplina; if (fo?.designaciones) drawCS(); };
+  form.dest.onchange = destUpd; destUpd();
+  form.disc.onchange = drawCS;
+  m.querySelectorAll('[data-src]').forEach((b) => { b.onclick = () => {
+    src = b.dataset.src; m.querySelectorAll('[data-src]').forEach((x) => x.classList.toggle('on', x === b));
+    m.querySelector('#d-exp').hidden = src !== 'explorer'; m.querySelector('#d-link').hidden = src !== 'drive'; m.querySelector('#d-file').hidden = src !== 'pc';
+    m.querySelector('#d-name').hidden = src === 'explorer';
+    m.querySelector('#d-note').textContent = src === 'pc' ? tt('pcNote') : src === 'drive' ? tt('driveNote') : (L0 ? 'Solo se publica lo que marcas; el documento sigue en el Drive de la federación.' : 'Markatzen duzuna bakarrik argitaratzen da; dokumentua federazioaren Driven geratzen da.');
+    refreshBtn(); }; });
+  form.file.onchange = () => { if (!form.nombre.value && form.file.files[0]) form.nombre.value = form.file.files[0].name.replace(/\.\w+$/, ''); };
   form.nombre.oninput = () => { delete form.nombre.dataset.auto; };
+  // ---- explorador ----
+  const stack = [];   // carpetas abiertas [{id,name}]
+  const list = m.querySelector('#dx-list');
+  const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : n ? Math.max(1, Math.round(n / 1024)) + ' KB' : '');
+  const icon = (x) => (x.drive ? '🗂️' : x.folder ? '📁' : fileIcon(x.mime || ''));
+  const drawPath = (q) => { m.querySelector('#dx-path').innerHTML = `info@gif.eus › ` + (q ? `<b>🔍 ${esc(q)}</b>` : [`<button type="button" data-up="-1">${L0 ? 'Inicio' : 'Hasiera'}</button>`, ...stack.map((x, i) => (i === stack.length - 1 ? `<b>${esc(x.name)}</b>` : `<button type="button" data-up="${i}">${esc(x.name)}</button>`))].join(' › '));
+    m.querySelectorAll('[data-up]').forEach((b) => { b.onclick = () => { stack.length = +b.dataset.up + 1; abrir(); }; }); };
+  const pinta = (items, q) => {
+    drawPath(q);
+    list.innerHTML = items.length ? items.map((x) => x.folder ? `<button type="button" class="fi" data-open="${esc(x.id)}" data-n="${esc(x.name)}"><span class="fic">${icon(x)}</span><span class="fn">${esc(x.name)}${x.drive ? `<small>${L0 ? 'Unidad compartida' : 'Unitate partekatua'}</small>` : ''}</span><span class="mi-go">›</span></button>`
+      : `<label class="fi ${sel.has(x.id) ? 'sel' : ''}"><span class="fic">${icon(x)}</span><span class="fn">${esc(x.name)}<small>${kb(x.size)}${x.mod ? ' · ' + C.fmtDate(x.mod) : ''}</small></span><input type="checkbox" data-pick="${esc(x.id)}" ${sel.has(x.id) ? 'checked' : ''}></label>`).join('')
+      : `<p class="muted">${L0 ? 'Carpeta vacía.' : 'Karpeta hutsik.'}</p>`;
+    list.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => { m.querySelector('#dx-q').value = ''; stack.push({ id: b.dataset.open, name: b.dataset.n }); abrir(); }; });
+    list.querySelectorAll('[data-pick]').forEach((cb) => { cb.onchange = () => { const x = items.find((y) => y.id === cb.dataset.pick);
+      if (cb.checked) sel.set(x.id, { name: x.name, mime: x.mime }); else sel.delete(x.id); cb.closest('.fi').classList.toggle('sel', cb.checked); refreshBtn(); }; });
+  };
+  let tok = 0;
+  const abrir = async (q = '') => { const my = ++tok; list.innerHTML = `<p class="muted">${C.t('loading')}</p>`;
+    try { const r = await C.api.callScript('drive', q ? { q } : { folderId: stack.length ? stack[stack.length - 1].id : '' }); if (my !== tok) return; pinta(r.items || [], q); }
+    catch (e) { if (my === tok) list.innerHTML = `<p class="alert-line">${esc(/acción|Unknown|desconocid/i.test(e.message || '') ? (L0 ? 'El Apps Script todavía no tiene el explorador: instala la versión 20 (y haz «Nueva versión»).' : 'Apps Script-ak oraindik ez du arakatzailea: instalatu 20. bertsioa.') : (e.message || String(e)))}</p>`; } };
+  let qT = 0; m.querySelector('#dx-q').oninput = (e) => { clearTimeout(qT); const v = e.target.value.trim(); qT = setTimeout(() => (v.length >= 2 ? abrir(v) : abrir()), 400); };
+  abrir(); refreshBtn();
   form.onsubmit = async (e) => {
     e.preventDefault();
-    const btn = form.querySelector('.btn'); btn.disabled = true; btn.textContent = tt('uploading');
+    okBtn.disabled = true; okBtn.textContent = tt('uploading');
     try {
-      const nombre = form.nombre.value.trim(); if (!nombre) throw new Error(tt('needName'));
-      let driveId; let mime = 'application/pdf';
-      if (src === 'drive') {
-        driveId = driveIdOf(form.link.value); if (!driveId) throw new Error(tt('badLink'));
-        await C.api.callScript('compartir', { fileId: driveId });
-      } else {
-        const file = form.file.files[0]; if (!file) throw new Error(tt('needFile'));
-        const r = await upload(file, { tipo: 'doc', colectivo: col, temporada, carpeta: f.nombre_es || f.nombre_eu });
-        driveId = r.id; mime = r.mime;
+      // carpeta de destino (nueva si hace falta)
+      let fo = fold();
+      if (!fo) {
+        let nEs = form.nf_es.value.trim(); let nEu = form.nf_eu.value.trim(); if (!nEs && !nEu) throw new Error(L0 ? 'Escribe el nombre de la carpeta nueva.' : 'Idatzi karpeta berriaren izena.');
+        nEs ||= nEu; nEu ||= nEs;
+        const id = await C.api.addCarpeta({ temporada, colectivo: col, nombre_eu: nEu, nombre_es: nEs, orden: folders.length + 1 });
+        fo = { id, nombre_eu: nEu, nombre_es: nEs };
       }
-      const d = { temporada, colectivo: col, carpeta: f.id, nombre, driveId, mime, notificado: !form.avisar.checked };
-      if (f.porDisciplina) d.disc = form.ndisc.value;
-      if (f.designaciones) {
+      const base = { temporada, colectivo: col, carpeta: fo.id, notificado: !form.avisar.checked };
+      if (fo.porDisciplina) base.disc = form.ndisc.value;
+      if (fo.designaciones) {
         const disc = form.disc.value;
-        if (disc === 'nat' && comps.length) { const c = comps[form.comp.value]; d.designacion = { disc, comp: compName(c), compId: c.id, fecha: c.inicio, sede: form.sede.value }; }
-        else d.designacion = { disc, comp: form.compT.value.trim(), sede: form.sedeT.value.trim(), fecha: '' };
+        if (disc === 'nat' && comps.length) { const c = comps[form.comp.value]; base.designacion = { disc, comp: compName(c), compId: c.id, fecha: c.inicio, sede: form.sede.value }; }
+        else { const comp = form.compT.value.trim(); const sede = form.sedeT.value.trim(); if (!comp || !sede) throw new Error(L0 ? 'Escribe la competición y la sede.' : 'Idatzi txapelketa eta egoitza.'); base.designacion = { disc, comp, sede, fecha: '' }; }
       }
-      await C.api.addDocumento(d);
-      m.remove(); C.toast(tt('published'), 'ok'); done();
-    } catch (err) { C.toast(err.message && !err.code ? err.message : C.errMsg(err), 'error'); btn.disabled = false; btn.textContent = tt('publish'); }
+      if (src === 'explorer') {
+        if (!sel.size) throw new Error(L0 ? 'Marca al menos un archivo.' : 'Markatu fitxategi bat gutxienez.');
+        for (const [driveId, x] of sel) {
+          await C.api.callScript('compartir', { fileId: driveId });
+          await C.api.addDocumento({ ...base, nombre: x.name.replace(/\.[a-z0-9]{2,5}$/i, ''), driveId, mime: x.mime || 'application/pdf' });
+        }
+      } else {
+        const nombre = form.nombre.value.trim(); if (!nombre) throw new Error(tt('needName'));
+        let driveId; let mime = 'application/pdf';
+        if (src === 'drive') { driveId = driveIdOf(form.link.value); if (!driveId) throw new Error(tt('badLink')); await C.api.callScript('compartir', { fileId: driveId }); }
+        else { const file = form.file.files[0]; if (!file) throw new Error(tt('needFile'));
+          const r = await upload(file, { tipo: 'doc', colectivo: col, temporada, carpeta: fo.nombre_es || fo.nombre_eu }); driveId = r.id; mime = r.mime; }
+        await C.api.addDocumento({ ...base, nombre, driveId, mime });
+      }
+      m.remove(); C.toast(tt('published'), 'ok'); done(fo.id);
+    } catch (err) { C.toast(err.message && !err.code ? err.message : C.errMsg(err), 'error'); okBtn.disabled = false; refreshBtn(); }
   };
 }
 
