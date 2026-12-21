@@ -340,3 +340,12 @@ Auditoría de seguridad (3 fases). Cambios:
 - Reglas: mensajes de las solicitudes (casos) solo se añaden, no se reescriben; la firma del cesionario solo puede ser PNG.
 - sw gif-app-v20.1; ?v=20.1. doGet versión 20.1.
 - Pendiente: minimizar datos de pago (DNI/IBAN) visibles para el personal, App Check, CSP/SRI y actualizar el SDK de Firebase.
+
+
+## Versión 21 (21/12/2026)
+- Solicitud de sede (sedes.js): config/sedes (competiciones editables + temporada que ven los clubes), sedesTemporada/{temporada} (plazo abre/cierra con abreTs/cierraTs, propuesta, fase 0-4, ronda, historial), sedesSolicitudes/{temporada}_{clubId}. Pasos: borrador → Junta → Asamblea (comunicación asamblea:true con el informe PDF) → aprobada → resolución (comunicación a club y tecnico con el PDF). Rechazo → borrador (2.ª propuesta).
+- Deportistas promesa (promesas.js): config/promesas (temporada, plazo), promesas/{id} (dep, ent, club, méritos, estado pendiente/solicitada/no + motivo). Excel KirolData con SheetJS 0.18.5 (jsDelivr, xlsx.mjs).
+- Apps Script V21.gs: avisos procesarSedes_ y procesarPromesas_ (correo a info@ sin datos personales de menores; respuesta al club por app + correo).
+- Actualización automática: version.json + APP_VERSION en app.js (al abrir, al volver y cada 30 min; si se está escribiendo, aviso «Actualizar»). Al publicar una versión nueva hay que subir version.json con el número nuevo.
+- Política de privacidad 2026-12-21.1 (se vuelve a pedir la aceptación).
+- sw gif-app-v21; ?v=21; doGet versión 21.

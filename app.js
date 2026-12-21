@@ -17,6 +17,8 @@ import { nombreEs } from './traducir.js';
 import { initV12, rolesOf, mainRole, normRoles, requestFieldsV12, bindRequestFields, readRequestV12, solRoles, requestRowV12, userRowV12,
   homeRoles, roleTileHtml, fillRoleTiles, pushBannerHtml, confirmDeleteUser, isProtected, userChips } from './v12.js';
 import { traducirPares, saveState, confirmSheet } from './ext-common.js';
+import { viewSedes } from './sedes.js';   // v21
+import { viewPromesas } from './promesas.js';   // v21
 import { initExtra, viewCTGN, viewCasos, viewCesiones, viewWaterpolo, viewDirecto, viewDirectosAdmin } from './extra.js';
 
 const store = {
@@ -277,6 +279,8 @@ function renderView() {
     case 'ctgn': return viewCTGN(view, alive, extra);
     case 'casos': return viewCasos(view, alive, extra);
     case 'cesiones': return viewCesiones(view, alive, extra);
+    case 'sedes': return viewSedes(view, alive, extra);   // v21
+    case 'promesas': return viewPromesas(view, alive, extra);   // v21
     case 'wp-calendario': return viewWaterpolo(view, alive, 'cal');
     case 'wp-resultados': return viewWaterpolo(view, alive, 'res');
     case 'nat-resultados': return viewDirecto(view, alive);
@@ -1102,3 +1106,35 @@ start();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
+
+// ---------------------------------------------------------------------
+//  v21 (ítem 78) · La app se actualiza sola al publicar una versión nueva.
+//  Comprueba version.json al abrirse, al volver a la app y cada 30 minutos.
+//  Si la persona está escribiendo (formulario a medias o una ventana abierta),
+//  no recarga: muestra «Hay una versión nueva · Actualizar» para no perder lo escrito.
+// ---------------------------------------------------------------------
+const APP_VERSION = '21';
+let escribiendo = false;
+document.addEventListener('input', (e) => { if (e.target?.closest?.('form, textarea, [contenteditable]') && !e.target.matches?.('[type=search], [data-fq]')) escribiendo = true; }, true);
+window.addEventListener('hashchange', () => { escribiendo = false; });
+function barraVersion() {
+  if (document.querySelector('.update-bar')) return;
+  const b = document.createElement('div'); b.className = 'update-bar'; b.setAttribute('role', 'status');
+  b.innerHTML = `<span>${S.lang === 'es' ? 'Hay una versión nueva de la app' : 'Aplikazioaren bertsio berria dago'}</span><button type="button">${S.lang === 'es' ? 'Actualizar' : 'Eguneratu'}</button>`;
+  b.querySelector('button').onclick = () => location.reload();
+  document.body.appendChild(b);
+}
+async function buscarVersion() {
+  if (DEMO || !navigator.onLine) return;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+    const v = String((await r.json()).v || ''); if (!v || v === APP_VERSION) return;
+    try { const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); } catch {}
+    // Una sola recarga automática por versión y sesión (por si el servidor tarda en servir todos los archivos nuevos)
+    const k = 'gif-upd-' + v; let ya = false; try { ya = sessionStorage.getItem(k) === '1'; sessionStorage.setItem(k, '1'); } catch {}
+    if (ya || escribiendo || document.querySelector('.sheet-modal, .modal-bg, .modal')) barraVersion(); else location.reload();
+  } catch {}
+}
+setTimeout(buscarVersion, 4000);
+setInterval(buscarVersion, 30 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') buscarVersion(); });

@@ -311,6 +311,8 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
         ${card(hRoute('casos', 'federacion'), '🗂️', L === 'es' ? 'Solicitudes' : 'Eskaerak', L === 'es' ? 'De todos los roles, por temporada' : 'Rol guztienak, denboraldika', '<span class="mi-badge" id="casos-n" hidden></span>')}
         ${card(hLiq(''), '🧾', tt('liqsAll'), tt('pendings') + ' / ' + tt('accepteds'), '<span class="mi-badge" id="liq-n" hidden></span>')}
         ${card(hRoute('cesiones', 'federacion'), '📦', tt('cesiones'), tt('pendings') + ' · ' + (L === 'es' ? 'disponibilidad' : 'erabilgarritasuna'), '<span class="mi-badge" id="ces-n" hidden></span>')}
+        ${card(hRoute('sedes', 'federacion'), '🏟️', L === 'es' ? 'Reparto de sedes' : 'Egoitzen banaketa', L === 'es' ? 'Solicitudes de los clubes · Junta · Asamblea · resolución' : 'Kluben eskaerak · Zuzendaritza · Batzarra · ebazpena', '<span class="mi-badge" id="sed-n" hidden></span>')}
+        ${card(hRoute('promesas', 'federacion'), '⭐', L === 'es' ? 'Deportistas promesa' : 'Etorkizunezko kirolariak', L === 'es' ? 'Fichas de los clubes · Excel KirolData' : 'Kluben fitxak · KirolData Excel', '<span class="mi-badge" id="prom-n" hidden></span>')}
         ${card(hRoute('directos'), '⏱️', tt('directos'), tt('directosSub'))}
         ${C.isCTGNMgr() ? card(hRoute('ctgn'), '🏅', tt('ctgnZone'), tt('ctgnZoneSub')) : ''}
       </div><h2>${tt('zones')}</h2><div class="mi-list">
@@ -326,6 +328,7 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
       C.api.listLiqs().then((l) => { const n = l.filter((c) => c.estado === 'pendiente').length; badge(view, '#liq-n', n, alive); }).catch(() => {});
       C.api.listCasos?.(null).then((l) => badge(view, '#casos-n', l.filter((c) => c.estado === 'pendiente').length, alive)).catch(() => {});
       C.api.listCesiones?.(null).then((l) => badge(view, '#ces-n', l.filter((c) => c.estado === 'pendiente').length, alive)).catch(() => {});
+      C.api.colList('promesas', [['estado', '==', 'pendiente']], null, 500).then((l) => badge(view, '#prom-n', l.length, alive)).catch(() => {});   // v21
       return;
     }
     // v15: sin «Intranet»: cada rol entra por su tarjeta del inicio
@@ -359,7 +362,7 @@ function zoneHome(view, col, admin) {
     ${card(hIntranet(`zona/${col}/docs`), '📚', tt('docs'), tt('docsSub'))}
   </div>`;
 }
-const gestSub = (col) => (col === 'club' || col === 'tecnico' || col === 'externo' ? tt('casos') + ' · ' + tt('cesiones') : LIQ_ROLES.includes(col) ? tt('gestionesSub') : tt('gestionesSubX'));
+const gestSub = (col) => (col === 'club' || col === 'tecnico' ? tt('casos') + ' · ' + tt('cesiones') + (C.S.lang === 'es' ? ' · sedes · promesas' : ' · egoitzak · promesak') : col === 'externo' ? tt('casos') + ' · ' + tt('cesiones') : LIQ_ROLES.includes(col) ? tt('gestionesSub') : tt('gestionesSubX'));
 function zonePersonal(view) {
   view.innerHTML = back(hIntranet('')) + `<h1>🏛️ ${tt('personalZone')}</h1><div class="mi-list">
     ${card(hLiq('nueva'), '🧾', tt('liqNew'), tt('liqNewSub'))}
@@ -376,6 +379,8 @@ function viewGestiones(view, col, admin) {
     ${LIQ_ROLES.includes(col) ? card(admin ? hLiq('') : hLiq(''), '🧾', tt('liqs'), tt('liqsSub')) : ''}
     ${card(C.href('casos', L, admin ? 'federacion/' + col : ''), '🗂️', L === 'es' ? 'Solicitudes a la federación' : 'Eskaerak federazioari', L === 'es' ? 'Conversación con la federación, por motivos' : 'Elkarrizketa federazioarekin, arrazoien arabera')}
     ${clubish ? card(C.href('cesiones', L, admin ? 'federacion' : ''), '📦', tt('cesiones'), tt('cesionesSub')) : ''}
+    ${col === 'club' || col === 'tecnico' ? card(C.href('sedes', L, admin ? 'federacion' : ''), '🏟️', L === 'es' ? 'Solicitud de sede' : 'Egoitza eskaera', L === 'es' ? 'Ser sede u organizador de las competiciones' : 'Txapelketen egoitza edo antolatzaile izatea')
+      + card(C.href('promesas', L, admin ? 'federacion' : ''), '⭐', L === 'es' ? 'Deportistas promesa' : 'Etorkizunezko kirolariak', L === 'es' ? 'Fichas para la Diputación Foral (KirolData)' : 'Foru Aldundirako fitxak (KirolData)') : ''}
   </div>`;
 }
 

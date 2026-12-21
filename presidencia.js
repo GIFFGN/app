@@ -79,7 +79,7 @@ export async function presDocs(view, alive, col, backHref) {
       const sel = C.isStaff() ? (await C.api.colList('comunicaciones', [['presidencia', '==', true]], null, 300)).filter((c) => (c.clubIds || []).length) : [];
       const m = new Map(); [...todos, ...mine, ...sel].forEach((c) => m.set(c.id, c)); l = [...m.values()];
     } else l = await q(col);
-    l = l.filter((c) => c.presidencia).sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
+    l = l.filter((c) => c.presidencia || (col === 'asamblea' && c.asamblea)).sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
   } catch (e) { if (alive()) view.innerHTML = back(backHref) + notice(C.errMsg(e) || e.message); return; }
   if (!alive()) return;
   const st = (C.S.presD ||= {});

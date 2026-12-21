@@ -1,6 +1,6 @@
 // Permite instalar la app, abrirla aunque falle la conexión y recibir notificaciones.
 // Siempre intenta descargar la versión más nueva primero (red primero).
-const CACHE = 'gif-app-v20.1';
+const CACHE = 'gif-app-v21';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))

@@ -62,6 +62,8 @@ const TREE = [
   // v12
   { id: 'ctgn', eu: 'gitz', es: 'ctgn', t: { eu: 'GITZ · Gipuzkoako Igeriketa Teknifikazio Zentroa', es: 'CTGN · Centro de Tecnificación Guipuzcoana de Natación' }, hidden: true, access: 'ctgn', sub: true },
   { id: 'casos', eu: 'eskaerak', es: 'solicitudes', t: { eu: 'Eskaerak federazioari', es: 'Solicitudes a la federación' }, hidden: true, sub: true },   // v17: para todas las personas
+  { id: 'sedes', eu: 'egoitza-eskaera', es: 'solicitud-de-sede', t: { eu: 'Egoitza eskaera', es: 'Solicitud de sede' }, hidden: true, access: 'private', sub: true },   // v21
+  { id: 'promesas', eu: 'etorkizunezko-kirolariak', es: 'deportistas-promesa', t: { eu: 'Etorkizunezko kirolariak', es: 'Deportistas promesa' }, hidden: true, access: 'private', sub: true },   // v21
   { id: 'cesiones', eu: 'materialaren-lagapena', es: 'cesion-de-material', t: { eu: 'Materialaren lagapena', es: 'Cesión de material' }, hidden: true, access: 'private', sub: true },
   { id: 'directos', eu: 'zuzenekoak', es: 'directos', t: { eu: 'Zuzeneko emaitzak argitaratu', es: 'Publicar resultados en directo' }, hidden: true, access: 'staff' },
 ];

@@ -298,6 +298,53 @@ service cloud.firestore {
       allow write: if isStaff();
     }
 
+    // ---------- v21 · Solicitud de sede ----------
+    // Una solicitud por club y temporada (id «temporada_clubId»); solo dentro del plazo y con la propuesta en borrador.
+    function sedesT(t) { return get(/databases/$(database)/documents/sedesTemporada/$(t)).data; }
+    function sedesAbierto(t) { return sedesT(t).get('fase', 0) == 0 && request.time.toMillis() >= sedesT(t).abreTs && request.time.toMillis() <= sedesT(t).cierraTs; }
+    match /config/sedes {
+      allow read: if verified();
+      allow write: if isStaff();
+    }
+    match /sedesTemporada/{t} {
+      allow read: if verified();
+      allow write: if isStaff();
+    }
+    match /sedesSolicitudes/{id} {
+      allow read: if isStaff() || (clubish() && resource.data.clubId == myClub());
+      allow create, update: if clubish() && myClub() != '__sin_club__'
+        && request.resource.data.clubId == myClub()
+        && id == request.resource.data.temporada + '_' + myClub()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.comps is map && request.resource.data.comps.size() <= 40
+        && sedesAbierto(request.resource.data.temporada);
+      allow delete: if isStaff() || (clubish() && resource.data.clubId == myClub() && sedesAbierto(resource.data.temporada));
+    }
+
+    // ---------- v21 · Deportistas promesa (datos de menores: solo el club y la federación) ----------
+    function promC() { return get(/databases/$(database)/documents/config/promesas).data; }
+    function promAbierto() { return request.time.toMillis() >= promC().abreTs && request.time.toMillis() <= promC().cierraTs; }
+    match /config/promesas {
+      allow read: if verified();
+      allow write: if isStaff();
+    }
+    match /promesas/{id} {
+      allow read: if isStaff() || (clubish() && resource.data.clubId == myClub());
+      allow create: if clubish() && myClub() != '__sin_club__'
+        && request.resource.data.clubId == myClub() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.estado == 'pendiente' && request.resource.data.temporada == promC().temporada
+        && request.resource.data.meritos is list && request.resource.data.meritos.size() <= 60
+        && promAbierto();
+      allow update: if (clubish() && resource.data.clubId == myClub() && resource.data.estado == 'pendiente'
+            && request.resource.data.clubId == myClub() && request.resource.data.estado == 'pendiente'
+            && request.resource.data.temporada == resource.data.temporada
+            && request.resource.data.meritos is list && request.resource.data.meritos.size() <= 60
+            && promAbierto())
+        || (isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'motivo', 'respondidoPor', 'respondidoEn', 'avisoClub'])
+            && request.resource.data.estado in ['pendiente', 'solicitada', 'no']);
+      allow delete: if isStaff() || (clubish() && resource.data.clubId == myClub() && resource.data.estado == 'pendiente' && promAbierto());
+    }
+
     // ---------- Cesión de material ----------
     // v20: entidades externas (clubId «ext-<uid>») y solicitudes que hace la federación en nombre de una entidad
     function cesMia(d) { return (clubish() && d.clubId == myClub()) || (tieneRol('externo') && d.clubId == 'ext-' + request.auth.uid); }

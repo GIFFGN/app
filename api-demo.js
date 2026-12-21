@@ -30,6 +30,28 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 const files = {}; let fileN = 0; let liqN = 0;
 const cnt = {}; const cols = { ctgnAtletas: [{ id: 'u3', nombre: 'Ane Etxeberria', sexo: 'F', club: 'Zarautz Balea', activo: true }],
   waterpolo: [], directos: [] };
+// v21: datos inventados para probar la solicitud de sede y los deportistas promesa
+{
+  const d0 = new Date(); const iso = (n) => { const d = new Date(d0); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const ts = (n, fin) => new Date(iso(n) + (fin ? 'T23:59:59' : 'T00:00:00')).getTime();
+  const y = d0.getMonth() >= 9 ? d0.getFullYear() : d0.getFullYear() - 1; const T = `${y + 1}-${String(y + 2).slice(2)}`;
+  (cols.config ||= []).push({ id: 'promesas', temporada: String(d0.getFullYear() + 1), abre: iso(-10), cierra: iso(30), abreTs: ts(-10), cierraTs: ts(30, 1) });
+  cols.sedesTemporada = [{ id: T, temporada: T, abre: iso(-5), cierra: iso(40), abreTs: ts(-5), cierraTs: ts(40, 1), fase: 0, prop: {}, historial: [] }];
+  cols.sedesSolicitudes = [
+    { id: `${T}_hernani-ke`, temporada: T, clubId: 'hernani-ke', club: 'Hernani KE', autorNombre: 'Ainhoa Ejemplo', como: 'club', fechaEnvio: Date.now() - 3 * 864e5,
+      comps: { 'neguko-junior-senior': { s: true, o: true, piscina: 'Piscina municipal de ejemplo (Hernani)', calles: 6, obs: '' }, 'open-p50': { s: false, o: true, piscina: '', calles: 0, obs: 'Organizamos aunque la sede sea otra.' } } },
+    { id: `${T}_cd-bidasoa-xxi`, temporada: T, clubId: 'cd-bidasoa-xxi', club: 'CD Bidasoa XXI', autorNombre: 'Iñigo Ejemplo', como: 'tecnico', fechaEnvio: Date.now() - 2 * 864e5,
+      comps: { 'open-p50': { s: true, o: false, piscina: 'Piscina de 50 m de ejemplo', calles: 8, obs: 'Solo sede.' }, udaberri: { s: true, o: true, piscina: 'Polideportivo de ejemplo (Irun)', calles: 6, obs: 'Preferimos el 2.º fin de semana de mayo.' } } },
+  ];
+  const yr = String(d0.getFullYear() + 1); const base = { temporada: yr, clubId: 'zarautz-balea', club: 'Zarautz Balea', autorNombre: 'Ander Ejemplo', como: 'tecnico', enviada: Date.now() - 864e5,
+    ent: { nombre: 'Ander', ap1: 'Ejemplo', ap2: 'Ejemplo', sexo: 'M', movil: '600 000 000', tel: '', email: 'entrenador@ejemplo.eus' }, clubProv: 'Gipuzkoa', clubMuni: 'Zarautz', edad: '', nivel: '', otros: '', obs: '' };
+  cols.promesas = [
+    { ...base, id: 'pr1', modalidad: 'natacion', estado: 'solicitada', motivo: '', dep: { dni: '', tipo: 'alta', ap1: 'Ejemplo', ap2: 'Uno', nombre: 'Nora', sexo: 'F', nac: '2012-03-12', domicilio: '', provincia: 'Gipuzkoa', municipio: 'Zarautz', cp: '', tel: '', movil: '', email: '' },
+      meritos: [{ puesto: '3', prueba: '200 mariposa', cat: 'Infantil', comp: 'Campeonato de ejemplo', fecha: iso(-150), lugar: 'Ciudad de ejemplo' }] },
+    { ...base, id: 'pr2', modalidad: 'natacion', estado: 'no', motivo: 'No cumple el criterio de nivel de su categoría (ejemplo).', dep: { dni: '', tipo: 'renovacion', ap1: 'Ejemplo', ap2: 'Dos', nombre: 'Unai', sexo: 'M', nac: '2011-07-02', domicilio: '', provincia: 'Gipuzkoa', municipio: 'Zarautz', cp: '', tel: '', movil: '', email: '' }, meritos: [] },
+    { ...base, id: 'pr3', modalidad: 'artistica', estado: 'pendiente', motivo: '', dep: { dni: '', tipo: 'alta', ap1: 'Ejemplo', ap2: 'Tres', nombre: 'Maddi', sexo: 'F', nac: '2013-01-20', domicilio: '', provincia: 'Gipuzkoa', municipio: 'Zarautz', cp: '', tel: '', movil: '', email: '' }, meritos: [] },
+  ];
+}
 let liqs = []; let consultas = []; let carpetas = []; let documentos = [];
 const wait = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 // v18: datos inventados del CTGN para probar los informes visuales (modo prueba)
