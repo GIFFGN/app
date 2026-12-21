@@ -43,7 +43,7 @@ const ESCUDO = { 'WP Donostia Txuria': 'club-waterpolo-donostia.webp', 'WP Donos
 const COLOR_EQ = { 'WP Donostia Txuria': '#1b4f8a', 'WP Donostia Urdina': '#0a7fc1', 'C.N. Easwim': '#3cbcb4', Lautada: '#7b4fb3', 'Urgara Txingudi': '#d9534f', 'Urbat IKE': '#e08a1e' };
 const iniciales = (n) => n.replace(/^(WP|C\.N\.)\s*/, '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 function escudo(eq, cls = '') { const f = ESCUDO[eq];
-  return f ? `<span class="wp-esc img ${cls}"><img src="${f}" alt="" loading="lazy"></span>` : `<span class="wp-esc ${cls}" style="background:${COLOR_EQ[eq] || '#5f6b7a'}">${iniciales(eq)}</span>`; }
+  return f ? `<span class="wp-esc img ${cls}"><img src="${f}" alt="" loading="lazy"></span>` : `<span class="wp-esc ${cls}" style="background:${COLOR_EQ[eq] || '#5f6b7a'}">${esc(iniciales(eq))}</span>`; }
 const fechaLarga = (iso) => { const d = new Date(iso + 'T12:00'); return X.C.S.lang === 'es' ? `${d.getDate()} de ${M.es[d.getMonth()]} de ${d.getFullYear()}` : `${d.getFullYear()}ko ${M.eu[d.getMonth()]} ${d.getDate()}`; };
 
 // ---------- Cálculo de un partido a partir del acta ----------

@@ -13,6 +13,8 @@ import { CATALOGO, GRUPOS, byId, clausulas, FED } from './cesion-catalogo.js';
 import { CLUBES, clubKey } from './v12.js';
 // v20: entidades externas (su id de cesión es «ext-<uid>») y solicitudes que hace la federación en nombre de una entidad
 const cesId = () => { const C = X.C; const P = C.S.profile || {}; return (C.hasRole('club') || C.hasRole('tecnico')) && P.clubId ? P.clubId : C.hasRole('externo') ? 'ext-' + C.S.user.uid : ''; };
+// v20.1 (seguridad): solo imágenes en base64; cualquier otra cosa no se mete en la página
+const imgOk = (u) => (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(u || '')) ? u : '');
 const cesZona = () => (X.C.hasRole('club') ? 'club' : X.C.hasRole('tecnico') ? 'tecnico' : 'externo');
 
 const h = (x) => X.C.href('cesiones', X.C.S.lang, x);
@@ -239,7 +241,7 @@ async function preparar(view, alive, id) {
         <label class="check"><input type="checkbox" name="seguro" checked> ${tx('Erantzukizun zibileko asegurua eskatu', 'Exigir seguro de responsabilidad civil')}</label>
         <label>${tx('Kalteak konpontzeko edo ordezteko epea (egunak)', 'Plazo para reparar o reponer daños (días)')}<input name="plazo" type="number" min="1" max="365" value="30"></label></section>
       <section class="card form"><h3>4 · ${tx('Federazioaren sinadura', 'Firma de la federación')}</h3>
-        ${firma?.png ? `<div class="sello-prev"><img src="logo-gif-completo.png" class="sello-bg" alt=""><img src="${firma.png}" class="sello-fg" alt=""></div>
+        ${firma?.png ? `<div class="sello-prev"><img src="logo-gif-completo.png" class="sello-bg" alt=""><img src="${imgOk(firma.png)}" class="sello-fg" alt=""></div>
           <label class="check"><input type="checkbox" name="ok" required> ${tx(`${FED.presidente} presidentearen sinadura eta zigilua jarri eta bidali`, `Aplicar la firma del presidente, ${FED.presidente}, y el sello, y enviar`)}</label>`
           : notice(tx('Oraindik ez dago presidentearen sinadurarik gordeta. ', 'Todavía no hay firma del presidente guardada. ') + `<a href="${h('firma-presidente')}">${tx('Igo hemen', 'Súbela aquí')} ›</a>`)}</section>
       <button class="btn" ${firma?.png ? '' : 'disabled'} id="pp-send">${tx('Sinatu eta bidali erakundeari', 'Firmar y enviar a la entidad')}</button></form>`;
@@ -269,7 +271,7 @@ async function firmaPresidente(view, alive) {
   const firma = await C.api.colGet('config', 'firmaPresidente').catch(() => null);
   if (!alive()) return;
   view.innerHTML = back(h('federacion')) + `<h1>✍️ ${tx('Presidentearen sinadura', 'Firma del presidente')}</h1>
-    <section class="card"><p>${esc(FED.presidente)}</p>${firma?.png ? `<div class="sello-prev"><img src="logo-gif-completo.png" class="sello-bg" alt=""><img src="${firma.png}" class="sello-fg" alt=""></div><p class="fine">${C.fmtDate(firma.actualizado)}</p>` : `<p class="muted">${tx('Ez dago gordeta.', 'No está guardada.')}</p>`}
+    <section class="card"><p>${esc(FED.presidente)}</p>${firma?.png ? `<div class="sello-prev"><img src="logo-gif-completo.png" class="sello-bg" alt=""><img src="${imgOk(firma.png)}" class="sello-fg" alt=""></div><p class="fine">${C.fmtDate(firma.actualizado)}</p>` : `<p class="muted">${tx('Ez dago gordeta.', 'No está guardada.')}</p>`}
       <p class="fine">🔒 ${tx('Sinadura datu-basean gordetzen da, GIFeko langileek eta administratzaileak bakarrik irakur dezakete. Ez dago GitHub-en.', 'La firma se guarda en la base de datos y solo la pueden leer el personal GIF y el administrador/a. No está en GitHub.')}</p>
       ${C.isAdmin() ? `<label class="btn small secondary file-btn">📎 ${tx('Igo sinaduraren PNGa (atze-gardena)', 'Subir el PNG de la firma (fondo transparente)')}<input type="file" id="fp" accept="image/png" hidden></label>` : `<p class="fine">${tx('Administratzaileak bakarrik alda dezake.', 'Solo el administrador/a puede cambiarla.')}</p>`}</section>`;
   view.querySelector('#fp')?.addEventListener('change', async (e) => {
@@ -294,8 +296,8 @@ function showContrato(c) {
     ${clausulas(c).map((k) => `<p><b>${esc(es() ? k[2] : k[0])}.</b> ${esc(es() ? k[3] : k[1])}</p>`).join('')}
     <h4>${tx('I. eranskina · Lagatako materiala', 'Anexo I · Material cedido')}</h4>
     <table class="t">${Object.entries(c.items).map(([k, q]) => `<tr><td>${esc(nm(byId(k)))}</td><td>${q}</td><td>${(c.importes?.[k]?.rep ?? 0).toLocaleString('es-ES')} €</td></tr>`).join('')}</table>
-    <div class="firmas"><div><div class="sello-prev sm"><img src="logo-gif-completo.png" class="sello-bg" alt="">${c.firmaFed?.png ? `<img src="${c.firmaFed.png}" class="sello-fg" alt="">` : ''}</div><b>${tx('Federazioaren izenean', 'Por la federación')}</b><br>${esc(FED.presidente)}</div>
-      <div>${c.rep?.firma ? `<img src="${c.rep.firma}" class="sig-img" alt="">` : '<span class="muted">[…]</span>'}<br><b>${tx('Lagapen-hartzailearen izenean', 'Por el cesionario')}</b><br>${esc(c.rep?.nombre || '')}</div></div>
+    <div class="firmas"><div><div class="sello-prev sm"><img src="logo-gif-completo.png" class="sello-bg" alt="">${imgOk(c.firmaFed?.png) ? `<img src="${imgOk(c.firmaFed.png)}" class="sello-fg" alt="">` : ''}</div><b>${tx('Federazioaren izenean', 'Por la federación')}</b><br>${esc(FED.presidente)}</div>
+      <div>${imgOk(c.rep?.firma) ? `<img src="${imgOk(c.rep.firma)}" class="sig-img" alt="">` : '<span class="muted">[…]</span>'}<br><b>${tx('Lagapen-hartzailearen izenean', 'Por el cesionario')}</b><br>${esc(c.rep?.nombre || '')}</div></div>
     <p class="fine">${tx('Testu osoa euskaraz eta gaztelaniaz dago PDFan.', 'El PDF incluye el texto completo en euskera y castellano.')}</p></div>`);
 }
 function signForm(box, c, done) {

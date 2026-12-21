@@ -9,7 +9,7 @@ import {
   reauthenticateWithCredential, deleteUser,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence,
   doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection,
   getDocs, query, where, orderBy, limit, startAfter, serverTimestamp, arrayUnion, arrayRemove, runTransaction,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
@@ -88,7 +88,12 @@ export default {
     return mapUser(auth.currentUser);
   },
   async resetPassword(email, lang) { auth.languageCode = lang; await sendPasswordResetEmail(auth, email); },
-  async logout() { await signOut(auth); },
+  // v20.1 (seguridad): al salir se borra la copia local de los datos (dispositivos compartidos) y se recarga la app
+  async logout() {
+    await signOut(auth);
+    try { await terminate(db); await clearIndexedDbPersistence(db); } catch (e) { console.warn('Caché local', e); }
+    location.reload();
+  },
 
   // ---------- Perfil y consentimiento ----------
   async getProfile(uid) {

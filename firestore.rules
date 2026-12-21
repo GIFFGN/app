@@ -282,9 +282,15 @@ service cloud.firestore {
         && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 40
         && request.resource.data.mensajes is list && request.resource.data.mensajes.size() == 1;
       // El club o el técnico/a solo añade mensajes, cierra o lee; una solicitud cerrada no se reabre
+      // v20.1 (seguridad): los mensajes solo se AÑADEN (uno cada vez, del lado del club y con su uid); nadie reescribe los anteriores
       allow update: if resource.data.estado != 'cerrada' && (isStaff() || (veCaso(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mensajes', 'ultimo', 'avisoFed', 'estado', 'leidoClub', 'cerradoPor', 'cerradoEn'])
-        && request.resource.data.estado in ['pendiente', 'cerrada']));
+        && request.resource.data.estado in ['pendiente', 'cerrada']
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['mensajes'])
+            || (request.resource.data.mensajes.size() == resource.data.mensajes.size() + 1
+                && request.resource.data.mensajes.hasAll(resource.data.mensajes)
+                && request.resource.data.mensajes[resource.data.mensajes.size()].uid == request.auth.uid
+                && request.resource.data.mensajes[resource.data.mensajes.size()].lado == 'club'))));
     }
     // v16: motivos de las solicitudes (los editan el personal GIF, el presidente/a y el administrador/a)
     match /config/motivosCasos {
@@ -304,7 +310,10 @@ service cloud.firestore {
       // La entidad solo firma el contrato cuando está listo
       allow update: if isStaff() || (cesMia(resource.data)
         && resource.data.estado == 'firma' && request.resource.data.estado == 'firmada'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'rep', 'contratoPdfId', 'avisoFed', 'avisoClub']));
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'rep', 'contratoPdfId', 'avisoFed', 'avisoClub'])
+        // v20.1 (seguridad): la firma solo puede ser una imagen PNG en base64
+        && request.resource.data.rep.firma is string && request.resource.data.rep.firma.size() < 400000
+        && request.resource.data.rep.firma.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$'));
     }
     // Unidades ocupadas (sin datos de la entidad): la ve toda la Intranet; la escribe la federación
     match /cesionOcupacion/{id} {

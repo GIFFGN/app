@@ -754,14 +754,19 @@ function openPdf(id, title) {
 }
 
 /** v11: visor de un archivo privado descargado (PDF, imagen, audio o vídeo) */
+// v20.1 (seguridad): solo se muestran dentro de la app imágenes, vídeo, audio y PDF; el resto (HTML, SVG…) solo se descarga,
+// y nunca con un tipo que el navegador pueda ejecutar dentro de la app.
 function openBlob(blob, title) {
   document.querySelector('.pdf-overlay')?.remove();
-  const url = URL.createObjectURL(blob);
-  const ty = blob.type || '';
-  const inner = ty.startsWith('image/') ? `<div class="blob-view"><img src="${url}" alt=""></div>`
-    : ty.startsWith('video/') ? `<div class="blob-view"><video src="${url}" controls playsinline></video></div>`
-    : ty.startsWith('audio/') ? `<div class="blob-view"><audio src="${url}" controls></audio></div>`
-    : `<iframe src="${url}" title="${esc(title || '')}"></iframe>`;
+  const ty = String(blob.type || '').toLowerCase();
+  const kind = /^image\/(png|jpeg|gif|webp)$/.test(ty) ? 'img' : /^video\//.test(ty) ? 'video' : /^audio\//.test(ty) ? 'audio' : ty === 'application/pdf' ? 'pdf' : '';
+  const safe = kind ? blob : new Blob([blob], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(safe);
+  const inner = kind === 'img' ? `<div class="blob-view"><img src="${url}" alt=""></div>`
+    : kind === 'video' ? `<div class="blob-view"><video src="${url}" controls playsinline></video></div>`
+    : kind === 'audio' ? `<div class="blob-view"><audio src="${url}" controls></audio></div>`
+    : kind === 'pdf' ? `<iframe src="${url}" title="${esc(title || '')}"></iframe>`
+    : `<div class="blob-view"><p class="muted">${S.lang === 'eu' ? 'Fitxategi hau ezin da aplikazioan ikusi: deskargatu.' : 'Este archivo no se puede ver en la app: descárgalo.'}</p></div>`;
   const box = document.createElement('div');
   box.className = 'pdf-overlay';
   box.innerHTML = `<div class="pdf-bar"><strong>${esc(title || '')}</strong>
@@ -879,7 +884,7 @@ function renderAuth() {
     <div class="sep"><span>${t('or')}</span></div>
     <form id="auth-form" class="form">
       <label>${t('email')}<input name="email" type="email" autocomplete="email" required></label>
-      <label>${t('password')}<input name="password" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" minlength="6" required></label>
+      <label>${t('password')}<input name="password" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" minlength="${reg ? 8 : 6}" required></label>
       <button class="btn">${reg ? t('register') : t('login')}</button>
     </form>
     ${reg ? '' : `<button class="link" data-act="forgot">${t('forgot')}</button>`}

@@ -564,7 +564,9 @@ const driveIdOf = (u) => { const m = String(u || '').match(/\/d\/([\w-]{20,})|[?
 const NUEVA = '__nueva';
 async function docDialog(f, col, temporada, done, carpetas = []) {
   const L0 = C.S.lang === 'es';
-  let src = 'explorer'; let comps = [];
+  // v20.1 (seguridad): el explorador del Drive y «pegar enlace» solo para el personal GIF y la administración
+  const conDrive = C.isStaff();
+  let src = conDrive ? 'explorer' : 'pc'; let comps = [];
   const sel = new Map();   // id → { name, mime }
   const folders = carpetas.length ? carpetas : (f ? [f] : []);
   const fold = () => { const v = m.querySelector('[name=dest]').value; return v === NUEVA ? null : folders.find((x) => x.id === v); };
@@ -581,15 +583,15 @@ async function docDialog(f, col, temporada, done, carpetas = []) {
   const m = modal(`<h3>＋ ${tt('addDoc')}</h3><form class="form" id="dd">
     <label>${L0 ? 'Añadir a' : 'Hona gehitu'}<select name="dest">${folders.map((x) => `<option value="${esc(x.id)}" ${f && x.id === f.id ? 'selected' : ''}>${esc(fname(x))}</option>`).join('')}<option value="${NUEVA}" ${!folders.length ? 'selected' : ''}>＋ ${L0 ? 'Nueva carpeta…' : 'Karpeta berria…'}</option></select></label>
     <div id="d-newf" hidden class="two"><label>${L0 ? 'Nombre (castellano)' : 'Izena (gaztelaniaz)'}<input name="nf_es" maxlength="80"></label><label>${L0 ? 'Nombre (euskera)' : 'Izena (euskaraz)'}<input name="nf_eu" maxlength="80"></label></div>
-    <div class="chips"><button type="button" class="chip on" data-src="explorer">📁 ${L0 ? 'Desde Google Drive' : 'Google Drivetik'}</button><button type="button" class="chip" data-src="drive">🔗 ${L0 ? 'Pegar enlace' : 'Esteka itsatsi'}</button><button type="button" class="chip" data-src="pc">💻 ${tt('fromPc')}</button></div>
-    <div id="d-exp" class="drv"><div class="drv-path" id="dx-path"></div>
+    ${conDrive ? `<div class="chips"><button type="button" class="chip on" data-src="explorer">📁 ${L0 ? 'Desde Google Drive' : 'Google Drivetik'}</button><button type="button" class="chip" data-src="drive">🔗 ${L0 ? 'Pegar enlace' : 'Esteka itsatsi'}</button><button type="button" class="chip" data-src="pc">💻 ${tt('fromPc')}</button></div>` : ''}
+    <div id="d-exp" class="drv" ${conDrive ? '' : 'hidden'}><div class="drv-path" id="dx-path"></div>
       <div class="drv-q"><input type="search" id="dx-q" placeholder="🔍 ${L0 ? 'Buscar en el Drive…' : 'Drivean bilatu…'}"></div>
       <div class="drv-list" id="dx-list"><p class="muted">${C.t('loading')}</p></div>
       <p class="fine" id="dx-n"></p></div>
     <label id="d-link" hidden>${tt('driveLink')}<input name="link" placeholder="${tt('driveLinkPh')}"></label>
-    <label id="d-file" hidden>${tt('file')}<input name="file" type="file"></label>
+    <label id="d-file" ${conDrive ? 'hidden' : ''}>${tt('file')}<input name="file" type="file"></label>
     <p class="fine" id="d-note">${L0 ? 'Solo se publica lo que marcas; el documento sigue en el Drive de la federación.' : 'Markatzen duzuna bakarrik argitaratzen da; dokumentua federazioaren Driven geratzen da.'}</p>
-    <label id="d-name" hidden>${tt('docName')}<input name="nombre" maxlength="140"></label>
+    <label id="d-name" ${conDrive ? 'hidden' : ''}>${tt('docName')}<input name="nombre" maxlength="140"></label>
     <div id="d-desig" hidden><label>${tt('disc')}<select name="disc">${DISC.map((d) => `<option value="${d}">${tt(d)}</option>`).join('')}</select></label><div id="d-cs"></div></div>
     <label id="d-ndisc" hidden>${tt('normDisc')}<select name="ndisc">${DISC.map((d) => `<option value="${d}">${tt(d)}</option>`).join('')}</select></label>
     <label class="check"><input type="checkbox" name="avisar" checked> ${tt('notify')}</label>
@@ -642,7 +644,8 @@ async function docDialog(f, col, temporada, done, carpetas = []) {
     try { const r = await C.api.callScript('drive', q ? { q } : { folderId: stack.length ? stack[stack.length - 1].id : '' }); if (my !== tok) return; pinta(r.items || [], q); }
     catch (e) { if (my === tok) list.innerHTML = `<p class="alert-line">${esc(/acción|Unknown|desconocid/i.test(e.message || '') ? (L0 ? 'El Apps Script todavía no tiene el explorador: instala la versión 20 (y haz «Nueva versión»).' : 'Apps Script-ak oraindik ez du arakatzailea: instalatu 20. bertsioa.') : (e.message || String(e)))}</p>`; } };
   let qT = 0; m.querySelector('#dx-q').oninput = (e) => { clearTimeout(qT); const v = e.target.value.trim(); qT = setTimeout(() => (v.length >= 2 ? abrir(v) : abrir()), 400); };
-  abrir(); refreshBtn();
+  if (conDrive) abrir(); else m.querySelector('#d-note').textContent = tt('pcNote');
+  refreshBtn();
   form.onsubmit = async (e) => {
     e.preventDefault();
     okBtn.disabled = true; okBtn.textContent = tt('uploading');

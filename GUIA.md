@@ -331,3 +331,12 @@ Recuerda el paso 1.6 (Nueva versión de la implementación) también en esta ver
 - Documentación: «＋ Nueva carpeta», «＋ Añadir documento» con explorador del Drive de info@gif.eus (acción `drive` del Apps Script) y «Añadir a: carpeta / nueva carpeta». También Personal GIF y Técnicos/as CTGN tienen documentación.
 - Corregido: los adjuntos de las comunicaciones de la presidencia (el formulario tenía el mismo id que el botón de archivos).
 - Apps Script: V20.gs (explorarDrive_, enviarAsamblea_, migrarV20). Ejecutar migrarV20 una vez.
+
+
+## Versión 20.1 · seguridad (21/12/2026)
+Auditoría de seguridad (3 fases). Cambios:
+- Apps Script: Seguridad.gs nuevo. Los archivos subidos por la app llevan la marca `gif-app:<uid>` en la descripción. `ver` (no personal GIF) solo abre archivos de la app (con marca o dentro de las carpetas de la app). `borrarPropio` y `papelera` solo borran lo subido por quien lo pide. `compartir` y el explorador `drive`, solo personal GIF. La Asamblea solo adjunta archivos subidos por la persona autora. Tipo de archivo (mime) de una lista segura. Límite de peticiones por persona y hora. Errores internos sin detalles.
+- App: el visor solo muestra imagen, vídeo, audio y PDF (el resto se descarga). Firmas solo como imagen PNG/JPEG/WebP. Al cerrar sesión se borra la copia local de datos. Contraseña mínima de 8 caracteres al registrarse. Sin explorador de Drive ni enlaces para quien no es personal GIF. Identificadores de Drive y nombres de equipos de waterpolo escapados.
+- Reglas: mensajes de las solicitudes (casos) solo se añaden, no se reescriben; la firma del cesionario solo puede ser PNG.
+- sw gif-app-v20.1; ?v=20.1. doGet versión 20.1.
+- Pendiente: minimizar datos de pago (DNI/IBAN) visibles para el personal, App Check, CSP/SRI y actualizar el SDK de Firebase.

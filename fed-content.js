@@ -16,9 +16,9 @@ export const DOCS = {
   acoso: { id: '1NaE1P9ukBJfuMhbuG4GC4L1kE5Ir18Z4', name: 'PROTOCOLO PARA LA PREVENCIÓN Y ACTUACIÓN FRENTE AL ACOSO (GIF-FGN).pdf' },
   infancia: { id: '1oV4EAkJq1yWebCYDMv96IzbgtmYmlSO5', name: 'Protocolo Federación Gipuzkoana de Natación - Gipuzkoako Igeriketa Federazioa.pdf' },
 };
-export const driveView = (id) => `https://drive.google.com/file/d/${id}/preview`;
-export const driveOpen = (id) => `https://drive.google.com/file/d/${id}/view`;
-export const driveDownload = (id) => `https://drive.google.com/uc?export=download&id=${id}`;
+export const driveView = (id) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview`;   // v20.1: id escapado
+export const driveOpen = (id) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
+export const driveDownload = (id) => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
 
 const TXT = {
   open: { eu: 'Ireki pantaila osoan', es: 'Abrir a pantalla completa' },

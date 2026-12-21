@@ -388,7 +388,7 @@ export function errorText(code, lang) {
     'auth/wrong-password':     { eu: 'Pasahitz okerra.', es: 'Contraseña incorrecta.' },
     'auth/user-not-found':     { eu: 'Posta edo pasahitz okerra.', es: 'Correo o contraseña incorrectos.' },
     'auth/email-already-in-use': { eu: 'Posta hori dagoeneko erregistratuta dago.', es: 'Ese correo ya está registrado.' },
-    'auth/weak-password':      { eu: 'Pasahitzak gutxienez 6 karaktere izan behar ditu.', es: 'La contraseña debe tener al menos 6 caracteres.' },
+    'auth/weak-password':      { eu: 'Pasahitzak gutxienez 8 karaktere izan behar ditu.', es: 'La contraseña debe tener al menos 8 caracteres.' },
     'auth/invalid-email':      { eu: 'Posta elektroniko okerra.', es: 'Correo electrónico no válido.' },
     'auth/missing-password':   { eu: 'Idatzi pasahitza.', es: 'Escribe la contraseña.' },
     'auth/too-many-requests':  { eu: 'Saiakera gehiegi. Itxaron pixka bat.', es: 'Demasiados intentos. Espera un poco.' },
