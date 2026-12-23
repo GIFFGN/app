@@ -52,6 +52,10 @@ const cnt = {}; const cols = { ctgnAtletas: [{ id: 'u3', nombre: 'Ane Etxeberria
     { ...base, id: 'pr3', modalidad: 'artistica', estado: 'pendiente', motivo: '', dep: { dni: '', tipo: 'alta', ap1: 'Ejemplo', ap2: 'Tres', nombre: 'Maddi', sexo: 'F', nac: '2013-01-20', domicilio: '', provincia: 'Gipuzkoa', municipio: 'Zarautz', cp: '', tel: '', movil: '', email: '' }, meritos: [] },
   ];
 }
+// v22: un aviso de ejemplo para la pantalla emergente
+cols.avisosApp = [{ id: 'av1', activo: true, creado: Date.now() - 3600e3, colectivos: [], desde: '', hasta: '', desdeTs: 0, hastaTs: 0, imagen: '',
+  titulo_eu: 'Adibidea: irteeren eta biraketen klinika', titulo_es: 'Ejemplo: clínic de salidas y virajes',
+  texto_eu: '13 eta 17 urte bitarteko kirolarientzako saio teknikoa.', texto_es: 'Sesión técnica para deportistas de 13 a 17 años.', destino: { tipo: 'app', ruta: 'nat-calendario' } }];
 let liqs = []; let consultas = []; let carpetas = []; let documentos = [];
 const wait = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 // v18: datos inventados del CTGN para probar los informes visuales (modo prueba)

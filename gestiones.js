@@ -313,6 +313,7 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
         ${card(hRoute('cesiones', 'federacion'), '📦', tt('cesiones'), tt('pendings') + ' · ' + (L === 'es' ? 'disponibilidad' : 'erabilgarritasuna'), '<span class="mi-badge" id="ces-n" hidden></span>')}
         ${card(hRoute('sedes', 'federacion'), '🏟️', L === 'es' ? 'Reparto de sedes' : 'Egoitzen banaketa', L === 'es' ? 'Solicitudes de los clubes · Junta · Asamblea · resolución' : 'Kluben eskaerak · Zuzendaritza · Batzarra · ebazpena', '<span class="mi-badge" id="sed-n" hidden></span>')}
         ${card(hRoute('promesas', 'federacion'), '⭐', L === 'es' ? 'Deportistas promesa' : 'Etorkizunezko kirolariak', L === 'es' ? 'Fichas de los clubes · Excel KirolData' : 'Kluben fitxak · KirolData Excel', '<span class="mi-badge" id="prom-n" hidden></span>')}
+        ${card(hRoute('avisos-app'), '📣', L === 'es' ? 'Pantalla emergente' : 'Leiho gainerakorra', L === 'es' ? 'Avisos y publicidad al abrir la app' : 'Abisuak eta publizitatea aplikazioa irekitzean')}
         ${card(hRoute('directos'), '⏱️', tt('directos'), tt('directosSub'))}
         ${C.isCTGNMgr() ? card(hRoute('ctgn'), '🏅', tt('ctgnZone'), tt('ctgnZoneSub')) : ''}
       </div><h2>${tt('zones')}</h2><div class="mi-list">

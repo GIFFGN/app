@@ -51,7 +51,8 @@ service cloud.firestore {
         && (!('datosFiscales' in d) || (d.datosFiscales is map && d.datosFiscales.keys().hasOnly(['tipo', 'nom', 'nif', 'dir', 'cp', 'loc', 'tel', 'mail'])))
         && (!('avisos' in d) || d.avisos is map)
         && (!('tokens' in d) || (d.tokens is list && d.tokens.size() <= 10))
-        && (!('tz' in d) || (d.tz is string && d.tz.size() <= 60));
+        && (!('tz' in d) || (d.tz is string && d.tz.size() <= 60))
+        && (!('avisosOcultos' in d) || (d.avisosOcultos is list && d.avisosOcultos.size() <= 300));
     }
     // Solicitud de Intranet hecha por el propio usuario: siempre "pendiente"
     function validRequest(d) {
@@ -95,7 +96,7 @@ service cloud.firestore {
             && !(resource.data.get('sexo', '') in ['F', 'M']) && request.resource.data.sexo in ['F', 'M'])
         || (verified() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['nombre', 'apellidos', 'telefono', 'idioma', 'consentimiento', 'solicitud', 'foto', 'avisos', 'tokens', 'datosPago', 'datosFiscales', 'tz'])
+             .hasOnly(['nombre', 'apellidos', 'telefono', 'idioma', 'consentimiento', 'solicitud', 'foto', 'avisos', 'tokens', 'datosPago', 'datosFiscales', 'tz', 'avisosOcultos'])
         && validPerson(request.resource.data)
         && validExtras(request.resource.data)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['solicitud'])
@@ -294,6 +295,12 @@ service cloud.firestore {
     }
     // v16: motivos de las solicitudes (los editan el personal GIF, el presidente/a y el administrador/a)
     match /config/motivosCasos {
+      allow read: if verified();
+      allow write: if isStaff();
+    }
+
+    // ---------- v22 · Pantalla emergente (avisos y publicidad) ----------
+    match /avisosApp/{id} {
       allow read: if verified();
       allow write: if isStaff();
     }

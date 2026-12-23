@@ -349,3 +349,11 @@ Auditoría de seguridad (3 fases). Cambios:
 - Actualización automática: version.json + APP_VERSION en app.js (al abrir, al volver y cada 30 min; si se está escribiendo, aviso «Actualizar»). Al publicar una versión nueva hay que subir version.json con el número nuevo.
 - Política de privacidad 2026-12-21.1 (se vuelve a pedir la aceptación).
 - sw gif-app-v21; ?v=21; doGet versión 21.
+
+
+## Versión 22 (22/12/2026)
+- Registro más claro (ítem 82): recuadro «Entras como persona usuaria · la app es de acceso libre»; la petición de colectivos va en un desplegable cerrado y opcional (requestFieldsV12({ plegado: true })); botón «Aceptar y entrar». En Mi perfil sigue el cuadro de siempre.
+- Pantalla emergente (ítem 84, avisos-app.js): colección avisosApp (título/texto EU-ES, imagen JPEG comprimida dentro del documento, destino app/web/ninguno, colectivos, desde/hasta, activo). Sale una vez por apertura; «No volver a mostrar» → usuarios.avisosOcultos. Gestión: Gestión GIF › Pantalla emergente (ruta avisos-app, solo staff).
+- Sin cambios en Apps Script. Reglas: avisosApp y usuarios.avisosOcultos.
+- APP_VERSION y version.json = 22; sw gif-app-v22; ?v=22.
+- Dominio app.gif.eus: el repositorio tiene un archivo CNAME que crea GitHub; no borrarlo.

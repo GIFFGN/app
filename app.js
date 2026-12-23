@@ -14,10 +14,11 @@ import { initGestiones, viewIntranetV11, viewConsultas, viewLiquidaciones, openP
 import { viewRecords } from './records.js';
 import { viewCirculares } from './circulares.js';
 import { nombreEs } from './traducir.js';
-import { initV12, rolesOf, mainRole, normRoles, requestFieldsV12, bindRequestFields, readRequestV12, solRoles, requestRowV12, userRowV12,
+import { obTx, initV12, rolesOf, mainRole, normRoles, requestFieldsV12, bindRequestFields, readRequestV12, solRoles, requestRowV12, userRowV12,
   homeRoles, roleTileHtml, fillRoleTiles, pushBannerHtml, confirmDeleteUser, isProtected, userChips } from './v12.js';
 import { traducirPares, saveState, confirmSheet } from './ext-common.js';
 import { viewSedes } from './sedes.js';   // v21
+import { viewAvisosApp, mostrarAvisoApp } from './avisos-app.js';   // v22
 import { viewPromesas } from './promesas.js';   // v21
 import { initExtra, viewCTGN, viewCasos, viewCesiones, viewWaterpolo, viewDirecto, viewDirectosAdmin } from './extra.js';
 
@@ -194,6 +195,7 @@ function render() {
   renderView();
   updateBell();
   window.scrollTo(0, 0);
+  setTimeout(() => mostrarAvisoApp().catch(() => {}), 900);   // v22: pantalla emergente (una vez por apertura)
 }
 
 function renderShell() {
@@ -280,6 +282,7 @@ function renderView() {
     case 'casos': return viewCasos(view, alive, extra);
     case 'cesiones': return viewCesiones(view, alive, extra);
     case 'sedes': return viewSedes(view, alive, extra);   // v21
+    case 'avisos-app': return viewAvisosApp(view, alive, extra);   // v22
     case 'promesas': return viewPromesas(view, alive, extra);   // v21
     case 'wp-calendario': return viewWaterpolo(view, alive, 'cal');
     case 'wp-resultados': return viewWaterpolo(view, alive, 'res');
@@ -930,15 +933,15 @@ function renderOnboarding() {
   authFrame(`
     <div class="logo-big">📝</div>
     <h1>${t('completeTitle')}</h1>
-    <p class="muted">${t('completeIntro')}</p>
+    <div class="ob-free"><span aria-hidden="true">✓</span><div><b>${obTx('obFreeT')}</b><span>${obTx('obFree')}</span></div></div>
     <form id="onboard-form" class="form">
       <label>${t('name')}<input name="nombre" value="${esc(parts[0] || '')}" maxlength="60" required autocomplete="given-name"></label>
       <label>${t('surname')}<input name="apellidos" value="${esc(parts.slice(1).join(' '))}" maxlength="80" required autocomplete="family-name"></label>
       <label>${t('email')}<input value="${esc(S.user.email)}" disabled></label>
       <label>${t('phone')}<input name="telefono" type="tel" maxlength="20" required autocomplete="tel" placeholder="600 000 000"></label>
-      ${requestFields()}
+      ${requestFieldsV12({ plegado: true })}
       ${consent}
-      <button class="btn">${t('accept')}</button>
+      <button class="btn">${obTx('obEnter')}</button>
     </form>
     <button class="link" data-act="logout">${t('decline')}</button>`);
   bindRequestFields(root.querySelector('#onboard-form'));
@@ -1113,7 +1116,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 //  Si la persona está escribiendo (formulario a medias o una ventana abierta),
 //  no recarga: muestra «Hay una versión nueva · Actualizar» para no perder lo escrito.
 // ---------------------------------------------------------------------
-const APP_VERSION = '21';
+const APP_VERSION = '22';
 let escribiendo = false;
 document.addEventListener('input', (e) => { if (e.target?.closest?.('form, textarea, [contenteditable]') && !e.target.matches?.('[type=search], [data-fq]')) escribiendo = true; }, true);
 window.addEventListener('hashchange', () => { escribiendo = false; });

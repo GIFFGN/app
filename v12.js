@@ -40,6 +40,8 @@ export const clubKey = (name) => String(name || '').normalize('NFD').replace(/[�
 
 const TX = {
   eu: {
+    obFreeT: 'Erabiltzaile gisa sartzen zara', obFree: 'Aplikazioa librea eta doakoa da. Datu hauek bakarrik behar ditugu zure kontua sortzeko.',
+    reqFold: 'Klub bateko edo federazioko beste kolektibo bateko kidea zara?', reqFoldSub: 'Eskatu sarbidea (aukerakoa)', reqFoldHelp: 'Markatu zure kasua bada bakarrik. Bitartean erabiltzaile gisa sartzen zara; administratzaileak sarbide bakoitza onartuko du. Geroago ere eska dezakezu Nire profilean.', obEnter: 'Onartu eta sartu',
     reqTitle: 'Zein kolektibotakoa zara?', reqHelp: 'Aukeratu bat, batzuk edo guztiak. Administratzaileak bakoitza onartuko du.',
     club: 'Kluba', clubPick: 'Aukeratu kluba', clubOut: 'Gipuzkoatik kanpoko kluba', clubOutName: 'Klubaren izena',
     entity: 'Erakundea (aukerakoa)', extName: 'Kanpoko erakundearen izena (enpresa, erakundea…)', needExt: 'Idatzi kanpoko erakundearen izena.', sexo: 'Sexua (GITZerako derrigorrezkoa)', mujer: 'Emakumea', hombre: 'Gizona',
@@ -56,6 +58,8 @@ const TX = {
     delNoAuth: 'Fitxa ezabatuta. Sarbide-kontua ezin izan da ezabatu: berrikusi Apps Script-eko baimenak (GUIA).',
   },
   es: {
+    obFreeT: 'Entras como persona usuaria', obFree: 'La app es de acceso libre y gratuita. Solo necesitamos estos datos para crear tu cuenta.',
+    reqFold: '¿Perteneces a un club u otro colectivo de la federación?', reqFoldSub: 'Pide acceso (opcional)', reqFoldHelp: 'Marca solo si es tu caso. Mientras tanto entras como persona usuaria; el administrador/a aprobará cada acceso. También puedes pedirlo más tarde en Mi perfil.', obEnter: 'Aceptar y entrar',
     reqTitle: '¿A qué colectivo perteneces?', reqHelp: 'Elige uno, varios o todos. El administrador/a aprobará cada uno.',
     club: 'Club', clubPick: 'Elige el club', clubOut: 'Club de fuera de Gipuzkoa', clubOutName: 'Nombre del club',
     entity: 'Entidad (opcional)', extName: 'Nombre de la entidad externa (empresa, institución…)', needExt: 'Escribe el nombre de la entidad externa.', sexo: 'Sexo (obligatorio para el CTGN)', mujer: 'Mujer', hombre: 'Hombre',
@@ -80,10 +84,18 @@ const esc = (s) => C.esc(s);
 // ---------------------------------------------------------------------
 //  Solicitud de roles (alta y perfil)
 // ---------------------------------------------------------------------
-export function requestFieldsV12() {
+/** v22 (ítem 82): en el registro, «plegado» = desplegable cerrado y opcional */
+export const obTx = (k) => tx(k);
+export function requestFieldsV12(opts = {}) {
   const L = C.S.lang;
+  const inner = requestInner(L);
+  if (opts.plegado) return `<details class="req-fold"><summary><span class="rf-t">${tx('reqFold')}</span><span class="rf-s">${tx('reqFoldSub')}</span></summary>
+    <div class="request-box rf-body"><p class="fine">${tx('reqFoldHelp')}</p>${inner}</div></details>`;
   return `<fieldset class="request-box"><legend>🔒 ${tx('reqTitle')}</legend>
-    <p class="fine">${tx('reqHelp')}</p>
+    <p class="fine">${tx('reqHelp')}</p>${inner}</fieldset>`;
+}
+function requestInner(L) {
+  return `
     <div class="role-checks">${REQUESTABLE.filter((r) => !(C.S.profile && C.hasRole(r))).map((r) => `<label class="check"><input type="checkbox" name="sol_roles" value="${r}"> ${esc(C.ROLE_ONE[r][L])}</label>`).join('')}</div>
     <div data-if="club" hidden>
       <label>${tx('club')}<select name="sol_club"><option value="">${tx('clubPick')}</option>${CLUBES.map((c) => `<option>${esc(c)}</option>`).join('')}<option value="${CLUB_FUERA}">${tx('clubOut')}</option></select></label>
@@ -94,8 +106,7 @@ export function requestFieldsV12() {
     <div data-if="ctgn" hidden>
       <label>${tx('sexo')}<select name="sol_sexo"><option value="">—</option><option value="F">${tx('mujer')}</option><option value="M">${tx('hombre')}</option></select></label>
       <label class="check consent-health"><input type="checkbox" name="sol_salud"> ${tx('salud')}</label>
-    </div>
-  </fieldset>`;
+    </div>`;
 }
 /** Muestra/oculta los campos según los roles marcados */
 export function bindRequestFields(form) {

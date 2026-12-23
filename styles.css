@@ -1018,3 +1018,41 @@ label[hidden], p[hidden] { display: none !important; }   /* v19 */
 .kv b { font-weight: 600; overflow-wrap: anywhere; }
 .update-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 9999; background: var(--azul); color: #fff; border-radius: 14px; padding: .6rem .9rem; display: flex; gap: .7rem; align-items: center; box-shadow: 0 6px 24px rgba(0,0,0,.25); max-width: calc(100vw - 24px); }
 .update-bar button { background: var(--turquesa); color: #fff; border: 0; border-radius: 10px; padding: .5rem .8rem; font-weight: 700; cursor: pointer; }
+
+/* ---------- v22 · registro más claro (ítem 82) ---------- */
+.ob-free { display: flex; gap: .7rem; align-items: flex-start; background: #e3f3e4; border-radius: 14px; padding: .8rem .9rem; margin: .2rem 0 1rem; text-align: left; }
+.ob-free > span { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2.4px solid var(--verde); color: var(--verde); display: grid; place-items: center; font-weight: 900; font-size: .8rem; }
+.ob-free b { display: block; color: #1f5e23; }
+.ob-free div span { font-size: .9rem; color: #2b4a2d; }
+.req-fold { background: #fff; border: 1px solid var(--borde); border-radius: 14px; margin: .4rem 0; }
+.req-fold summary { list-style: none; cursor: pointer; padding: .8rem .9rem; min-height: 48px; display: flex; flex-direction: column; gap: .1rem; position: relative; padding-left: 2rem; }
+.req-fold summary::-webkit-details-marker { display: none; }
+.req-fold summary::before { content: '▸'; position: absolute; left: .9rem; top: .8rem; color: var(--agua); }
+.req-fold[open] summary::before { content: '▾'; }
+.req-fold .rf-t { font-weight: 700; color: var(--azul); font-size: .92rem; }
+.req-fold .rf-s { color: var(--gris); font-size: .88rem; }
+.req-fold .rf-body { border: 0; border-top: 1px solid var(--borde); border-radius: 0 0 14px 14px; margin: 0; padding: .3rem .9rem .9rem; }
+
+/* ---------- v22 · Pantalla emergente (ítem 84) ---------- */
+.aviso-app { position: fixed; inset: 0; z-index: 9000; background: rgba(11, 47, 91, .62); display: flex; align-items: center; justify-content: center; padding: 18px; }
+.aa-box { position: relative; width: 100%; max-width: 440px; max-height: calc(100vh - 36px); overflow: auto; background: #fff; border-radius: 20px; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+.aa-x { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.92); color: var(--azul); font-size: 1.2rem; cursor: pointer; z-index: 2; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.aa-img { display: block; width: 100%; height: auto; max-height: 52vh; object-fit: cover; }
+.aa-body { padding: 1rem 1.1rem 1.1rem; display: flex; flex-direction: column; gap: .5rem; }
+.aa-body h2 { margin: 0; color: var(--azul); font-size: 1.3rem; text-transform: none; letter-spacing: 0; line-height: 1.2; }
+.aa-body:first-child h2 { padding-right: 46px; }
+.aa-body p { margin: 0; color: #3a4757; line-height: 1.45; }
+.aa-body .btn { margin: .4rem 0 0; }
+.aa-never { color: var(--gris); text-decoration: underline; min-height: 44px; }
+.aa-tag { align-self: flex-start; font-size: .75rem; font-weight: 700; color: var(--gris); background: #eef2f6; border-radius: 999px; padding: .15rem .6rem; }
+.aa-row { display: flex; align-items: center; gap: .8rem; }
+.aa-row img, .aa-ph { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; flex: none; background: linear-gradient(160deg, var(--agua), var(--azul)); }
+.aa-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; text-decoration: none; color: inherit; }
+.aa-info small { color: var(--gris); }
+.aa-info .st-pill { align-self: flex-start; }
+.aa-sw { width: 52px; height: 32px; border-radius: 999px; border: 0; background: #b9c6d4; position: relative; cursor: pointer; flex: none; }
+.aa-sw span { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .15s; }
+.aa-sw.on { background: var(--verde); }
+.aa-sw.on span { left: 24px; }
+.aa-thumb { display: block; max-width: 100%; max-height: 180px; border-radius: 10px; margin: .2rem 0; }
+@media (prefers-reduced-motion: reduce) { .aa-sw span { transition: none; } }

@@ -65,6 +65,7 @@ const TREE = [
   { id: 'sedes', eu: 'egoitza-eskaera', es: 'solicitud-de-sede', t: { eu: 'Egoitza eskaera', es: 'Solicitud de sede' }, hidden: true, access: 'private', sub: true },   // v21
   { id: 'promesas', eu: 'etorkizunezko-kirolariak', es: 'deportistas-promesa', t: { eu: 'Etorkizunezko kirolariak', es: 'Deportistas promesa' }, hidden: true, access: 'private', sub: true },   // v21
   { id: 'cesiones', eu: 'materialaren-lagapena', es: 'cesion-de-material', t: { eu: 'Materialaren lagapena', es: 'Cesión de material' }, hidden: true, access: 'private', sub: true },
+  { id: 'avisos-app', eu: 'leiho-gainerakorra', es: 'pantalla-emergente', t: { eu: 'Leiho gainerakorra', es: 'Pantalla emergente' }, hidden: true, access: 'staff', sub: true },   // v22
   { id: 'directos', eu: 'zuzenekoak', es: 'directos', t: { eu: 'Zuzeneko emaitzak argitaratu', es: 'Publicar resultados en directo' }, hidden: true, access: 'staff' },
 ];
 
