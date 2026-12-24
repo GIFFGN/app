@@ -277,10 +277,17 @@ export async function roleImage(r, L) {
  *  a veces salían rotas. Si una no carga, se reintenta una vez y, si no, se muestra el nombre. */
 export const roleImageUrl = (r, L) => `rol-${r}-${L}.png?v=20`;
 export async function fillRoleTiles(container) {
+  // v23.1: la imagen no se muestra hasta que ha cargado (nunca el icono de imagen rota);
+  // hasta 4 intentos (0,5 s, 1,5 s, 4 s) y, si no, se muestra el nombre. Al recuperar la red se reintenta.
   const els = [...container.querySelectorAll('[data-role-tile]')];
   await Promise.all(els.map((el) => new Promise((res) => {
     const img = el.querySelector('img'); let tries = 0; const url = roleImageUrl(el.dataset.roleTile, C.S.lang);
-    img.onload = () => res(); img.onerror = () => { if (++tries < 2) { setTimeout(() => { img.src = url + '&r=' + tries; }, 400); } else { img.hidden = true; el.classList.add('no-img'); res(); } };
+    img.style.visibility = 'hidden';
+    img.onload = () => { if (!img.naturalWidth) return img.onerror(); img.style.visibility = ''; el.classList.remove('no-img'); res(); };
+    img.onerror = () => {
+      if (++tries < 4) setTimeout(() => { img.src = url + '&r=' + tries; }, [0, 500, 1500, 4000][tries]);
+      else { el.classList.add('no-img'); res(); addEventListener('online', () => { tries = 2; img.src = url + '&r=on' + Date.now(); }, { once: true }); }
+    };
     img.src = url;
   })));
 }

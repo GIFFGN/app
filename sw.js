@@ -1,7 +1,12 @@
 // Permite instalar la app, abrirla aunque falle la conexión y recibir notificaciones.
 // Siempre intenta descargar la versión más nueva primero (red primero).
-const CACHE = 'gif-app-v23';
-self.addEventListener('install', () => self.skipWaiting());
+const CACHE = 'gif-app-v23.1';
+// v23.1: imágenes fijas que se guardan al instalar (así no faltan aunque falle la red)
+const ROLES = ['admin', 'club', 'ctgn', 'directivo', 'externo', 'juez', 'personal', 'presidente', 'tecnico'];
+const PRE = ROLES.flatMap((r) => ['eu', 'es'].map((l) => `./rol-${r}-${l}.png`));
+self.addEventListener('install', (e) => e.waitUntil(
+  caches.open(CACHE).then((c) => Promise.all(PRE.map((u) => c.add(u).catch(() => null)))).then(() => self.skipWaiting())
+));
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim())
@@ -9,12 +14,20 @@ self.addEventListener('activate', (e) => e.waitUntil(
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  const img = /\.(png|jpe?g|webp|gif|svg|ttf|woff2?)$/i.test(url.pathname);
+  if (img) {
+    // v23.1: imágenes y tipografías: primero lo guardado (sin mirar ?v=…), si no, la red; nunca se devuelve una página en su lugar
+    e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(url.pathname, copy)); }
+      return res;
+    })));
+    return;
+  }
   e.respondWith(
     fetch(e.request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copy));
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
       return res;
-    }).catch(() => caches.match(e.request).then((r) => r || caches.match('./index.html')))
+    }).catch(() => caches.match(e.request).then((r) => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
   );
 });
 
