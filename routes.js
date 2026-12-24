@@ -51,7 +51,7 @@ const TREE = [
   // --- Zonas con acceso restringido ---
   // v15: ya no sale en el menú; cada rol entra por su tarjeta del inicio. Para el personal GIF es «Gestión GIF».
   { id: 'intranet', eu: 'intranet', es: 'intranet', t: { eu: 'GIF kudeaketa', es: 'Gestión GIF' }, access: 'private', sub: true, hidden: true },
-  { id: 'admin', eu: 'kudeaketa', es: 'administracion', t: { eu: 'Kudeaketa', es: 'Administración' }, access: 'admin' },
+  { id: 'admin', eu: 'kudeaketa', es: 'administracion', t: { eu: 'Pertsonak eta rolak', es: 'Personas y roles' }, access: 'admin', hidden: true },   // v23: fuera del menú (dentro de Gestión GIF)
 
   // --- Pantallas fuera del menú ---
   { id: 'profile', eu: 'profila', es: 'perfil', t: { eu: 'Nire profila eta datuak', es: 'Mi perfil y mis datos' }, hidden: true },
@@ -66,6 +66,10 @@ const TREE = [
   { id: 'promesas', eu: 'etorkizunezko-kirolariak', es: 'deportistas-promesa', t: { eu: 'Etorkizunezko kirolariak', es: 'Deportistas promesa' }, hidden: true, access: 'private', sub: true },   // v21
   { id: 'cesiones', eu: 'materialaren-lagapena', es: 'cesion-de-material', t: { eu: 'Materialaren lagapena', es: 'Cesión de material' }, hidden: true, access: 'private', sub: true },
   { id: 'avisos-app', eu: 'leiho-gainerakorra', es: 'pantalla-emergente', t: { eu: 'Leiho gainerakorra', es: 'Pantalla emergente' }, hidden: true, access: 'staff', sub: true },   // v22
+  // v23
+  { id: 'arbitral', eu: 'epaile-estamentua', es: 'estamento-arbitral', t: { eu: 'Epaile estamentua', es: 'Estamento arbitral' }, hidden: true, sub: true },
+  { id: 'bajas', eu: 'bajak-eta-erreleboak', es: 'bajas-y-relevos', t: { eu: 'Bajak eta erreleboak', es: 'Bajas y relevos' }, hidden: true, sub: true },
+  { id: 'redes', eu: 'sare-sozialak', es: 'redes-sociales', t: { eu: 'Sare sozialak', es: 'Redes sociales' }, hidden: true, sub: true },
   { id: 'directos', eu: 'zuzenekoak', es: 'directos', t: { eu: 'Zuzeneko emaitzak argitaratu', es: 'Publicar resultados en directo' }, hidden: true, access: 'staff' },
 ];
 

@@ -171,6 +171,13 @@ export function userChips(u) {
   const L = C.S.lang; const rs = rolesOf(u);
   return (rs.filter((r) => r !== 'usuario').length ? rs.filter((r) => r !== 'usuario') : ['usuario']).map((r) => `<span class="uchip ${CHIP[r] || ''}">${esc(C.ROLE_ONE[r]?.[L] || r)}</span>`).join('');
 }
+// v23: casillas especiales que solo marca el administrador/a (pueden tenerlas personas que no son personal GIF)
+export const PERMISOS = [
+  { k: 'arbitral', eu: 'Epaile kudeaketa', es: 'Gestión arbitral', deu: 'inkestak, fitxak, gorabeherak, komunitatea', des: 'encuestas, fichas, incidencias, comunidad' },
+  { k: 'direccion', eu: 'Txapelketaren zuzendaritza', es: 'Dirección de competición', deu: 'LENEXa igo, bajak eta erreleboak', des: 'subir el LENEX, bajas y relevos' },
+  { k: 'planCTGN', eu: 'GITZeko asteko plana ikusi', es: 'Ver plan semanal CTGN', deu: 'ikusi bakarrik, osasun-daturik gabe', des: 'solo ver, sin datos de salud' },
+  { k: 'redes', eu: 'Komunikazioa eta sareak', es: 'Comunicación y redes', deu: 'argitalpenak sortu, marka onenen abisuak', des: 'generar publicaciones, avisos de mejores marcas' },
+];
 export function userRowV12(u, me, avatarHtml, fullName) {
   const L = C.S.lang; const rs = rolesOf(u); const adm = C.isAdmin();
   const prot = isProtected(u) && !adm;              // el personal GIF / presidente/a no toca estas cuentas
@@ -190,6 +197,7 @@ export function userRowV12(u, me, avatarHtml, fullName) {
       ${prot ? `<p class="fine">🔒 ${tx('onlyAdminRow')}</p>` : `<form class="user-form" data-uid="${esc(u.uid)}">
         <fieldset class="role-checks"><legend>${tx('roles')}</legend>${all.map(ck).join('')}</fieldset>
         <p class="fine tec-help">🏅 ${tx('tecHelp')}</p>
+        ${adm ? `<fieldset class="role-checks perm-checks"><legend>${L === 'es' ? 'Casillas especiales (solo el administrador/a)' : 'Laukitxo bereziak (administratzaileak bakarrik)'}</legend>${PERMISOS.map((p) => `<label class="check"><input type="checkbox" name="perm" value="${p.k}" ${u.permisos?.[p.k] ? 'checked' : ''}> ${esc(p[L])}<small class="fine"> · ${esc(p['d' + L])}</small></label>`).join('')}</fieldset>` : ''}
         ${clubSel}
         <label>${C.t('entity')}<input name="entidad" value="${esc(u.entidad || '')}" maxlength="80"></label>
         <button class="btn small save-btn">${C.t('save')}</button>

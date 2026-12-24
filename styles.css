@@ -1056,3 +1056,62 @@ label[hidden], p[hidden] { display: none !important; }   /* v19 */
 .aa-sw.on span { left: 24px; }
 .aa-thumb { display: block; max-width: 100%; max-height: 180px; border-radius: 10px; margin: .2rem 0; }
 @media (prefers-reduced-motion: reduce) { .aa-sw span { transition: none; } }
+
+/* ===================== v23 ===================== */
+/* 93 · Gestión GIF: Pendiente + 6 bloques */
+.pend-box { display: flex; flex-direction: column; gap: .6rem; }
+.pend-h { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
+.pend-h h2 { margin: 0; font-size: 1.05rem; color: var(--azul); }
+.pend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
+.pend-chip { display: flex; align-items: center; justify-content: space-between; gap: .5rem; background: var(--fondo); border-radius: 12px; padding: .6rem .75rem; min-height: 44px; box-sizing: border-box; color: var(--texto); text-decoration: none; font-weight: 600; font-size: .92rem; }
+.pend-ok { margin: 0; color: var(--verde); font-weight: 700; }
+.gg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: .7rem; margin: .8rem 0; }
+.gg-card { position: relative; display: flex; flex-direction: column; gap: .4rem; background: #fff; border-radius: var(--radio); padding: .9rem; min-height: 120px; box-shadow: var(--sombra); color: var(--texto); text-decoration: none; }
+.gg-card:hover, .gg-card:focus-visible { outline: 2px solid var(--agua); }
+.gg-ic { width: 40px; height: 40px; border-radius: 12px; background: var(--agua-claro); display: grid; place-items: center; font-size: 1.3rem; }
+.gg-card b { font-size: .98rem; line-height: 1.2; }
+.gg-card small { color: var(--gris); font-size: .78rem; }
+.gg-n { position: absolute; top: .7rem; right: .7rem; }
+/* 94 · Solicitudes: tipo y momento */
+.sub-box { background: var(--fondo); border-radius: 12px; padding: .7rem; display: flex; flex-direction: column; gap: .6rem; margin-top: .4rem; }
+.sub-box fieldset, form fieldset.plain { border: 0; margin: 0; padding: 0; }
+.sub-box legend { font-weight: 700; color: var(--gris); font-size: .9rem; margin-bottom: .3rem; }
+.radio-pill { display: flex; align-items: center; gap: .4rem; flex: 1; min-height: 44px; background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 0 .7rem; font-weight: 600; cursor: pointer; }
+.seg-wrap { flex-wrap: wrap; gap: .4rem; }
+/* 86 · Temas de los avisos */
+.temas-box { border-top: 1px solid var(--borde); margin-top: .8rem; padding-top: .6rem; }
+.temas-h { display: flex; justify-content: space-between; align-items: center; }
+.link-btn { background: none; border: 0; color: var(--agua); font: inherit; font-weight: 700; min-height: 40px; cursor: pointer; }
+.temas-siempre { background: var(--agua-claro); border-radius: 10px; padding: .5rem .7rem; }
+/* 85 · Disponibilidad general */
+.ces-cal.gen .dd { border: 0; font: inherit; font-weight: 600; min-height: 44px; border-radius: 10px; background: var(--fondo); color: var(--texto); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.ces-cal.gen .dd.sel { background: var(--azul); color: #fff; }
+.ces-cal.gen .dots { display: flex; gap: 3px; height: 6px; }
+.ces-cal.gen .dots i { width: 6px; height: 6px; border-radius: 9px; display: block; }
+.ces-cal.gen .dots i.c { background: var(--agua); } .ces-cal.gen .dots i.b { background: #b45309; }
+.rango { margin: .6rem 0 .3rem; color: var(--azul); }
+.grp-row { display: flex; justify-content: space-between; align-items: center; }
+.chk-n { display: flex; gap: .5rem; align-items: center; cursor: pointer; }
+.chk-n input { width: 20px; height: 20px; }
+/* 87 · Personal por día */
+.pers-dia { background: var(--fondo); border-radius: 12px; padding: .6rem .7rem; margin-bottom: .5rem; }
+/* 88 y 92 · Estamento arbitral */
+.kv { display: flex; justify-content: space-between; gap: .5rem; padding: .35rem 0; }
+.ses-row { display: flex; flex-direction: column; gap: .35rem; border-top: 1px solid var(--borde); padding-top: .6rem; }
+.ses-row .seg button.on.ok { background: var(--verde); } .ses-row .seg button.on.bad { background: var(--rojo); }
+.ses-edit { display: flex; gap: .4rem; margin-bottom: .4rem; } .ses-edit input { flex: 1; }
+.ok-note { color: var(--verde); font-weight: 700; } .bad-note { color: var(--rojo); font-weight: 700; } .warn-note { color: #8a4b0b; }
+.tema-card { display: flex; flex-direction: column; gap: .3rem; text-decoration: none; color: var(--texto); }
+.tema-h { display: flex; justify-content: space-between; color: var(--gris); font-size: .85rem; }
+/* 90 · Bajas y relevos */
+.serie-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: .35rem; margin-top: .3rem; }
+.serie-btns button { min-height: 44px; border-radius: 10px; border: 1px solid var(--borde); background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.serie-btns button.on { background: var(--azul); color: #fff; border-color: var(--azul); }
+.serie-btns button:disabled { opacity: .35; cursor: default; }
+.rel-row { display: flex; gap: .5rem; align-items: center; } .rel-row select { flex: 1; }
+.seg a { flex: 1; text-align: center; padding: .6rem .3rem; border-radius: 9px; font-weight: 700; color: var(--gris); text-decoration: none; font-size: .84rem; }
+.seg a.on { background: var(--azul); color: #fff; }
+/* 91 · Redes */
+.post-cv { width: 100%; height: auto; border-radius: 12px; display: block; margin-bottom: .6rem; }
+.perm-home { margin-bottom: .8rem; }
+.sub-box[hidden] { display: none; }

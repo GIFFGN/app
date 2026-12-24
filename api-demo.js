@@ -56,6 +56,25 @@ const cnt = {}; const cols = { ctgnAtletas: [{ id: 'u3', nombre: 'Ane Etxeberria
 cols.avisosApp = [{ id: 'av1', activo: true, creado: Date.now() - 3600e3, colectivos: [], desde: '', hasta: '', desdeTs: 0, hastaTs: 0, imagen: '',
   titulo_eu: 'Adibidea: irteeren eta biraketen klinika', titulo_es: 'Ejemplo: clínic de salidas y virajes',
   texto_eu: '13 eta 17 urte bitarteko kirolarientzako saio teknikoa.', texto_es: 'Sesión técnica para deportistas de 13 a 17 años.', destino: { tipo: 'app', ruta: 'nat-calendario' } }];
+// v23: datos inventados (nombres ficticios) para el estamento arbitral y las bajas y relevos
+{
+  const t = Date.now(); const H = 3600e3;
+  cols.arbFichas = [{ id: 'j1', uid: 'j1', nombre: 'Ane Ejemplo', zona: 'z2', activo: true, funciones: ['arbitro'] }, { id: 'j2', uid: 'j2', nombre: 'Jon Muestra', zona: 'z2', activo: true, funciones: ['salidas', 'crono-ele'] }];
+  cols.arbEncuestas = [{ id: 'en1', para: 'general', titulo: 'Liga de ejemplo · 2.ª jornada', sesiones: [{ id: 's1', t: 'Sábado · mañana (9:00)' }, { id: 's2', t: 'Sábado · tarde (16:00)' }], nota: '', publicaTs: t - 2 * H, cierreTs: t + 5 * 24 * H, avisoPub: true, rec24: false, rec1: false, fecha: t - 2 * H }];
+  cols.arbRespuestas = [{ id: 'en1_j1', enc: 'en1', uid: 'j1', nombre: 'Ane Ejemplo', resp: { s1: 'si', s2: 'no' }, comentario: '', cuando: t - H }];
+  cols.arbIncidencias = [{ id: 'in1', uid: 'j2', nombre: 'Jon Muestra', anonimo: true, comp: { nombre: 'Trofeo de ejemplo' }, prueba: '3 · 50 libre', serie: '7', tipo: 'descalif', texto: 'En la calle 4 aparece una descalificación que no fue (ejemplo).', adjuntos: [], estado: 'recibida', fecha: t - 3 * H }];
+  cols.arbTemas = [{ id: 't1', titulo: '¿Viraje de braza con una mano?', texto: 'Duda de ejemplo para la comunidad.', anonimo: true, nombre: '', nResp: 0, cuando: t - 5 * H, ultimo: t - 5 * H }];
+  cols.arbAutoria = [{ id: 't1', uid: 'j2', nombre: 'Jon Muestra', anonimo: true }];
+  const ev = (id, n, dist, estilo, rc, gen, nh) => ({ id, n, ses: 1, dist, estilo, rc, gen, heats: Array.from({ length: nh }, (_, i) => ({ id: id + 'h' + (i + 1), n: i + 1 })) });
+  cols.bajasMeets = [{ id: 'bm1', nombre: 'Trofeo de Navidad de ejemplo', lugar: 'Piscina de ejemplo', fechaIni: new Date(t + 2 * 24 * H).toISOString().slice(0, 10), inicio: '', cierreTs: t + 2 * 24 * H, activo: true,
+    eventos: [ev('e1', 1, 50, 'BACK', 1, '', 6), ev('e3', 3, 50, 'FREE', 1, '', 13), ev('e8', 8, 25, 'MEDLEY', 8, 'X', 2), ev('e9', 9, 50, 'MEDLEY', 4, 'M', 2)],
+    clubes: [{ club: 'Zarautz Balea', clubId: 'zarautz-balea' }], fecha: t }];
+  const at = ['Uxue Ejemplo F', 'Mikel Muestra M', 'Nora Prueba F', 'Iker Ficticio M', 'Maialen Ejemplo F', 'Unai Muestra M', 'Leire Prueba F', 'Ander Ficticio M'].map((x, i) => { const [nom, ap, gen] = x.split(' '); return { id: 'a' + i, nom, ap, gen }; });
+  cols['bajasMeets/bm1/clubes'] = [{ id: 'zarautz-balea', clubId: 'zarautz-balea', club: 'Zarautz Balea', atletas: at,
+    entries: [{ a: 'a0', e: 'e3', hh: 'e3h7', l: 2 }, { a: 'a1', e: 'e3', hh: 'e3h7', l: 5 }, { a: 'a0', e: 'e1', hh: 'e1h2', l: 3 }, { a: 'a2', e: 'e1', hh: 'e1h4', l: 1 }],
+    relevos: [{ e: 'e8', hh: 'e8h1', l: 3, gen: 'X', num: '1', pos: [] }, { e: 'e9', hh: 'e9h2', l: 4, gen: 'M', num: '1', pos: [] }] }];
+  cols.bajasRelevos = [];
+}
 let liqs = []; let consultas = []; let carpetas = []; let documentos = [];
 const wait = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 // v18: datos inventados del CTGN para probar los informes visuales (modo prueba)

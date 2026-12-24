@@ -357,3 +357,16 @@ Auditoría de seguridad (3 fases). Cambios:
 - Sin cambios en Apps Script. Reglas: avisosApp y usuarios.avisosOcultos.
 - APP_VERSION y version.json = 22; sw gif-app-v22; ?v=22.
 - Dominio app.gif.eus: el repositorio tiene un archivo CNAME que crea GitHub; no borrarlo.
+
+## v23 (23/12/2026)
+- **93 · Gestión GIF:** arriba «Pendiente» (lo que espera respuesta, con número) y 6 bloques: Comunicar · Solicitudes y trámites · Estamento arbitral · Documentación · Asamblea General · Personas y roles. Desaparecen las «Zonas por colectivo» y «Administración» sale del menú lateral (ahora es «Personas y roles», dentro de Gestión GIF).
+- **94 · Solicitudes de clubes y técnicos/as:** una sola lista de motivos; con cualquier motivo se pregunta la competición (calendarios publicados) o «Ninguna competición». Si hay competición: Reclamación/Solicitud y Pre/Post.
+- **86 · Temas de los avisos:** en Mi perfil, temas + móvil y correo. Las comunicaciones llevan un tema (General por defecto). Lo enviado a todo el mundo con tema solo llega a quien lo tenga marcado.
+- **85 · Disponibilidad:** un calendario general; se marcan varios materiales y se bloquean juntos.
+- **87 · Contratación de servicios de competición:** como la cesión, de pago (factura en PDF, importe, forma de pago), con árbitros/as y auxiliares por día. Numeración SER-temporada-NNN. El contrato nuevo es un BORRADOR: revisar con la asesoría.
+- **88 y 92 · Estamento arbitral:** fichas (zona, activo, funciones), encuestas de disponibilidad por sesión (al momento o programadas; avisos y recordatorios 24 h y 1 h), incidencias a la federación y comunidad (anónimo para los demás árbitros/as; la federación ve la autoría).
+- **90 · Bajas y relevos:** la dirección de competición sube el LENEX de Splash; cada club da bajas y elige relevistas hasta el cierre; Excel de bajas y relevos.
+- **89 · Plan semanal CTGN (solo ver)** y **91 · Redes (base provisional)**.
+- **Casillas especiales** (solo el administrador/a, en la ficha de cada persona): Gestión arbitral · Dirección de competición · Ver plan semanal CTGN · Comunicación y redes.
+- Apps Script: CONFIG.APP_URL = https://app.gif.eus/ · V23.gs (avisos del estamento arbitral) · doGet versión 23.
+- Política de privacidad 2026-12-23.1 (se vuelve a pedir la aceptación).

@@ -9,6 +9,19 @@ export const PRIVATE_ROLES = ['club', 'externo', 'tecnico', 'directivo', 'juez',
 export const STAFF_ROLES = ['personal', 'admin'];                    // editan páginas y envían comunicaciones (v20: sin presidente/a)
 export const SUB_ROLES = ['personal'];                               // v16: subadministración · v20: el presidente/a ya no
 export const PROTECTED_ROLES = ['admin', 'personal', 'presidente', 'tecnicoCTGN'];   // v18: + técnico/a CTGN   // v16: solo los da, quita o borra el administrador/a
+// v23 (ítem 86): temas de los avisos (cada persona elige; «general» llega siempre)
+export const TEMAS = [
+  { id: 'federacion', eu: 'Federazioa (Batzarra, Zuzendaritza, klubak…)', es: 'Federación (Asamblea, Junta, clubes…)' },
+  { id: 'natacion', eu: 'Igeriketa', es: 'Natación' },
+  { id: 'artistica', eu: 'Igeriketa artistikoa', es: 'Natación artística' },
+  { id: 'waterpolo', eu: 'Ur poloa', es: 'Waterpolo' },
+  { id: 'salvamento', eu: 'Salbamendua eta sorospena', es: 'Salvamento y socorrismo' },
+  { id: 'gala', eu: 'Gala', es: 'Gala' },
+  { id: 'aquatics', eu: 'Gipuzkoa Aquatics', es: 'Gipuzkoa Aquatics' },
+  { id: 'protocolos', eu: 'Protokoloak', es: 'Protocolos' },
+  { id: 'galeria', eu: 'Galeria', es: 'Galería' },
+  { id: 'contacto', eu: 'Kontaktua', es: 'Contacto' },
+];
 export const AUDIENCES = ['usuario', 'club', 'externo', 'tecnico', 'directivo', 'juez', 'ctgn', 'tecnicoCTGN', 'personal'];   // colectivos destinatarios
 export const COLLECTIVES = ['club', 'externo', 'tecnico', 'directivo', 'juez', 'ctgn', 'tecnicoCTGN', 'personal'];             // "todos los colectivos"
 

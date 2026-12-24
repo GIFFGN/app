@@ -2,7 +2,7 @@
 //  APP GIF-FGN · lógica principal
 // =====================================================================
 import { initApi, api, DEMO } from './api.js';
-import { T, ROLES, ROLE_LABELS, ROLE_ONE, PRIVATE_ROLES, STAFF_ROLES, SUB_ROLES, AUDIENCES, COLLECTIVES, errorText } from './i18n.js';
+import { T, ROLES, ROLE_LABELS, ROLE_ONE, PRIVATE_ROLES, STAFF_ROLES, SUB_ROLES, AUDIENCES, TEMAS, COLLECTIVES, errorText } from './i18n.js';
 import { MENU, BY_ID, href, parseHash } from './routes.js';
 import { PAGES } from './content.js';
 import { SECTION_ICONS } from './icons.js';
@@ -15,10 +15,13 @@ import { viewRecords } from './records.js';
 import { viewCirculares } from './circulares.js';
 import { nombreEs } from './traducir.js';
 import { obTx, initV12, rolesOf, mainRole, normRoles, requestFieldsV12, bindRequestFields, readRequestV12, solRoles, requestRowV12, userRowV12,
-  homeRoles, roleTileHtml, fillRoleTiles, pushBannerHtml, confirmDeleteUser, isProtected, userChips } from './v12.js';
+  homeRoles, roleTileHtml, fillRoleTiles, pushBannerHtml, confirmDeleteUser, isProtected, userChips, PERMISOS } from './v12.js';
 import { traducirPares, saveState, confirmSheet } from './ext-common.js';
 import { viewSedes } from './sedes.js';   // v21
 import { viewAvisosApp, mostrarAvisoApp } from './avisos-app.js';   // v22
+import { viewArbitral } from './arbitral.js';   // v23 (ítems 88 y 92)
+import { viewBajas } from './bajas.js';         // v23 (ítem 90)
+import { viewRedes } from './redes.js';         // v23 (ítem 91, base)
 import { viewPromesas } from './promesas.js';   // v21
 import { initExtra, viewCTGN, viewCasos, viewCesiones, viewWaterpolo, viewDirecto, viewDirectosAdmin } from './extra.js';
 
@@ -57,7 +60,7 @@ const canPrivate = () => PRIVATE_ROLES.some(hasRole);
 const gestOk = (rs) => rs.includes('tecnicoCTGN') && !rs.includes('admin') && !rs.includes('presidente');
 const isCTGNMgr = () => gestOk(myRoles());
 const canAccess = (r) => r.access === 'public' || (r.access === 'private' && canPrivate()) || (r.access === 'admin' && (isAdmin() || isSub()))
-  || (r.access === 'ctgn' && (hasRole('ctgn') || isCTGNMgr())) || (r.access === 'staff' && isStaff());
+  || (r.access === 'ctgn' && (hasRole('ctgn') || isCTGNMgr() || !!S.profile?.permisos?.planCTGN)) || (r.access === 'staff' && isStaff());
 const errMsg = (e) => errorText(e?.code, S.lang);
 const MONTHS_EU = ['urtarrilaren', 'otsailaren', 'martxoaren', 'apirilaren', 'maiatzaren', 'ekainaren', 'uztailaren', 'abuztuaren', 'irailaren', 'urriaren', 'azaroaren', 'abenduaren'];
 function fmtDate(v) {
@@ -140,7 +143,7 @@ function updateBell() {
 // ---------- arranque ----------
 async function start() {
   setLang(S.lang);
-  const ctx = { S, esc, t, href, toast, fmtDate, errMsg, fullName, ROLE_LABELS, ROLE_ONE, nombreEs, role, isStaff, isSub, hasRole, myRoles, isAdmin, isCTGNMgr,
+  const ctx = { S, esc, t, href, toast, fmtDate, errMsg, fullName, ROLE_LABELS, ROLE_ONE, nombreEs, role, isStaff, isSub, hasRole, myRoles, isAdmin, isCTGNMgr, perm: (k) => !!S.profile?.permisos?.[k],
     get api() { return api; }, header: (id) => header(BY_ID[id]), openPdf, openBlob, BY_ID, bindDisc, render };
   initGestiones(ctx); initV12(ctx); initExtra(ctx);
   root.innerHTML = splash();
@@ -257,6 +260,17 @@ function header(route) {
   return `${crumbs.length ? `<nav class="crumbs">${crumbs.join(' › ')}</nav>` : ''}<h1>${esc(route.t[S.lang])}</h1>`;
 }
 
+// v23: accesos por casillas especiales (personas que no son personal GIF)
+function permisosHome() {
+  const pm = S.profile?.permisos || {}; if (isStaff() || !Object.values(pm).some(Boolean)) return '';
+  const L = S.lang; const it = [];
+  if (pm.arbitral) it.push([href('arbitral', L), '⚖️', L === 'es' ? 'Gestión arbitral' : 'Epaile kudeaketa']);
+  if (pm.direccion) it.push([href('bajas', L, 'federacion'), '🏊', L === 'es' ? 'Dirección de competición' : 'Txapelketaren zuzendaritza']);
+  if (pm.planCTGN && !hasRole('ctgn') && !isCTGNMgr()) it.push([href('ctgn', L), '🗓️', L === 'es' ? 'Plan semanal del CTGN' : 'GITZeko asteko plana']);
+  if (pm.redes) it.push([href('redes', L), '📱', L === 'es' ? 'Comunicación y redes' : 'Komunikazioa eta sareak']);
+  return `<div class="mi-list perm-home">${it.map(([u, i, tt]) => `<a class="card mi-row" href="${u}"><span class="mi-ic">${i}</span><span class="mi-t"><strong>${esc(tt)}</strong></span><span class="mi-go">›</span></a>`).join('')}</div>`;
+}
+
 // ---------- vistas ----------
 function renderView() {
   const view = document.getElementById('view');
@@ -283,6 +297,9 @@ function renderView() {
     case 'cesiones': return viewCesiones(view, alive, extra);
     case 'sedes': return viewSedes(view, alive, extra);   // v21
     case 'avisos-app': return viewAvisosApp(view, alive, extra);   // v22
+    case 'arbitral': return viewArbitral(view, alive, extra);   // v23
+    case 'bajas': return viewBajas(view, alive, extra);         // v23
+    case 'redes': return viewRedes(view, alive, extra);         // v23
     case 'promesas': return viewPromesas(view, alive, extra);   // v21
     case 'wp-calendario': return viewWaterpolo(view, alive, 'cal');
     case 'wp-resultados': return viewWaterpolo(view, alive, 'res');
@@ -376,7 +393,7 @@ function viewHome(view, alive) {
     </section>
     ${pushBannerHtml(isIOS(), isStandalone())}
     ${discGrid(true, homeRoles(S.profile))}
-    <div id="admin-alert"></div>
+    <div id="admin-alert"></div>${permisosHome()}
     <section>
       <h2>${t('latestComms')}</h2>
       <div id="home-comms"><p class="muted">${t('loading')}</p></div>
@@ -531,6 +548,8 @@ function sendCommForm() {
           <label>${t('textEs')}<textarea name="texto_es" rows="5"></textarea></label>
         </div>
         <label>${t('linkOpt')}<input name="enlace" type="url" placeholder="https://…"></label>
+        <label>${S.lang === 'es' ? 'Tema' : 'Gaia'}<select name="tema"><option value="general">${S.lang === 'es' ? 'General (llega a todo el mundo)' : 'Orokorra (guztiei iristen zaie)'}</option>${TEMAS.map((x) => `<option value="${x.id}">${esc(x[S.lang])}</option>`).join('')}</select>
+          <small class="fine">${S.lang === 'es' ? 'Con un tema, lo enviado a todo el mundo solo llega a quien tenga ese tema marcado. Lo enviado solo a colectivos llega siempre.' : 'Gai batekin, guztiei bidalitakoa gai hori markatuta duenari bakarrik iristen zaio. Kolektiboei bakarrik bidalitakoa beti iristen da.'}</small></label>
         <fieldset><legend>${t('notifyBy')}</legend>
           <label class="check"><input type="checkbox" name="avisarEmail" checked> ✉️ ${t('notifyEmail')}</label>
           <label class="check"><input type="checkbox" name="avisarPush" checked> 📱 ${t('notifyPush')}</label>
@@ -558,7 +577,7 @@ function bindSendComm(form) {
     try {
       const tr = await traducirPares(api, d, [['titulo_eu', 'titulo_es'], ['texto_eu', 'texto_es']]);
       if (tr.traducidos) toast(S.lang === 'es' ? 'Traducido automáticamente al otro idioma' : 'Beste hizkuntzara automatikoki itzulita');
-      await api.addComm({ ...d, destinatarios: [...aud, 'admin'], avisarEmail: !!f.get('avisarEmail'), avisarPush: !!f.get('avisarPush') }, S.user.uid);
+      await api.addComm({ ...d, tema: f.get('tema') || 'general', destinatarios: [...aud, 'admin'], avisarEmail: !!f.get('avisarEmail'), avisarPush: !!f.get('avisarPush') }, S.user.uid);
       toast(t('sent'), 'ok'); form.reset(); await loadComms();
     } catch (err) { toast(errMsg(err), 'error'); }
     btn.disabled = false;
@@ -601,16 +620,22 @@ function avisosHtml() {
   const a = S.profile.avisos || {};
   const here = api.pushHere();
   const iosBlock = isIOS() && !isStandalone();
-  // v8: el correo solo es para los colectivos de la Intranet; el resto recibe notificaciones al móvil
-  const mail = canPrivate() ? `
-    <label class="check"><input type="checkbox" id="av-email" ${a.email !== false ? 'checked' : ''}> ${t('avEmail')}</label>
-    <p class="fine">${t('avEmailHelp')}</p>` : `<p class="fine">${t('avPushOnly')}</p>`;
+  // v23 (ítem 86): correo también para las personas usuarias (apagado por defecto) + temas
+  const mailOn = canPrivate() ? a.email !== false : a.email === true;
+  const off = a.temasOff || [];
+  const L = S.lang;
+  const mail = `<label class="check"><input type="checkbox" id="av-email" ${mailOn ? 'checked' : ''}> ${t('avEmail')}</label>
+    <p class="fine">${canPrivate() ? t('avEmailHelp') : (L === 'es' ? 'Además de al móvil, puedes recibir los avisos en el correo de tu perfil.' : 'Mugikorrean ez ezik, zure profileko helbidean ere jaso ditzakezu abisuak.')}</p>`;
+  const temas = `<div class="temas-box"><div class="temas-h"><strong>${L === 'es' ? 'Temas' : 'Gaiak'}</strong><button type="button" class="link-btn" id="tm-all">${off.length ? (L === 'es' ? 'Marcar todos' : 'Denak markatu') : (L === 'es' ? 'Quitar todos' : 'Denak kendu')}</button></div>
+    <p class="fine">${L === 'es' ? 'Marca de qué quieres recibir avisos (móvil y correo).' : 'Markatu zeri buruzko abisuak jaso nahi dituzun (mugikorra eta posta).'}</p>
+    ${TEMAS.map((x) => `<label class="check"><input type="checkbox" data-tema="${x.id}" ${off.includes(x.id) ? '' : 'checked'}> ${esc(x[L])}</label>`).join('')}
+    <p class="fine temas-siempre">${L === 'es' ? 'Te llegan siempre: las comunicaciones «General» y lo de tus roles' : 'Beti iristen zaizkizu: komunikazio «Orokorrak» eta zure rolei dagokiena'}${canPrivate() ? ': <b>' + esc(myRoles().filter((r) => r !== 'usuario').map((r) => ROLE_LABELS[r]?.[L] || r).join(' · ')) + '</b>' : ''}.</p></div>`;
   return `${mail}
     <div class="push-box">
       <p><strong>📱 ${t('avPush')}</strong><br><span class="${here ? 'ok-note' : 'muted'}">${here ? t('avPushOn') : t('avPushOff')}</span></p>
       ${iosBlock ? `<p class="notice card">${t('avIOS')}</p>`
         : `<button class="btn ${here ? 'secondary' : ''}" data-act="${here ? 'push-off' : 'push-on'}">${here ? t('avPushDisable') : t('avPushEnable')}</button>`}
-    </div>`;
+    </div>${temas}`;
 }
 
 // ---------- solicitud de acceso a la Intranet ----------
@@ -712,6 +737,18 @@ function viewProfile(view) {
     try { await api.updateMyAvisos(U.uid, avisos); S.profile.avisos = avisos; toast(t('saved'), 'ok'); }
     catch (err) { e.target.checked = !e.target.checked; toast(errMsg(err), 'error'); }
   });
+  // v23 (ítem 86): temas
+  const saveTemas = async (temasOff) => {
+    const avisos = { ...(S.profile.avisos || {}), temasOff };
+    try { await api.updateMyAvisos(U.uid, avisos); S.profile.avisos = avisos; toast(t('saved'), 'ok'); } catch (err) { toast(errMsg(err), 'error'); }
+    view.querySelectorAll('[data-tema]').forEach((cb) => { cb.checked = !temasOff.includes(cb.dataset.tema); });
+    const all = view.querySelector('#tm-all'); if (all) all.textContent = temasOff.length ? (S.lang === 'es' ? 'Marcar todos' : 'Denak markatu') : (S.lang === 'es' ? 'Quitar todos' : 'Denak kendu');
+  };
+  const bindTemas = () => {
+    view.querySelectorAll('[data-tema]').forEach((cb) => { cb.onchange = () => saveTemas(TEMAS.map((x) => x.id).filter((id) => !view.querySelector(`[data-tema="${id}"]`).checked)); });
+    const all = view.querySelector('#tm-all'); if (all) all.onclick = () => saveTemas((S.profile.avisos?.temasOff || []).length ? [] : TEMAS.map((x) => x.id));
+  };
+  bindTemas();
   const rqf = view.querySelector('#request-form'); if (rqf) bindRequestFields(rqf);
   view.querySelector('#request-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -787,7 +824,7 @@ async function viewAdmin(view, alive) {
   // v8: no se carga la lista completa (ahorra lecturas): solicitudes pendientes + grupos o búsqueda
   S.uById = S.uById || new Map();
   const remember = (list) => { list.forEach((u) => S.uById.set(u.uid, u)); return list; };
-  view.innerHTML = header(BY_ID.admin) + `<div id="admin-body"><p class="muted">${t('loading')}</p></div>`;
+  view.innerHTML = `<a class="back" href="${href('intranet', S.lang, 'g/personas')}">‹ ${t('back')}</a>` + header(BY_ID.admin) + `<div id="admin-body"><p class="muted">${t('loading')}</p></div>`;
   const body = view.querySelector('#admin-body');
   let pending;
   try { pending = remember(await api.listPending()); } catch (e) { body.innerHTML = `<p class="muted">${errMsg(e)}</p>`; return; }
@@ -1095,6 +1132,8 @@ root.addEventListener('submit', async (e) => {
   if (uid === S.user.uid && !roles.includes('admin')) roles.push('admin');
   roles = normRoles(roles);
   const data = { roles, rol: mainRole(roles), entidad: (f.get('entidad') || '').trim(), club: f.get('club') || '' };
+  // v23: casillas especiales (solo el administrador/a)
+  if (isAdmin() && form.querySelector('[name=perm]')) { const pm = f.getAll('perm'); data.permisos = Object.fromEntries(PERMISOS.map((p) => [p.k, pm.includes(p.k)])); }
   // v18: Técnico/a CTGN nunca con administración o presidencia
   if (roles.includes('tecnicoCTGN') && (roles.includes('admin') || roles.includes('presidente'))) { toast(t('tecNoAdmin'), 'error'); return; }
   form._ss?.saving();
@@ -1116,7 +1155,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 //  Si la persona está escribiendo (formulario a medias o una ventana abierta),
 //  no recarga: muestra «Hay una versión nueva · Actualizar» para no perder lo escrito.
 // ---------------------------------------------------------------------
-const APP_VERSION = '22';
+const APP_VERSION = '23';
 let escribiendo = false;
 document.addEventListener('input', (e) => { if (e.target?.closest?.('form, textarea, [contenteditable]') && !e.target.matches?.('[type=search], [data-fq]')) escribiendo = true; }, true);
 window.addEventListener('hashchange', () => { escribiendo = false; });

@@ -304,38 +304,12 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
     return viewDocs(view, alive, 'asamblea', parts[3] || null, adm);
   }
   if (!parts.length) {
-    if (staff) {
-      view.innerHTML = C.header('intranet') + `<div class="mi-list">
-        ${C.hasRole('presidente') ? card(hIntranet('presidencia'), '🏛️', L === 'es' ? 'Presidencia' : 'Lehendakaritza', L === 'es' ? 'Asamblea General · Junta Directiva' : 'Batzar Nagusia · Zuzendaritza Batzordea') : ''}
-        ${card(hIntranet('enviar'), '📣', tt('sendComm'), tt('sendCommSub'))}
-        ${card(hRoute('casos', 'federacion'), '🗂️', L === 'es' ? 'Solicitudes' : 'Eskaerak', L === 'es' ? 'De todos los roles, por temporada' : 'Rol guztienak, denboraldika', '<span class="mi-badge" id="casos-n" hidden></span>')}
-        ${card(hLiq(''), '🧾', tt('liqsAll'), tt('pendings') + ' / ' + tt('accepteds'), '<span class="mi-badge" id="liq-n" hidden></span>')}
-        ${card(hRoute('cesiones', 'federacion'), '📦', tt('cesiones'), tt('pendings') + ' · ' + (L === 'es' ? 'disponibilidad' : 'erabilgarritasuna'), '<span class="mi-badge" id="ces-n" hidden></span>')}
-        ${card(hRoute('sedes', 'federacion'), '🏟️', L === 'es' ? 'Reparto de sedes' : 'Egoitzen banaketa', L === 'es' ? 'Solicitudes de los clubes · Junta · Asamblea · resolución' : 'Kluben eskaerak · Zuzendaritza · Batzarra · ebazpena', '<span class="mi-badge" id="sed-n" hidden></span>')}
-        ${card(hRoute('promesas', 'federacion'), '⭐', L === 'es' ? 'Deportistas promesa' : 'Etorkizunezko kirolariak', L === 'es' ? 'Fichas de los clubes · Excel KirolData' : 'Kluben fitxak · KirolData Excel', '<span class="mi-badge" id="prom-n" hidden></span>')}
-        ${card(hRoute('avisos-app'), '📣', L === 'es' ? 'Pantalla emergente' : 'Leiho gainerakorra', L === 'es' ? 'Avisos y publicidad al abrir la app' : 'Abisuak eta publizitatea aplikazioa irekitzean')}
-        ${card(hRoute('directos'), '⏱️', tt('directos'), tt('directosSub'))}
-        ${C.isCTGNMgr() ? card(hRoute('ctgn'), '🏅', tt('ctgnZone'), tt('ctgnZoneSub')) : ''}
-      </div><h2>${tt('zones')}</h2><div class="mi-list">
-        ${ZONAS.filter((r) => r !== 'ctgn').map((r) => card(hIntranet('zona/' + r), zoneIcon(r), C.ROLE_LABELS[r][L], tt('zoneSub'))).join('')}
-        ${C.isCTGNMgr() ? card(C.href('ctgn', L), zoneIcon('ctgn'), C.ROLE_LABELS.ctgn[L], tt('zoneSub')) : ''}
-        ${card(hIntranet('zona/ctgn/docs'), zoneIcon('ctgn'), C.ROLE_LABELS.ctgn[L], L === 'es' ? 'Documentación' : 'Dokumentazioa')}
-        ${card(hIntranet('zona/tecnicoCTGN/docs'), zoneIcon('tecnicoCTGN'), C.ROLE_LABELS.tecnicoCTGN[L], L === 'es' ? 'Documentación' : 'Dokumentazioa')}
-        ${card(hIntranet('zona/personal'), '🏛️', tt('personalZone'), tt('personalSub'))}
-      </div><h2>${L === 'es' ? 'Asamblea General' : 'Batzar Nagusia'}</h2><div class="mi-list">
-        ${card(hIntranet('asamblea'), '🗳️', L === 'es' ? 'Asamblea General · correos y votos' : 'Batzar Nagusia · helbideak eta botoak', L === 'es' ? 'Quién recibe lo que se envía a la Asamblea' : 'Batzarrera bidaltzen dena nork jasotzen duen')}
-        ${card(hIntranet('zona/asamblea/docs'), '📚', L === 'es' ? 'Asamblea General · documentación' : 'Batzar Nagusia · dokumentazioa', L === 'es' ? 'Actas, cuentas, presupuestos, convocatorias…' : 'Aktak, kontuak, aurrekontuak, deialdiak…')}
-      </div>`;
-      C.api.listLiqs().then((l) => { const n = l.filter((c) => c.estado === 'pendiente').length; badge(view, '#liq-n', n, alive); }).catch(() => {});
-      C.api.listCasos?.(null).then((l) => badge(view, '#casos-n', l.filter((c) => c.estado === 'pendiente').length, alive)).catch(() => {});
-      C.api.listCesiones?.(null).then((l) => badge(view, '#ces-n', l.filter((c) => c.estado === 'pendiente').length, alive)).catch(() => {});
-      C.api.colList('promesas', [['estado', '==', 'pendiente']], null, 500).then((l) => badge(view, '#prom-n', l.length, alive)).catch(() => {});   // v21
-      return;
-    }
+    if (staff) return gestionHome(view, alive);   // v23 (ítem 93): Pendiente + 6 bloques
     // v15: sin «Intranet»: cada rol entra por su tarjeta del inicio
     if (mine.length === 1) { if (mine[0] === 'ctgn') { location.replace(C.href('ctgn', C.S.lang)); return; } return zoneHome(view, mine[0], false); }
     location.replace(C.href('home', C.S.lang)); return;
   }
+  if (parts[0] === 'g' && staff) return gestionGrupo(view, parts[1]);   // v23
   if (parts[0] === 'enviar' && staff) { view.innerHTML = back(hIntranet('')) + sendSection.html; sendSection.bind(view); return; }
   // compatibilidad con enlaces antiguos (avisos de documentos)
   if (parts[0] === 'gestiones') return viewGestiones(view, mine[0] || 'club', false);
@@ -355,10 +329,89 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
   }
   view.innerHTML = `<div class="card notice">${C.t('notFound')}</div>`;
 }
+// ---------- v23 (ítem 93): Gestión GIF en 6 bloques ----------
+const es_ = () => C.S.lang === 'es';
+const T2 = (eu, es) => (es_() ? es : eu);
+function gruposGestion() {
+  const L = C.S.lang; const hR = (id, x) => C.href(id, L, x);
+  const G = [
+    { k: 'comunicar', ic: '📣', t: T2('Komunikatu', 'Comunicar'), s: T2('Komunikazioak, leiho gainerakorra, zuzenekoak, sare sozialak', 'Comunicaciones, pantalla emergente, directos, redes'), items: [
+      C.hasRole('presidente') && [hIntranet('presidencia'), '🏛️', T2('Lehendakaritza', 'Presidencia'), T2('Batzar Nagusia · Zuzendaritza Batzordea', 'Asamblea General · Junta Directiva')],
+      [hIntranet('enviar'), '✉️', tt('sendComm'), tt('sendCommSub')],
+      [hR('avisos'), '🔔', T2('Komunikazioak', 'Comunicaciones'), T2('Bidalitakoak eta jasotakoak', 'Enviadas y recibidas')],
+      [hR('avisos-app'), '🪧', T2('Leiho gainerakorra', 'Pantalla emergente'), T2('Abisuak eta publizitatea aplikazioa irekitzean', 'Avisos y publicidad al abrir la app')],
+      [hR('directos'), '⏱️', tt('directos'), tt('directosSub')],
+      [hR('redes'), '📱', T2('Sare sozialak', 'Redes sociales'), T2('Argitalpenak sortu', 'Generar publicaciones')],
+    ] },
+    { k: 'tramites', ic: '🗂️', t: T2('Eskaerak eta izapideak', 'Solicitudes y trámites'), s: T2('Klubek eta kolektiboek eskatzen dutena', 'Lo que piden clubes y colectivos'), items: [
+      [hR('casos', 'federacion'), '🗂️', T2('Eskaerak', 'Solicitudes'), T2('Rol guztienak, denboraldika', 'De todos los roles, por temporada'), 'casos'],
+      [hLiq(''), '🧾', tt('liqsAll'), tt('pendings') + ' / ' + tt('accepteds'), 'liq'],
+      [hR('cesiones', 'federacion'), '📦', T2('Materialaren lagapena eta kontratazioa', 'Cesión y contratación de material'), T2('Kontratuak, aktak, erabilgarritasuna', 'Contratos, actas, disponibilidad'), 'ces'],
+      [hR('sedes', 'federacion'), '🏟️', T2('Egoitzen banaketa', 'Reparto de sedes'), T2('Zuzendaritza · Batzarra · ebazpena', 'Junta · Asamblea · resolución')],
+      [hR('promesas', 'federacion'), '⭐', T2('Etorkizunezko kirolariak', 'Deportistas promesa'), T2('Kluben fitxak · KirolData Excel', 'Fichas de los clubes · Excel KirolData'), 'prom'],
+      [hR('bajas', 'federacion'), '🏊', T2('Bajak eta erreleboak', 'Bajas y relevos'), T2('LENEX eta epeak', 'LENEX y plazos'), 'bajas'],
+      [hIntranet('zona/personal'), '🧾', tt('personalZone'), T2('Nire likidazioak', 'Mis liquidaciones')],
+      [hR('consultas', 'recibidas'), '📜', T2('Lehengo komunikazioak', 'Comunicaciones anteriores'), T2('Historia', 'Historial')],
+    ] },
+    { k: 'arbitral', ic: '⚖️', t: T2('Epaile estamentua', 'Estamento arbitral'), s: T2('Inkestak, gorabeherak, komunitatea', 'Encuestas, incidencias, comunidad'), items: [
+      [hR('arbitral', 'encuestas'), '🗳️', T2('Erabilgarritasun inkestak', 'Encuestas de disponibilidad'), T2('Argitaratu eta emaitzak ikusi', 'Publicar y ver resultados')],
+      [hR('arbitral', 'fichas'), '🪪', T2('Epaileen fitxak', 'Fichas arbitrales'), T2('Zona, aktibo, funtzioak', 'Zona, activo, funciones')],
+      [hR('arbitral', 'incidencias'), '⚠️', T2('Gorabeherak', 'Incidencias'), T2('Epaileek abisatzen dutena', 'Lo que avisan los árbitros/as'), 'inc'],
+      [hR('arbitral', 'comunidad'), '💬', T2('Komunitatea', 'Comunidad'), T2('Mezuak moderatu', 'Moderar mensajes')],
+    ] },
+    { k: 'docs', ic: '📚', t: T2('Dokumentazioa', 'Documentación'), s: T2('Pantaila bat, kolektiboa aukeratzen duzu', 'Una pantalla, eliges el colectivo'), items: [
+      ...['club', 'externo', 'tecnico', 'directivo', 'juez', 'ctgn', 'tecnicoCTGN', 'personal'].map((r) => [hIntranet(`zona/${r}/docs`), zoneIcon(r), r === 'personal' ? tt('personalZone') : C.ROLE_LABELS[r][L], tt('docsSub')]),
+      C.isCTGNMgr() && [hR('ctgn'), '🏅', tt('ctgnZone'), tt('ctgnZoneSub')],
+    ] },
+    { k: 'asamblea', ic: '🏛️', t: T2('Batzar Nagusia', 'Asamblea General'), s: T2('Helbideak, botoak eta dokumentuak', 'Correos, votos y documentos'), items: [
+      [hIntranet('asamblea'), '🗳️', T2('Helbideak eta botoak', 'Correos y votos'), T2('Batzarrera bidaltzen dena nork jasotzen duen', 'Quién recibe lo que se envía a la Asamblea')],
+      [hIntranet('zona/asamblea/docs'), '📚', T2('Dokumentazioa', 'Documentación'), T2('Aktak, kontuak, aurrekontuak, deialdiak…', 'Actas, cuentas, presupuestos, convocatorias…')],
+    ] },
+    { k: 'personas', ic: '👥', t: T2('Pertsonak eta rolak', 'Personas y roles'), s: T2('Pertsonak onartu, rolak eman eta kendu', 'Aceptar personas, dar y quitar roles'), items: [
+      [hR('admin'), '👥', T2('Pertsonak eta rolak', 'Personas y roles'), T2('Sarbide eskaerak, bilatu, rolak eta laukitxoak', 'Solicitudes de acceso, buscar, roles y casillas'), 'req'],
+    ] },
+  ];
+  G.forEach((g) => { g.items = g.items.filter(Boolean); });
+  return G;
+}
+async function contarPendientes() {
+  const n = {};
+  const q = (k, p) => p.then((v) => { n[k] = v; }).catch(() => { n[k] = 0; });
+  await Promise.all([
+    q('casos', C.api.colList('casos', [['estado', '==', 'pendiente']], null, 500).then((l) => l.length)),
+    q('liq', C.api.listLiqs().then((l) => l.filter((c) => c.estado === 'pendiente').length)),
+    q('ces', C.api.colList('cesiones', [['estado', '==', 'pendiente']], null, 500).then((l) => l.length)),
+    q('prom', C.api.colList('promesas', [['estado', '==', 'pendiente']], null, 500).then((l) => l.length)),
+    q('inc', C.api.colList('arbIncidencias', [['estado', '==', 'recibida']], null, 500).then((l) => l.length)),
+    q('bajas', C.api.colList('bajasRelevos', [['visto', '==', false]], null, 500).then((l) => l.length)),
+    q('req', C.api.countPending()),
+  ]);
+  return n;
+}
+const PEND_TXT = () => ({ casos: T2('Eskaerak', 'Solicitudes'), liq: T2('Likidazioak', 'Liquidaciones'), ces: T2('Lagapenak', 'Cesiones'), prom: T2('Promesak', 'Promesas'),
+  inc: T2('Gorabeherak', 'Incidencias'), bajas: T2('Bajak eta erreleboak', 'Bajas y relevos'), req: T2('Sarbide eskaerak', 'Solicitudes de acceso') });
+const PEND_HREF = () => ({ casos: C.href('casos', C.S.lang, 'federacion'), liq: hLiq(''), ces: C.href('cesiones', C.S.lang, 'federacion'), prom: C.href('promesas', C.S.lang, 'federacion'),
+  inc: C.href('arbitral', C.S.lang, 'incidencias'), bajas: C.href('bajas', C.S.lang, 'federacion'), req: C.href('admin', C.S.lang) });
+async function gestionHome(view, alive) {
+  const G = gruposGestion();
+  view.innerHTML = C.header('intranet') + `<section class="card pend-box"><div class="pend-h"><h2>${T2('Zain', 'Pendiente')}</h2><span class="fine" id="pend-sum">${C.t('loading')}</span></div><div class="pend-grid" id="pend"></div></section>
+    <div class="gg-grid">${G.map((g) => `<a class="gg-card" href="${hIntranet('g/' + g.k)}"><span class="gg-ic">${g.ic}</span><b>${esc(g.t)}</b><small>${esc(g.s)}</small><span class="mi-badge gg-n" data-gn="${g.k}" hidden></span></a>`).join('')}</div>`;
+  const n = await contarPendientes(); if (!alive()) return;
+  const keys = Object.keys(n).filter((k) => n[k] > 0); const tot = keys.reduce((a, k) => a + n[k], 0);
+  view.querySelector('#pend-sum').textContent = tot ? T2(`${tot} gauza erantzunaren zain`, `${tot} ${tot === 1 ? 'cosa espera' : 'cosas esperan'} respuesta`) : '';
+  view.querySelector('#pend').innerHTML = keys.length ? keys.map((k) => `<a class="pend-chip" href="${PEND_HREF()[k]}">${esc(PEND_TXT()[k])}<span class="mi-badge">${n[k]}</span></a>`).join('') : `<p class="pend-ok">✓ ${T2('Dena egunean', 'Todo al día')}</p>`;
+  for (const g of G) { const s = g.items.reduce((a, it) => a + (it[4] ? n[it[4]] || 0 : 0), 0); const b = view.querySelector(`[data-gn="${g.k}"]`); if (b && s) { b.textContent = s; b.hidden = false; } }
+}
+async function gestionGrupo(view, k) {
+  const g = gruposGestion().find((x) => x.k === k); if (!g) { view.innerHTML = `<div class="card notice">${C.t('notFound')}</div>`; return; }
+  view.innerHTML = back(hIntranet('')) + `<h1>${g.ic} ${esc(g.t)}</h1><div class="mi-list">${g.items.map((it) => card(it[0], it[1], it[2], it[3], it[4] ? `<span class="mi-badge" data-pn="${it[4]}" hidden></span>` : '')).join('')}</div>`;
+  if (g.items.some((it) => it[4])) contarPendientes().then((n) => { view.querySelectorAll('[data-pn]').forEach((b) => { const v = n[b.dataset.pn]; if (v) { b.textContent = v; b.hidden = false; } }); });
+}
 function badge(view, sel, n, alive) { const b = view.querySelector(sel); if (b && n && alive()) { b.textContent = n; b.hidden = false; } }
 function zoneHome(view, col, admin) {
   view.innerHTML = back(admin ? hIntranet('') : C.href('home', C.S.lang)) + `<h1>${zoneIcon(col)} ${esc(C.ROLE_LABELS[col][C.S.lang])}</h1>${admin ? `<p class="fine">${tt('zoneNote')}</p>` : ''}<div class="mi-list">
     ${col === 'ctgn' ? card(C.href('ctgn', C.S.lang), '🏅', C.S.lang === 'es' ? 'Zona CTGN' : 'GITZ gunea', tt('ctgnZoneSub')) : ''}
+    ${col === 'juez' ? card(C.href('arbitral', C.S.lang), '🗳️', C.S.lang === 'es' ? 'Encuestas, incidencias y comunidad' : 'Inkestak, gorabeherak eta komunitatea', C.S.lang === 'es' ? 'Disponibilidad, avisar a la federación, hablar entre árbitros/as' : 'Erabilgarritasuna, federazioari abisatu, epaileen artean hitz egin') : ''}
     ${card(hIntranet(`zona/${col}/gestiones`), '🗂️', tt('gestiones'), gestSub(col))}
     ${card(hIntranet(`zona/${col}/docs`), '📚', tt('docs'), tt('docsSub'))}
   </div>`;
@@ -381,7 +434,8 @@ function viewGestiones(view, col, admin) {
     ${card(C.href('casos', L, admin ? 'federacion/' + col : ''), '🗂️', L === 'es' ? 'Solicitudes a la federación' : 'Eskaerak federazioari', L === 'es' ? 'Conversación con la federación, por motivos' : 'Elkarrizketa federazioarekin, arrazoien arabera')}
     ${clubish ? card(C.href('cesiones', L, admin ? 'federacion' : ''), '📦', tt('cesiones'), tt('cesionesSub')) : ''}
     ${col === 'club' || col === 'tecnico' ? card(C.href('sedes', L, admin ? 'federacion' : ''), '🏟️', L === 'es' ? 'Solicitud de sede' : 'Egoitza eskaera', L === 'es' ? 'Ser sede u organizador de las competiciones' : 'Txapelketen egoitza edo antolatzaile izatea')
-      + card(C.href('promesas', L, admin ? 'federacion' : ''), '⭐', L === 'es' ? 'Deportistas promesa' : 'Etorkizunezko kirolariak', L === 'es' ? 'Fichas para la Diputación Foral (KirolData)' : 'Foru Aldundirako fitxak (KirolData)') : ''}
+      + card(C.href('promesas', L, admin ? 'federacion' : ''), '⭐', L === 'es' ? 'Deportistas promesa' : 'Etorkizunezko kirolariak', L === 'es' ? 'Fichas para la Diputación Foral (KirolData)' : 'Foru Aldundirako fitxak (KirolData)')
+      + card(C.href('bajas', L, admin ? 'federacion' : ''), '🏊', L === 'es' ? 'Bajas y relevos' : 'Bajak eta erreleboak', L === 'es' ? 'Competiciones con cronometraje electrónico' : 'Kronometraia elektronikoko txapelketak') : ''}
   </div>`;
 }
 

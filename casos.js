@@ -11,6 +11,15 @@
 import { X, tx, esc, back, card, loading, notice, toastErr, compsCalendario, compName, es, confirmSheet, editorLista, seasonBar, bindSeason, enTemporada, filtros, bindFiltros, coincide } from './ext-common.js';
 import { upload, openPrivate, fileIcon, galeria, bindGaleria, isMedia, borrarPropioBtn, bindBorrarPropio } from './gestiones.js';
 import { composer } from './mensaje.js';
+import { WP_CAL } from './waterpolo.js';
+
+/** v23: competiciones de la temporada de TODOS los calendarios publicados, agrupadas por disciplina */
+async function compsTodas() {
+  const nat = (await compsCalendario()).map((c) => ({ ...c, disc: 'nat' }));
+  const wp = WP_CAL.map((j) => ({ id: 'wp-j' + j.jornada, inicio: j.sabado, fin: j.domingo, disc: 'wp',
+    nombre: `Eskola Liga · ${j.jornada}. jardunaldia`, nombre_es: `Liga escolar · jornada ${j.jornada}` }));
+  return [{ k: 'nat', eu: 'Igeriketa', es: 'Natación', l: nat }, { k: 'wp', eu: 'Waterpoloa', es: 'Waterpolo', l: wp }].filter((g) => g.l.length);
+}
 
 // v16: motivos editables por la federación (config/motivosCasos). «comp» = pide la competición del calendario.
 // v17: «Solicitudes» para TODOS los roles (sustituye a «Comunicaciones con la federación»).
@@ -19,31 +28,34 @@ const GEN = () => [
   { id: 'pregunta', eu: 'Galdera', es: 'Pregunta' }, { id: 'duda', eu: 'Zalantza', es: 'Duda' }, { id: 'consulta', eu: 'Kontsulta', es: 'Consulta' },
   { id: 'sugerencia', eu: 'Iradokizuna', es: 'Sugerencia' }, { id: 'reclamacion', eu: 'Erreklamazioa', es: 'Reclamación' },
 ];
+// v23 (ítem 94): una sola lista para clubes y técnicos/as; la competición se pregunta con cualquier motivo
+const CLUBTEC = () => [
+  { id: 'sedes', eu: 'Egoitzak eta ordutegiak', es: 'Sedes y horarios' },
+  { id: 'licencias', eu: 'Lizentziak', es: 'Licencias' },
+  { id: 'certificados', eu: 'Ziurtagiriak', es: 'Certificados' },
+  { id: 'competiciones', eu: 'Txapelketak', es: 'Competiciones' },
+  { id: 'promesa', eu: 'Kirolari promesak', es: 'Deportistas promesa' },
+  { id: 'comite', eu: 'Batzorde teknikoa', es: 'Comité técnico' },
+  { id: 'deportistas', eu: 'Kirolariak', es: 'Deportistas' },
+  { id: 'aspectos', eu: 'Alderdi teknikoak', es: 'Aspectos técnicos' },
+  { id: 'seleccion', eu: 'Gipuzkoako selekzioa', es: 'Selección guipuzcoana' },
+  { id: 'tecnificacion', eu: 'Teknifikazioa', es: 'Tecnificación' },
+  { id: 'ctgn', eu: 'GITZ', es: 'CTGN' },
+];
 const MOTIVOS_BASE = {
-  club: [
-    { id: 'sedes', eu: 'Egoitzak eta ordutegiak', es: 'Sedes y horarios' },
-    { id: 'licencias', eu: 'Lizentziak', es: 'Licencias' },
-    { id: 'certificados', eu: 'Ziurtagiriak', es: 'Certificados' },
-    { id: 'competicion', eu: 'Txapelketa', es: 'Competición', comp: true },
-  ],
-  tecnico: [
-    { id: 'promesa', eu: 'Kirolari promesak', es: 'Deportistas promesa' },
-    { id: 'comite', eu: 'Batzorde teknikoa', es: 'Comité técnico' },
-    { id: 'deportistas', eu: 'Kirolariak', es: 'Deportistas' },
-    { id: 'aspectos', eu: 'Alderdi teknikoak', es: 'Aspectos técnicos' },
-    { id: 'seleccion', eu: 'Gipuzkoako selekzioa', es: 'Selección guipuzcoana' },
-    { id: 'competiciones', eu: 'Txapelketak', es: 'Competiciones', comp: true },
-    { id: 'tecnificacion', eu: 'Teknifikazioa', es: 'Tecnificación' },
-    { id: 'ctgn', eu: 'GITZ', es: 'CTGN' },
-  ],
+  clubtec: CLUBTEC(),
   // v20: entidades externas: cesión de material (abre la solicitud de material) y contratación de servicios
   externo: [
     { id: 'cesion', eu: 'Materialaren lagapena', es: 'Cesión de material', cesion: true },
-    { id: 'servicios', eu: 'Zerbitzuen kontratazioa', es: 'Contratación de servicios' },
+    { id: 'servicios', eu: 'Zerbitzuen kontratazioa', es: 'Contratación de servicios', servicio: true },
   ],
   juez: GEN(), directivo: GEN(), ctgn: GEN(), tecnicoCTGN: GEN(), usuario: GEN(),
 };
 const GRUPOS = ['club', 'externo', 'tecnico', 'juez', 'directivo', 'ctgn', 'tecnicoCTGN', 'usuario'];
+const GRUPOS_MOT = ['clubtec', 'externo', 'juez', 'directivo', 'ctgn', 'tecnicoCTGN', 'usuario'];   // v23: club y técnico/a comparten lista
+const grupoMot = (g) => (g === 'club' || g === 'tecnico' ? 'clubtec' : g);
+// v23: antiguos (para mostrar solicitudes de antes)
+const ANTIGUOS = [{ id: 'competicion', eu: 'Txapelketa', es: 'Competición' }];
 const COMO = {
   club: { eu: 'Klub gisa', es: 'Como club', ic: '🏢', g: { eu: 'Klubak', es: 'Clubes' } },
   externo: { eu: 'Kanpoko erakunde gisa', es: 'Como entidad externa', ic: '🤝', g: { eu: 'Kanpoko erakundeak', es: 'Entidades externas' } },
@@ -58,10 +70,11 @@ let MOT = null;
 async function motivos(force) {
   if (MOT && !force) return MOT;
   const d = await X.C.api.colGet('config', 'motivosCasos').catch(() => null);
-  MOT = {}; for (const g of GRUPOS) MOT[g] = d?.[g]?.length ? d[g] : MOTIVOS_BASE[g];
+  MOT = {}; for (const g of GRUPOS_MOT) MOT[g] = d?.[g]?.length ? d[g] : MOTIVOS_BASE[g];
+  MOT.club = MOT.tecnico = MOT.clubtec;
   return MOT;
 }
-const allMot = () => GRUPOS.flatMap((g) => (MOT?.[g] || MOTIVOS_BASE[g]));
+const allMot = () => [...GRUPOS_MOT.flatMap((g) => (MOT?.[g] || MOTIVOS_BASE[g])), ...ANTIGUOS];
 const motDe = (id) => allMot().find((m) => m.id === id);
 /** Como qué puede actuar esta persona */
 function comoOpts() {
@@ -171,41 +184,55 @@ async function newCaso(view, como) {
     como = ops[0];
   }
   if (como === 'club' && !P.clubId) { view.innerHTML = back(h('')) + notice(tx('Zure kontuak ez du klubik esleituta.', 'Tu cuenta no tiene club asignado.')); return; }
-  const lista = (await motivos())[como].filter((m) => !m.oculto);
+  const lista = (await motivos())[grupoMot(como)].filter((m) => !m.oculto);
+  const siempreComp = como === 'club' || como === 'tecnico';   // v23 (ítem 94)
   const comp = composer('nc');
+  const radios = (name, ops) => `<div class="seg seg-wrap">${ops.map(([v, t], i) => `<label class="radio-pill"><input type="radio" name="${name}" value="${v}" ${i ? '' : 'checked'}> ${t}</label>`).join('')}</div>`;
   view.innerHTML = back(h('')) + `<h1>＋ ${tx('Eskaera berria', 'Nueva solicitud')}</h1>
     <form class="card form" id="nc"><p class="fine">${como === 'club' ? `🏢 ${esc(P.club)} · ${esc(lab(COMO.club))}` : `${COMO[como].ic} ${esc(lab(COMO[como]))} · ${esc(C.fullName(P))}`}</p>
-      <label>${tx('Arrazoia', 'Motivo')}<select name="motivo" required><option value="">—</option>${lista.map((m) => `<option value="${esc(m.id)}">${esc(lab(m))}</option>`).join('')}</select></label>
-      <div id="nc-comp" hidden><label>${tx('Mota', 'Tipo')}<select name="sub">${Object.keys(SUB).map((k) => `<option value="${k}">${esc(lab(SUB[k]))}</option>`).join('')}</select></label>
-        <label>${tx('Txapelketa (egutegitik)', 'Competición (del calendario)')}<select name="comp"><option value="">${C.t('loading')}</option></select></label>
-        <label data-otra hidden>${tx('Txapelketaren izena', 'Nombre de la competición')}<input name="compOtra" maxlength="120"></label></div>
+      <label>${siempreComp ? '1 · ' : ''}${tx('Arrazoia', 'Motivo')}<select name="motivo" required><option value="">—</option>${lista.map((m) => `<option value="${esc(m.id)}">${esc(lab(m))}</option>`).join('')}</select></label>
+      <div id="nc-compwrap" ${siempreComp ? '' : 'hidden'}>
+        <label>${siempreComp ? '2 · ' : ''}${tx('Txapelketaren bati buruzkoa da?', '¿Es sobre alguna competición?')}<select name="comp"><option value="no">${C.t('loading')}</option></select>
+          <small class="fine">${tx('Argitaratutako egutegietako denboraldiko txapelketak.', 'Las competiciones de la temporada de los calendarios publicados.')}</small></label>
+        <label data-otra hidden>${tx('Txapelketaren izena', 'Nombre de la competición')}<input name="compOtra" maxlength="120"></label>
+        <div id="nc-sub" hidden class="sub-box">
+          <fieldset><legend>${siempreComp ? '3 · ' : ''}${tx('Mota', 'Tipo')}</legend>${radios('tipo', [['sol', tx('Eskaera', 'Solicitud')], ['recl', tx('Erreklamazioa', 'Reclamación')]])}</fieldset>
+          <fieldset><legend>${siempreComp ? '4 · ' : ''}${tx('Noiz', 'Momento')}</legend>${radios('mom', [['pre', tx('Txapelketa aurretik', 'Pre-competición')], ['post', tx('Txapelketa ondoren', 'Post-competición')]])}</fieldset>
+        </div>
+      </div>
       <label>${tx('Gaia', 'Asunto')}<input name="asunto" maxlength="120" required></label>
       ${comp.html}
       <button class="btn" id="nc-send">${tx('Bidali', 'Enviar')}</button></form>`;
   const f = view.querySelector('#nc'); const cm = comp.bind(view);
-  let comps = []; const esComp = () => !!lista.find((m) => m.id === f.motivo.value)?.comp;
-  f.motivo.onchange = async () => {
+  const grupos = await compsTodas(); const flat = grupos.flatMap((g) => g.l);
+  f.comp.innerHTML = `<option value="no">${tx('Ez da txapelketa bati buruzkoa', 'Ninguna competición')}</option>` + grupos.map((g) => `<optgroup label="${esc(lab(g))}">${g.l.map((c) => `<option value="${flat.indexOf(c)}">${c.inicio.split('-').reverse().join('/')} · ${esc(compName(c))}</option>`).join('')}</optgroup>`).join('') + `<option value="otra">${tx('Beste bat (idatzi)', 'Otra (escribir)')}</option>`;
+  const esComp = () => (siempreComp ? f.comp.value !== 'no' : !!lista.find((m) => m.id === f.motivo.value)?.comp);
+  const sync = () => { view.querySelector('#nc-compwrap').hidden = !siempreComp && !lista.find((m) => m.id === f.motivo.value)?.comp;
+    view.querySelector('#nc-sub').hidden = f.comp.value === 'no'; view.querySelector('[data-otra]').hidden = f.comp.value !== 'otra'; };
+  f.motivo.onchange = () => {
     // v20: «Cesión de material» va al formulario de cesión (con contrato)
     if (lista.find((m) => m.id === f.motivo.value)?.cesion) { location.hash = C.href('cesiones', C.S.lang, 'nueva'); return; }
-    const on = esComp(); view.querySelector('#nc-comp').hidden = !on;
-    if (on && !comps.length) { comps = await compsCalendario();
-      f.comp.innerHTML = `<option value="">—</option>` + comps.map((c, i) => `<option value="${i}">${c.inicio.split('-').reverse().join('/')} · ${esc(compName(c))}</option>`).join('') + `<option value="otra">${tx('Beste bat (egutegian ez dagoena)', 'Otra (no está en el calendario)')}</option>`; }
+    if (como === 'externo' && (f.motivo.value === 'servicios' || lista.find((m) => m.id === f.motivo.value)?.servicio)) { location.hash = C.href('cesiones', C.S.lang, 'servicio'); return; }   // v23 (ítem 87)
+    if (!siempreComp && !lista.find((m) => m.id === f.motivo.value)?.comp) f.comp.value = 'no';
+    sync();
   };
-  f.comp.onchange = () => { view.querySelector('[data-otra]').hidden = f.comp.value !== 'otra'; };
+  f.comp.onchange = sync; sync();
   f.onsubmit = async (e) => {
     e.preventDefault();
     if (!cm.text() && !cm.files().length) return C.toast(tx('Idatzi mezu bat edo gehitu fitxategi bat.', 'Escribe un mensaje o añade un archivo.'), 'error');
-    if (esComp() && (!f.comp.value || (f.comp.value === 'otra' && !f.compOtra.value.trim()))) return C.toast(tx('Aukeratu txapelketa.', 'Elige la competición.'), 'error');
+    if (!siempreComp && lista.find((m) => m.id === f.motivo.value)?.comp && f.comp.value === 'no') return C.toast(tx('Aukeratu txapelketa.', 'Elige la competición.'), 'error');
+    if (f.comp.value === 'otra' && !f.compOtra.value.trim()) return C.toast(tx('Idatzi txapelketaren izena.', 'Escribe el nombre de la competición.'), 'error');
     const btn = view.querySelector('#nc-send'); btn.disabled = true; btn.textContent = tx('Igotzen…', 'Subiendo…');
     try {
       const adj = await uploadAll(cm.files(), { club: P.club || C.fullName(P), como });
       const otra = f.comp.value === 'otra' ? f.compOtra.value.trim() : '';
-      const c = !otra && f.comp.value !== '' && comps[+f.comp.value];
+      const c = !otra && esComp() && flat[+f.comp.value];
       const m = lista.find((x) => x.id === f.motivo.value);
+      const sub = esComp() ? `${f.tipo.value}-${f.mom.value}` : '';
       const msg = { uid: C.S.user.uid, nombre: C.fullName(P), lado: 'club', texto: cm.text(), adjuntos: adj, fecha: Date.now() };
       const id = await C.api.colAdd('casos', { como, clubId: P.clubId || '', club: P.club || '', uid: C.S.user.uid, autorNombre: C.fullName(P), email: C.S.user.email, idioma: C.S.lang,
-        motivo: m.id, motivoTxt: { eu: m.eu, es: m.es }, sub: esComp() ? f.sub.value : '',
-        competicion: c ? { id: c.id, nombre: c.nombre, nombre_es: c.nombre_es, inicio: c.inicio } : otra ? { id: '', nombre: otra, nombre_es: otra, inicio: '' } : null,
+        motivo: m.id, motivoTxt: { eu: m.eu, es: m.es }, sub,
+        competicion: c ? { id: c.id, nombre: c.nombre, nombre_es: c.nombre_es, inicio: c.inicio, disc: c.disc } : otra ? { id: '', nombre: otra, nombre_es: otra, inicio: '' } : null,
         asunto: f.asunto.value.trim(), estado: 'pendiente', mensajes: [msg], ultimo: Date.now(), avisoFed: true, avisoClub: false, leidoClub: true });
       C.toast(tx('Bidalita. Federazioari abisatu zaio.', 'Enviada. Se ha avisado a la federación.'), 'ok'); location.hash = h(id);
     } catch (err) { toastErr(err); btn.disabled = false; btn.textContent = tx('Bidali', 'Enviar'); }
@@ -215,9 +242,11 @@ async function newCaso(view, como) {
 /** v17: editor único de listas (crear, renombrar EU/ES, ocultar) */
 async function gestionarMotivos(onDone) {
   const C = X.C; const M = await motivos(true);
-  editorLista({ titulo: tx('Arrazoiak', 'Motivos'), grupos: GRUPOS.map((g) => ({ k: g, label: lab(COMO[g].g) })), datos: M,
+  const nom = (g) => (g === 'clubtec' ? tx('Klubak eta teknikariak', 'Clubes y técnicos/as') : lab(COMO[g].g));
+  const datos = {}; for (const g of GRUPOS_MOT) datos[g] = M[g];
+  editorLista({ titulo: tx('Arrazoiak', 'Motivos'), grupos: GRUPOS_MOT.map((g) => ({ k: g, label: nom(g) })), datos,
     extra: (x) => (x.comp ? `<small class="fine">🏊 ${tx('egutegiko txapelketa', 'competición del calendario')}</small>` : ''),
-    onSave: async (D) => { await C.api.colSet('config', 'motivosCasos', D, false); MOT = D; onDone?.(); } });
+    onSave: async (D) => { await C.api.colSet('config', 'motivosCasos', D, false); MOT = null; await motivos(true); onDone?.(); } });
 }
 
 async function casoDetail(view, alive, id) {

@@ -40,6 +40,8 @@ const cicloDe = (uid) => api().colGet('ctgnCiclo', uid).catch(() => null);
 
 export async function viewCTGN(view, alive, extra) {
   const C = X.C; const mgr = C.isCTGNMgr(); const ath = C.hasRole('ctgn');
+  // v23 (ítem 89): personas designadas por el administrador/a: SOLO ven el plan semanal
+  if (!mgr && !ath && C.perm('planCTGN')) return planSoloLectura(view, alive);
   if (!mgr && !ath) { view.innerHTML = notice('🔒 ' + C.t('noAccess')); return; }
   // v16: el sexo lo indica la propia deportista; si falta (fichas antiguas o rol dado a mano), se le pregunta al entrar
   if (ath && !['F', 'M'].includes(C.S.profile.sexo)) return pedirSexo(view, alive, extra);
@@ -982,4 +984,25 @@ async function informes(view, alive) {
     x.fillStyle = '#5f6b7a'; x.font = '15px system-ui, sans-serif'; x.fillText(tx('Eskala 1-5 (5 = primeran) · egun motak: entrenamendua, txapelketa, atsedena, daturik gabe', 'Escala 1-5 (5 = de maravilla) · días: entrenamiento, competición, descanso, sin datos'), 40, y + 40);
     descargar(await canvasJpg(cv), `CTGN-${st.tipo}-${st.hasta}.jpg`);
   };
+}
+
+// ---------------------------------------------------------------------
+//  v23 (ítem 89): plan semanal del CTGN, solo lectura (casilla «Ver plan semanal CTGN»)
+//  Nada de bienestar, ciclo, RM, informes ni entrenamientos diarios.
+// ---------------------------------------------------------------------
+async function planSoloLectura(view, alive) {
+  const C = X.C; const st = (C.S.planRO ||= { lunes: (() => { const t = isoDay(); const d = new Date(t + 'T12:00:00'); return addDays(t, -((d.getDay() + 6) % 7)); })() });
+  view.innerHTML = loading();
+  const [ls, tipos] = await Promise.all([api().colList('ctgnEntrenos', [['periodo', '==', 'semanal']], null, 500).catch(() => []), bloquesTipos()]);
+  if (!alive()) return;
+  const e = ls.filter((x) => x.semana === st.lunes).sort((a, b) => (b.fecha || 0) - (a.fecha || 0))[0];
+  view.innerHTML = back(C.href('home', C.S.lang)) + `<h1>🗓️ ${tx('GITZeko asteko plana', 'Plan semanal del CTGN')}</h1>
+    <p><span class="chip on">${tx('Irakurtzeko bakarrik', 'Solo lectura')}</span></p>
+    <div class="cal-nav"><button class="link" id="pw-p" aria-label="‹">‹</button><b>${tx('Astea', 'Semana')} ${dmy(st.lunes)}–${dmy(addDays(st.lunes, 6))}</b><button class="link" id="pw-n" aria-label="›">›</button></div>
+    ${e ? `${sinNada(e.bloques).length ? `<section class="card">${planGrid(e.bloques, tipos, e.semana, false)}</section>` : ''}
+      ${e.texto ? `<section class="card"><p>${esc(e.texto).replace(/\n/g, '<br>')}</p></section>` : ''}
+      ${(e.fotos || []).length || (e.docs || []).length ? `<p class="fine">${tx('Plan honek fitxategiak ditu; GITZeko taldeak bakarrik ikusten ditu.', 'Este plan tiene archivos adjuntos; solo los ve el equipo del CTGN.')}</p>` : ''}`
+      : `<p class="muted">${tx('Aste honetarako ez dago planik argitaratuta.', 'No hay plan publicado para esta semana.')}</p>`}`;
+  view.querySelector('#pw-p').onclick = () => { st.lunes = addDays(st.lunes, -7); planSoloLectura(view, alive); };
+  view.querySelector('#pw-n').onclick = () => { st.lunes = addDays(st.lunes, 7); planSoloLectura(view, alive); };
 }

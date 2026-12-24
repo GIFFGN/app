@@ -75,5 +75,21 @@ export function clausulas(c) {
     ['12. Legeria eta jurisdikzioa', 'Kontratu hau Espainiako legeriaren menpe dago. Edozein gatazkatarako, aldeek Donostiako epaitegi eta auzitegien mende jartzen dira.',
       '12. Legislación y jurisdicción', 'Este contrato se rige por la legislación española. Para cualquier controversia, las partes se someten a los juzgados y tribunales de Donostia / San Sebastián.'],
   ];
-  return L;
+  if (!c.servicio) return L;
+  // v23 (ítem 87): contrato de SERVICIOS de competición (de pago). BORRADOR: revisar con la asesoría.
+  const F2 = c.factura || {}; const iRes = L.findIndex((k) => k[2].startsWith('10.'));
+  const S = [
+    ['1. Xedea', 'Gipuzkoako Igeriketa Federazioak kontratatzaileari txapelketa-zerbitzuak ematen dizkio adierazitako ekitaldirako: I. eranskineko materialaren aldi baterako erabilera eta II. eranskineko langileak (epaileak eta laguntzaileak), dagokionaren arabera.',
+      '1. Objeto', 'La Federación Gipuzkoana de Natación presta al contratante los servicios de competición para el evento indicado: el uso temporal del material del Anexo I y el personal del Anexo II (árbitros/as y auxiliares), según corresponda.'],
+    L[1],
+    ['3. Prezioa eta ordaintzeko modua', `Zerbitzuen prezio osoa ${F2.importe || '—'} da (BEZa barne), ${F2.numero || '—'} zenbakiko fakturaren arabera. Ordaintzeko modua: ${F2.pago || '—'}.`,
+      '3. Precio y forma de pago', `El precio total de los servicios es de ${F2.importe || '—'} (IVA incluido), según la factura nº ${F2.numero || '—'}. Forma de pago: ${F2.pago || '—'}.`],
+    ['4. Langileak', 'Federazioak II. eranskinean adierazitako langileak jarriko ditu, adierazitako egun eta ordutegietan. Kontratatzaileak instalaziorako sarbidea eta lan egiteko baldintza egokiak bermatuko ditu. Garraioa, muntaketa eta desmuntaketa ez daude sartuta, oharretan bestela adierazi ezean.',
+      '4. Personal', 'La federación aportará el personal indicado en el Anexo II, en los días y horarios señalados. El contratante garantizará el acceso a la instalación y unas condiciones de trabajo adecuadas. No incluye transporte, montaje ni desmontaje, salvo que se indique en las observaciones.'],
+    ...L.slice(4, iRes).map((k) => [k[0], k[1].replace(/Lagapen-hartzaile/g, 'Kontratatzaile').replace(/lagapen-hartzaile/g, 'kontratatzaile').replace(/lagapenean/g, 'zerbitzuan'), k[2], k[3].replace(/cesionario/g, 'contratante').replace(/durante la cesión/g, 'durante el servicio')]),
+    ['9b. Ezeztatzea', 'Kontratatzaileak ekitaldia baino 7 egun lehenago baino beranduago ezeztatzen badu, federazioak ordurako izandako gastuak fakturatu ahal izango ditu.',
+      '9b. Cancelación', 'Si el contratante cancela con menos de 7 días de antelación al evento, la federación podrá facturar los gastos ya realizados.'],
+    ...L.slice(iRes).map((k) => [k[0], k[1].replace(/lagapen hau/g, 'zerbitzu hau').replace(/materiala berehala berreskuratu/g, 'materiala berehala berreskuratu eta zerbitzua eten'), k[2], k[3].replace(/esta cesión/g, 'este servicio').replace(/recuperar el material de inmediato/g, 'recuperar el material y suspender el servicio de inmediato')]),
+  ];
+  return S;
 }

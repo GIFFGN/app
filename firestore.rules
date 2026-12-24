@@ -36,6 +36,10 @@ service cloud.firestore {
     // v18: la gestión del CTGN es el rol «Técnico/a CTGN». NUNCA a la vez que administración o presidencia.
     function gestValida(d) { return !(rolesDe(d).hasAny(['tecnicoCTGN']) && rolesDe(d).hasAny(['admin', 'presidente'])); }
     function isCTGNMgr() { return tieneRol('tecnicoCTGN') && !tieneAlguno(['admin', 'presidente']); }
+    // v23: casillas especiales que marca el administrador/a (usuarios.permisos)
+    function permiso(k) { return verified() && me().get('permisos', {}).get(k, false) == true; }
+    function gestArb()  { return isStaff() || permiso('arbitral'); }
+    function dirComp()  { return isStaff() || permiso('direccion'); }
 
     // ---------- Fichas de usuario ----------
     function validPerson(d) {
@@ -230,6 +234,7 @@ service cloud.firestore {
     }
     // v14: tipos de bloque del plan semanal creados por el entrenador/a
     match /config/bloquesCTGN {
+      allow read: if permiso('planCTGN');
       allow read: if tieneRol('ctgn') || isCTGNMgr();
       allow write: if isCTGNMgr();
     }
@@ -264,7 +269,8 @@ service cloud.firestore {
       allow write: if tieneRol('ctgn') && request.auth.uid == uid;
     }
     match /ctgnEntrenos/{id} {
-      allow read: if tieneRol('ctgn') || isCTGNMgr();
+      // v23 (ítem 89): con «Ver plan semanal CTGN», solo los planes semanales
+      allow read: if tieneRol('ctgn') || isCTGNMgr() || (permiso('planCTGN') && resource.data.periodo == 'semanal');
       allow write: if isCTGNMgr();
     }
 
@@ -360,7 +366,9 @@ service cloud.firestore {
       allow create: if (cesMia(request.resource.data) || (isStaff() && request.resource.data.porFederacion == true))
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.estado == 'pendiente'
-        && request.resource.data.items is map;
+        && request.resource.data.items is map
+        // v23 (ítem 87): contratación de servicios (personal por día)
+        && (!('personal' in request.resource.data) || (request.resource.data.personal is list && request.resource.data.personal.size() <= 10));
       // La entidad solo firma el contrato cuando está listo
       allow update: if isStaff() || (cesMia(resource.data)
         && resource.data.estado == 'firma' && request.resource.data.estado == 'firmada'
@@ -383,6 +391,95 @@ service cloud.firestore {
     match /directos/{id} {
       allow read: if verified();
       allow write: if isStaff();
+    }
+      // =================================================================
+    //  v23 · ESTAMENTO ARBITRAL (ítems 88 y 92)
+    // =================================================================
+    match /config/arbitral {
+      allow read: if verified();
+      allow write: if gestArb();
+    }
+    // Ficha: el árbitro/a crea la suya y elige la zona UNA vez; zona, activo y funciones los cambia quien gestiona
+    match /arbFichas/{uid} {
+      allow read: if gestArb() || (verified() && request.auth.uid == uid);
+      allow create: if gestArb() || (tieneRol('juez') && request.auth.uid == uid && request.resource.data.uid == uid
+        && request.resource.data.activo == true && request.resource.data.funciones.size() == 0);
+      allow update: if gestArb() || (tieneRol('juez') && request.auth.uid == uid && resource.data.get('zona', '') == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['zona', 'nombre', 'actualizado']));
+      allow delete: if gestArb();
+    }
+    match /arbEncuestas/{id} {
+      allow read: if tieneRol('juez') || gestArb();
+      allow write: if gestArb();
+    }
+    // Respuesta: solo la propia y solo antes del cierre (después, ni crear ni cambiar)
+    match /arbRespuestas/{id} {
+      allow read: if gestArb() || (verified() && resource.data.uid == request.auth.uid);
+      allow create, update: if tieneRol('juez') && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.enc + '_' + request.auth.uid
+        && request.time.toMillis() < get(/databases/$(database)/documents/arbEncuestas/$(request.resource.data.enc)).data.cierreTs
+        && request.resource.data.resp is map && request.resource.data.comentario.size() <= 300;
+      allow delete: if gestArb();
+    }
+    match /arbIncidencias/{id} {
+      allow read: if gestArb() || (verified() && resource.data.uid == request.auth.uid);
+      allow create: if tieneRol('juez') && request.resource.data.uid == request.auth.uid && request.resource.data.estado == 'recibida'
+        && request.resource.data.texto is string && request.resource.data.texto.size() <= 2000
+        && request.resource.data.adjuntos is list && request.resource.data.adjuntos.size() <= 5;
+      allow update: if gestArb();
+      allow delete: if gestArb() || (verified() && resource.data.uid == request.auth.uid && resource.data.estado == 'recibida');
+    }
+    // Comunidad: los temas y respuestas NO llevan el uid (anonimato frente a los demás árbitros/as);
+    // la autoría real está en arbAutoria, que solo lee quien gestiona (y la propia persona).
+    function autoriaMia(k) { return exists(/databases/$(database)/documents/arbAutoria/$(k))
+      && get(/databases/$(database)/documents/arbAutoria/$(k)).data.uid == request.auth.uid; }
+    match /arbAutoria/{k} {
+      allow read: if gestArb() || (verified() && resource.data.uid == request.auth.uid);
+      allow create: if (tieneRol('juez') || gestArb()) && request.resource.data.uid == request.auth.uid
+        && request.resource.data.anonimo is bool;
+      allow delete: if gestArb();
+    }
+    match /arbTemas/{tid} {
+      allow read: if tieneRol('juez') || gestArb();
+      allow create: if (tieneRol('juez') || gestArb()) && autoriaMia(tid) && !('uid' in request.resource.data)
+        && request.resource.data.titulo.size() <= 120 && request.resource.data.texto.size() <= 3000
+        && (request.resource.data.anonimo == true ? request.resource.data.nombre == '' : true);
+      // Contador de respuestas y última actividad (cualquiera del estamento); el resto, quien gestiona
+      allow update: if gestArb() || ((tieneRol('juez')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nResp', 'ultimo']));
+      allow delete: if gestArb() || autoriaMia(tid);
+      match /resp/{rid} {
+        allow read: if tieneRol('juez') || gestArb();
+        allow create: if (tieneRol('juez') || gestArb()) && autoriaMia(tid + '__' + rid) && !('uid' in request.resource.data)
+          && request.resource.data.texto.size() <= 3000 && (request.resource.data.anonimo == true ? request.resource.data.nombre == '' : true);
+        allow delete: if gestArb() || autoriaMia(tid + '__' + rid);
+      }
+    }
+
+    // =================================================================
+    //  v23 · BAJAS Y RELEVOS (ítem 90)
+    //  bajasMeets: estructura (pruebas y series, sin datos personales).
+    //  bajasMeets/{id}/clubes/{clubId}: nadadores/as de ESE club (solo los ve ese club).
+    // =================================================================
+    match /config/bajasClubes {
+      allow read, write: if dirComp();
+    }
+    match /bajasMeets/{mid} {
+      allow read: if dirComp() || (clubish() && resource.data.activo == true);
+      allow write: if dirComp();
+      match /clubes/{cid} {
+        allow read: if dirComp() || (clubish() && cid == myClub());
+        allow write: if dirComp();
+      }
+    }
+    function meetAbierto(mid) { return get(/databases/$(database)/documents/bajasMeets/$(mid)).data.activo == true
+      && request.time.toMillis() < get(/databases/$(database)/documents/bajasMeets/$(mid)).data.cierreTs; }
+    match /bajasRelevos/{id} {
+      allow read: if dirComp() || (clubish() && resource.data.clubId == myClub());
+      allow create: if clubish() && request.resource.data.clubId == myClub() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.tipo in ['baja', 'relevo'] && request.resource.data.visto == false && meetAbierto(request.resource.data.mid);
+      allow update: if dirComp() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visto']);
+      // Se puede retirar lo enviado mientras el plazo está abierto
+      allow delete: if dirComp() || (clubish() && resource.data.clubId == myClub() && meetAbierto(resource.data.mid));
     }
   }
 }
