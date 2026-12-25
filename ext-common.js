@@ -31,7 +31,7 @@ export async function compsCalendario() {
   try {
     const idx = await X.C.api.getCalendarIndex(); if (!idx?.actual) return [];
     const cal = await X.C.api.getCalendar(idx.actual);
-    return (cal?.competiciones || []).map((c) => ({ id: c.id, inicio: c.inicio, fin: c.fin || c.inicio, nombre: String(c.nombre || '').split('\n')[0].trim(),
+    return (cal?.competiciones || []).map((c) => ({ id: c.id, inicio: c.inicio, fin: c.fin || c.inicio, sedes: c.sedes || [], crono: c.crono || '', tipo: c.tipo || '', nombre: String(c.nombre || '').split('\n')[0].trim(),
       nombre_es: (c.nombre_es || String(c.nombre || '').split('\n')[1] || '').trim() || X.C.nombreEs(String(c.nombre || '').split('\n')[0].trim()) }))
       .sort((a, b) => a.inicio.localeCompare(b.inicio));
   } catch (e) { console.warn(e); return []; }

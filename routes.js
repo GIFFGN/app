@@ -70,6 +70,10 @@ const TREE = [
   { id: 'arbitral', eu: 'epaile-estamentua', es: 'estamento-arbitral', t: { eu: 'Epaile estamentua', es: 'Estamento arbitral' }, hidden: true, sub: true },
   { id: 'bajas', eu: 'bajak-eta-erreleboak', es: 'bajas-y-relevos', t: { eu: 'Bajak eta erreleboak', es: 'Bajas y relevos' }, hidden: true, sub: true },
   { id: 'redes', eu: 'sare-sozialak', es: 'redes-sociales', t: { eu: 'Sare sozialak', es: 'Redes sociales' }, hidden: true, sub: true },
+  // v24: informes y memoria, Selección guipuzcoana y valoración de sedes (el acceso se comprueba dentro)
+  { id: 'informes', eu: 'txostenak', es: 'informes', t: { eu: 'Txostenak eta deskargak', es: 'Informes y descargas' }, hidden: true, sub: true },
+  { id: 'seleccion', eu: 'gipuzkoako-selekzioa', es: 'seleccion-guipuzcoana', t: { eu: 'Gipuzkoako selekzioa', es: 'Selección guipuzcoana' }, hidden: true, sub: true },
+  { id: 'valoraciones', eu: 'egoitzen-balorazioa', es: 'valoracion-de-sedes', t: { eu: 'Egoitzen balorazioa', es: 'Valoración de sedes' }, hidden: true, sub: true },
   { id: 'directos', eu: 'zuzenekoak', es: 'directos', t: { eu: 'Zuzeneko emaitzak argitaratu', es: 'Publicar resultados en directo' }, hidden: true, access: 'staff' },
 ];
 

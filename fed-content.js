@@ -142,6 +142,19 @@ const CLUBS = {
   urgara: ['Urgara Txingudi', ['wp'], 'https://urgaratxingudi.eus/', 'urgara-txingudi'],
   wpdonostia: ['Waterpolo Donostia', ['wp'], 'https://waterpolodonostia.clupik.app/es', 'waterpolo-donostia'],
 };
+// v24: club oficial a partir de un texto libre (Excel del calendario: «TOLOSALDEA I.K.T.», «ALOÑA MENDI K.E.»…)
+const CLUB_KEYS = { alonamendi: /ALO.?A ?MENDI/, atletico: /ATLETICO|ATLÉTICO/, bergara: /BERGARA/, buruntzaldea: /BURUNTZALDEA/, fortuna: /FORTUNA/,
+  bidasoa: /BIDASOA/, easwim: /EASWIM/, eibar: /EIBAR|IGERIXAN/, hernani: /HERNANI/, igartza: /IGARTZA/, izarraitz: /IZARRAITZ/, kairoscore: /KAIROSCORE/,
+  konporta: /KONPORTA/, legazpi: /LEGAZPI/, ordizia: /ORDIZIA/, taosa: /TAOSA/, tolosaldea: /TOLOSALDEA|USABAL/, sp3: /SP3|POL ?SWIM|ESEPETRES/,
+  zarautz: /ZARAUTZ/, zubiaurre: /ZUBI.?AURRE/, urbat: /URBAT/, urgara: /URGARA/, wpdonostia: /WATERPOLO DONOSTIA|WP DONOSTIA|URPOLOZALEAK/ };
+export function clubDe(txt) {
+  const t = String(txt || '').toUpperCase();
+  if (!t.trim()) return null;
+  if (/GIF|FEDERA/.test(t)) return { id: 'gif', n: 'GIF-FGN', img: 'logo-g.png' };
+  for (const [k, re] of Object.entries(CLUB_KEYS)) if (re.test(t)) return { id: k, n: CLUBS[k][0], img: `club-${CLUBS[k][3] || k}.webp` };
+  return { id: '', n: String(txt).trim(), img: '' };
+}
+export const clubNames = () => Object.values(CLUBS).map((c) => c[0]).sort((a, b) => a.localeCompare(b, 'es'));
 const DIS = { nat: D.nat, wp: D.wp, art: D.art, adap: { eu: 'Igeriketa egokitua', es: 'Natación adaptada' } };
 const CLUB_SECTIONS = [
   ['nat', { eu: 'IGERIKETA', es: 'NATACIÓN' }, ['alonamendi', 'atletico', 'bergara', 'buruntzaldea', 'fortuna', 'bidasoa', 'easwim', 'eibar', 'hernani', 'igartza', 'izarraitz', 'kairoscore', 'konporta', 'legazpi', 'ordizia', 'sp3', 'taosa', 'tolosaldea', 'zarautz', 'zubiaurre']],

@@ -12,6 +12,7 @@ import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence,
   doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection,
   getDocs, query, where, orderBy, limit, startAfter, serverTimestamp, arrayUnion, arrayRemove, runTransaction,
+  writeBatch,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 let auth, db, app, cfg;
@@ -352,6 +353,8 @@ export default {
     return out.map(fromDoc);
   },
   async colGet(name, id) { const s = await getDoc(doc(db, name, id)); return s.exists() ? fromDoc(s) : null; },
+  // v24 (ítem 103): valoración anónima: marca «ya ha respondido» + respuesta sin uid, en la misma escritura
+  async valorar(marcaId, d) { const b = writeBatch(db); b.set(doc(db, 'valoracionesHechas', marcaId), { ck: d.ck }); b.set(doc(collection(db, 'valoraciones')), d); await b.commit(); },
   async colAdd(name, d) { const r = await addDoc(collection(db, name), { ...d, fecha: serverTimestamp() }); return r.id; },
   async colSet(name, id, d, merge = true) { await setDoc(doc(db, name, id), { ...d, actualizado: serverTimestamp() }, { merge }); },
   async colUpdate(name, id, d) { await updateDoc(doc(db, name, id), d); },

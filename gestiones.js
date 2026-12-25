@@ -16,7 +16,14 @@ export const LIQ_ROLES = ['juez', 'directivo', 'personal', 'presidente', 'tecnic
 const ZONAS = ['ctgn', 'juez', 'club', 'externo', 'tecnico', 'directivo'];   // v20: + entidad externa               // v14: mismo orden que el inicio               // v12: orden de las zonas
 export const TIPOS = ['pregunta', 'duda', 'consulta', 'sugerencia', 'reclamacion'];
 const CONCEPTOS = ['auto', 'colec', 'taxi', 'aloj', 'diet', 'arb', 'otros'];
-const KM_EUR = 0.25;
+const KM_EUR = 0.25;   // tarifa antigua: solo para liquidaciones de antes de la v24
+// v24 (ítem 96): desplazamiento y puestos arbitrales
+const MODOS = { propio: 0.30, ajeno: 0.12, publico: 0 };
+const PUESTOS = { arb: 37, dir: 47, crono: 50 };
+const kmEur = (d) => (d.kmEur !== undefined ? d.kmEur : d.modo ? MODOS[d.modo] ?? 0 : KM_EUR);
+const extraMedias = (h) => Math.max(0, Math.floor((num(h) - 3.5) / 0.5 + 1e-9));
+const jornadaEur = (j) => (j.puestos?.length ? Math.max(...j.puestos.map((p) => PUESTOS[p] || 0)) : 0) + (j.ant ? 5 : 0) + 5 * extraMedias(j.horas);
+const arbAuto = (d) => (d.jornadas || []).reduce((s, j) => s + jornadaEur(j), 0);
 const MAX_AUDIO = 180;     // segundos
 const MAX_VIDEO = 60;      // segundos
 const MAX_MB = 20;
@@ -54,6 +61,11 @@ const L = {
     liqNew: 'Likidazioa tramitatu', liqNewSub: 'Joan-etorrien eta arbitrajearen gastuak', liqDone: 'Emandako likidazioak', liqDoneSub: 'Historikoa eta egoera',
     personal: 'Datu pertsonalak', fullName: 'Izen-abizenak', dni: 'NAN', estamento: 'Estamentua: Arbitrala', calidad: 'Kalitatean: Epailea',
     trip: 'Joan-etorria', prov: 'Probintzia', loc: 'Herria', fuera: 'Espainiatik kanpo', fueraLoc: 'Helmuga (hiria eta herrialdea)', fueraPh: 'Adib.: Lisboa, Portugal', fueraHelp: 'Egun bakoitzean idatzi nondik irten zinen (hiria eta herrialdea); Google Mapsek kalkulatuko ditu kilometroak.', motivo: 'Joan-etorriaren arrazoia', perDay: 'Egunaren araberako gastuak', day: 'Eguna',
+    modo: 'Nola joan zinen?', modo_propio: 'Nire autoa (0,30 €/km)', modo_ajeno: 'Beste baten autoa (0,12 €/km)', modo_publico: 'Garraio publikoa (txartela)',
+    publicoHelp: 'Garraio publikoan ez dago km-rik: idatzi txartelaren zenbatekoa «Garraio kolektiboa» atalean eta gehitu txartela frogagirietan.',
+    nJor: 'Jardunaldiak:', jornada: 'Jardunaldia', manana: 'Goizeko jardunaldia', tarde: 'Arratsaldeko jardunaldia', puesto_arb: 'Epailea', puesto_dir: 'Lehiaketa zuzendaria', puesto_crono: 'Kronometrai elektronikoa',
+    ant: 'Aurretiaz iristea', horas: 'Iraupena (orduak)', jorTotal: 'Jardunaldia', dosPuestos: 'Bi postu: handiena bakarrik kobratzen da',
+    antHelp: 'Zenbateko finkoak. «Aurretiaz iristea»: arbitraje-arauek finkatutako epea baino lehenago iristea (+5 €). 3,5 ordutik gorako ordu erdi oso bakoitzeko +5 €.',
     desde: 'Nondik', hasta: 'Nora', vuelta: 'Itzulera barne (joan-etorria)', kmCalc: 'km kalkulatzen…', kmErr: 'Ezin izan da distantzia kalkulatu: idatzi km eskuz.',
     km: 'km', auto: 'Autobidea', colec: 'Garraio kolektiboa', taxi: 'Taxia', aloj: 'Ostatua', diet: 'Dietak', arb: 'Arbitrajea', otros: 'Besteak',
     dayTotal: 'Eguneko guztira', addDay: 'Beste egun bat gehitu', remove: 'Kendu', total: 'Likidatzeko guztira',
@@ -106,6 +118,11 @@ const L = {
     liqNew: 'Tramitar liquidación', liqNewSub: 'Gastos de desplazamiento y arbitraje', liqDone: 'Liquidaciones entregadas', liqDoneSub: 'Histórico y estado',
     personal: 'Datos personales', fullName: 'Nombre y apellidos', dni: 'DNI', estamento: 'Estamento: Arbitral', calidad: 'En calidad de: Juez/a',
     trip: 'Desplazamiento', prov: 'Provincia', loc: 'Localidad', fuera: 'Fuera de España', fueraLoc: 'Destino (ciudad y país)', fueraPh: 'P. ej.: Lisboa, Portugal', fueraHelp: 'En cada día escribe desde dónde saliste (ciudad y país); Google Maps calculará los kilómetros.', motivo: 'Motivo del desplazamiento', perDay: 'Gastos por día', day: 'Día',
+    modo: '¿Cómo fuiste?', modo_propio: 'Mi coche (0,30 €/km)', modo_ajeno: 'Coche de otra persona (0,12 €/km)', modo_publico: 'Transporte público (billete)',
+    publicoHelp: 'En transporte público no hay km: escribe el importe del billete en «Transporte colectivo» y añade el billete en los justificantes.',
+    nJor: 'Jornadas:', jornada: 'Jornada', manana: 'Jornada de mañana', tarde: 'Jornada de tarde', puesto_arb: 'Juez/a', puesto_dir: 'Director/a de competición', puesto_crono: 'Crono electrónico',
+    ant: 'Anterioridad', horas: 'Duración (horas)', jorTotal: 'Jornada', dosPuestos: 'Dos puestos: se cobra solo el de mayor importe',
+    antHelp: 'Importes fijos. «Anterioridad»: llegar antes del plazo que fijan las normas de arbitraje (+5 €). +5 € por cada media hora completa a partir de 3,5 horas.',
     desde: 'Desde', hasta: 'Hasta', vuelta: 'Incluir la vuelta (ida y vuelta)', kmCalc: 'calculando km…', kmErr: 'No se ha podido calcular la distancia: escribe los km a mano.',
     km: 'km', auto: 'Autopista', colec: 'Transporte colectivo', taxi: 'Taxi', aloj: 'Alojamiento', diet: 'Dietas', arb: 'Arbitraje', otros: 'Otros',
     dayTotal: 'Total día', addDay: 'Añadir otro día', remove: 'Quitar', total: 'Total a liquidar',
@@ -367,6 +384,11 @@ function gruposGestion() {
       [hIntranet('asamblea'), '🗳️', T2('Helbideak eta botoak', 'Correos y votos'), T2('Batzarrera bidaltzen dena nork jasotzen duen', 'Quién recibe lo que se envía a la Asamblea')],
       [hIntranet('zona/asamblea/docs'), '📚', T2('Dokumentazioa', 'Documentación'), T2('Aktak, kontuak, aurrekontuak, deialdiak…', 'Actas, cuentas, presupuestos, convocatorias…')],
     ] },
+    { k: 'informes', ic: '📊', t: T2('Txostenak eta deskargak', 'Informes y descargas'), s: T2('Memoria, Excelak eta balorazioak', 'Memoria, Excel y valoraciones'), items: [
+      [hR('informes'), '📘', T2('Denboraldiko memoria eta deskargak', 'Memoria de la temporada y descargas'), T2('PDF, HTML eta Excel', 'PDF, HTML y Excel')],
+      [hR('valoraciones', 'resultados'), '⭐', T2('Egoitzen balorazioa', 'Valoración de sedes'), T2('Erabiltzaileen iritzia, anonimoa', 'Opinión de las personas usuarias, anónima')],
+      [hR('seleccion'), '🏅', T2('Gipuzkoako selekzioa', 'Selección guipuzcoana'), T2('Deialdiak', 'Convocatorias')],
+    ] },
     { k: 'personas', ic: '👥', t: T2('Pertsonak eta rolak', 'Personas y roles'), s: T2('Pertsonak onartu, rolak eman eta kendu', 'Aceptar personas, dar y quitar roles'), items: [
       [hR('admin'), '👥', T2('Pertsonak eta rolak', 'Personas y roles'), T2('Sarbide eskaerak, bilatu, rolak eta laukitxoak', 'Solicitudes de acceso, buscar, roles y casillas'), 'req'],
     ] },
@@ -435,7 +457,9 @@ function viewGestiones(view, col, admin) {
     ${clubish ? card(C.href('cesiones', L, admin ? 'federacion' : ''), '📦', tt('cesiones'), tt('cesionesSub')) : ''}
     ${col === 'club' || col === 'tecnico' ? card(C.href('sedes', L, admin ? 'federacion' : ''), '🏟️', L === 'es' ? 'Solicitud de sede' : 'Egoitza eskaera', L === 'es' ? 'Ser sede u organizador de las competiciones' : 'Txapelketen egoitza edo antolatzaile izatea')
       + card(C.href('promesas', L, admin ? 'federacion' : ''), '⭐', L === 'es' ? 'Deportistas promesa' : 'Etorkizunezko kirolariak', L === 'es' ? 'Fichas para la Diputación Foral (KirolData)' : 'Foru Aldundirako fitxak (KirolData)')
-      + card(C.href('bajas', L, admin ? 'federacion' : ''), '🏊', L === 'es' ? 'Bajas y relevos' : 'Bajak eta erreleboak', L === 'es' ? 'Competiciones con cronometraje electrónico' : 'Kronometraia elektronikoko txapelketak') : ''}
+      + card(C.href('bajas', L, admin ? 'federacion' : ''), '🏊', L === 'es' ? 'Bajas y relevos' : 'Bajak eta erreleboak', L === 'es' ? 'Competiciones con cronometraje electrónico' : 'Kronometraia elektronikoko txapelketak')
+      + card(C.href('seleccion', L), '🏅', L === 'es' ? 'Selección guipuzcoana' : 'Gipuzkoako selekzioa', L === 'es' ? 'Convocatorias de la selección' : 'Selekzioaren deialdiak')
+      + card(C.href('valoraciones', L, 'resultados'), '📊', L === 'es' ? 'Valoración de nuestras sedes' : 'Gure egoitzen balorazioa', L === 'es' ? 'Opinión anónima de quienes fueron' : 'Joan zirenen iritzi anonimoa') : ''}
   </div>`;
 }
 
@@ -637,6 +661,11 @@ async function docDialog(f, col, temporada, done, carpetas = []) {
       const cal = idx?.actual ? await C.api.getCalendar(idx.actual) : null;
       const today = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
       comps = (cal?.competiciones || []).filter((c) => (c.fin || c.inicio) >= today).sort((a, b) => a.inicio.localeCompare(b.inicio));
+      // v24 (ítem 95): lo ya publicado no se vuelve a ofrecer (competición + sede)
+      const docs = await C.api.listDocumentos(temporada, col).catch(() => []);
+      const hechas = new Set(docs.filter((d) => d.designacion).flatMap((d) => (d.designacion.items || [{ compId: d.designacion.compId, sede: d.designacion.sede }]).map((x) => `${x.compId}|${x.sede}`)));
+      comps = comps.map((c) => ({ ...c, libres: (c.sedes || []).map((x) => x.lugar).filter(Boolean).filter((sd) => !hechas.has(`${c.id}|${sd}`)) }))
+        .filter((c) => (c.sedes || []).filter((x) => x.lugar).length ? c.libres.length : !hechas.has(`${c.id}|`));
     } catch (e) { console.warn(e); }
   }
   const compName = (c) => (C.S.lang === 'es' ? (c.nombre_es || C.nombreEs(c.nombre)) : String(c.nombre).split('\n')[0]);
@@ -664,11 +693,19 @@ async function docDialog(f, col, temporada, done, carpetas = []) {
   const drawCS = () => {
     const box = m.querySelector('#d-cs'); if (!box) return;
     if (form.disc.value === 'nat' && comps.length) {
-      box.innerHTML = `<label>${tt('compNat')}<select name="comp">${comps.map((c, i) => `<option value="${i}">${dayFmt(c.inicio)} · ${esc(compName(c))}</option>`).join('')}</select></label>
-        <label>${tt('sede')}<select name="sede"></select></label>`;
-      const fill = () => { const c = comps[form.comp.value]; const sd = (c.sedes || []).map((x) => x.lugar).filter(Boolean); form.sede.innerHTML = (sd.length ? sd : ['—']).map((x) => `<option>${esc(x)}</option>`).join('');
-        if (src !== 'explorer' && (!form.nombre.value || form.nombre.dataset.auto)) { form.nombre.value = (L0 ? 'Designación ' : 'Izendapena ') + compName(c); form.nombre.dataset.auto = '1'; } };
-      form.comp.onchange = fill; fill();
+      // v24 (ítem 95): varias competiciones y sedes con un solo documento, agrupadas por día
+      const byDay = {}; comps.forEach((c, i) => (byDay[c.inicio] ||= []).push([c, i]));
+      box.innerHTML = `<p class="fine">${L0 ? 'Marca las competiciones y sedes que cubre este documento (solo salen las que aún no tienen designación).' : 'Markatu dokumentu honek hartzen dituen txapelketak eta egoitzak (izendapenik ez dutenak bakarrik agertzen dira).'}</p>
+        <div class="desig-pick">${Object.entries(byDay).map(([dia, arr]) => `<div class="dp-day"><label class="check dp-dayh"><input type="checkbox" data-dday="${esc(dia)}"> <b>${dayFmt(dia)}</b></label>
+          ${arr.map(([c, i]) => `<div class="dp-comp"><label class="check"><input type="checkbox" data-dc="${i}" data-dd="${esc(dia)}"> ${esc(compName(c))}</label>
+            ${c.libres.length > 1 ? `<div class="dp-sedes">${c.libres.map((sd) => `<label class="check"><input type="checkbox" data-ds="${i}" value="${esc(sd)}"> ${esc(sd)}</label>`).join('')}</div>` : c.libres.length ? `<span class="fine">${esc(c.libres[0])}</span>` : ''}</div>`).join('')}</div>`).join('')}</div>`;
+      const sync = () => { const ck = [...box.querySelectorAll('[data-dc]:checked')].map((x) => comps[+x.dataset.dc]);
+        if (src !== 'explorer' && (!form.nombre.value || form.nombre.dataset.auto) && ck.length) { form.nombre.value = (L0 ? 'Designación ' : 'Izendapena ') + (ck.length === 1 ? compName(ck[0]) : dayFmt(ck[0].inicio)); form.nombre.dataset.auto = '1'; } };
+      box.onchange = (e) => { const t = e.target;
+        if (t.dataset.dday) box.querySelectorAll(`[data-dd="${CSS.escape(t.dataset.dday)}"]`).forEach((x) => { x.checked = t.checked; x.dispatchEvent(new Event('change', { bubbles: true })); });
+        else if (t.dataset.dc !== undefined) box.querySelectorAll(`[data-ds="${t.dataset.dc}"]`).forEach((x) => { x.checked = t.checked; });
+        else if (t.dataset.ds !== undefined && t.checked) { const c = box.querySelector(`[data-dc="${t.dataset.ds}"]`); if (c) c.checked = true; }
+        sync(); };
     } else box.innerHTML = `<label>${tt('comp')}<input name="compT" maxlength="140"></label><label>${tt('sede')}<input name="sedeT" maxlength="80"></label><p class="fine">${tt('manualComp')}</p>`;
   };
   const destUpd = () => { const fo = fold(); m.querySelector('#d-newf').hidden = !!fo || !form.dest.value || form.dest.value !== NUEVA;
@@ -722,7 +759,15 @@ async function docDialog(f, col, temporada, done, carpetas = []) {
       if (fo.porDisciplina) base.disc = form.ndisc.value;
       if (fo.designaciones) {
         const disc = form.disc.value;
-        if (disc === 'nat' && comps.length) { const c = comps[form.comp.value]; base.designacion = { disc, comp: compName(c), compId: c.id, fecha: c.inicio, sede: form.sede.value }; }
+        if (disc === 'nat' && comps.length) {
+          const box = m.querySelector('#d-cs'); const items = [];
+          box.querySelectorAll('[data-dc]:checked').forEach((x) => { const i = +x.dataset.dc; const c = comps[i];
+            const sds = c.libres.length > 1 ? [...box.querySelectorAll(`[data-ds="${i}"]:checked`)].map((y) => y.value) : c.libres.length ? [c.libres[0]] : [''];
+            sds.forEach((sd) => items.push({ compId: c.id, comp: compName(c), fecha: c.inicio, sede: sd })); });
+          if (!items.length) throw new Error(L0 ? 'Marca al menos una competición.' : 'Markatu txapelketa bat gutxienez.');
+          const comps1 = [...new Set(items.map((x) => x.comp))];
+          base.designacion = { disc, comp: comps1.join(' · '), compId: items[0].compId, fecha: items[0].fecha, sede: [...new Set(items.map((x) => x.sede).filter(Boolean))].join(' · '), items };
+        }
         else { const comp = form.compT.value.trim(); const sede = form.sedeT.value.trim(); if (!comp || !sede) throw new Error(L0 ? 'Escribe la competición y la sede.' : 'Idatzi txapelketa eta egoitza.'); base.designacion = { disc, comp, sede, fecha: '' }; }
       }
       if (src === 'explorer') {
@@ -907,8 +952,8 @@ async function cargarLoc() {
   ALL_LOCS = [...new Set(Object.values(LOCALIDADES).flat())].sort((a, b) => a.localeCompare(b, 'es'));
 }
 const draftKey = () => 'gif-liq-' + C.S.user.uid;
-const newDay = (prev) => ({ fecha: new Date().toISOString().slice(0, 10), desde: prev?.desde || '', vuelta: true, kmIda: 0, km: 0, auto: 0, colec: 0, taxi: 0, aloj: 0, diet: 0, arb: 0, otros: 0 });
-const dayTotal = (d) => d.km * KM_EUR + CONCEPTOS.reduce((s, k) => s + num(d[k]), 0);
+const newDay = (prev) => ({ fecha: new Date().toISOString().slice(0, 10), desde: prev?.desde || '', vuelta: true, kmIda: 0, km: 0, modo: prev?.modo || 'propio', jornadas: [{ puestos: ['arb'], ant: false, horas: '' }], auto: 0, colec: 0, taxi: 0, aloj: 0, diet: 0, arb: 0, otros: 0 });
+const dayTotal = (d) => num(d.km) * kmEur(d) + CONCEPTOS.reduce((s, k) => s + num(d[k]), 0);
 const liqTotal = (days) => Math.round(days.reduce((s, d) => s + dayTotal(d), 0) * 100) / 100;
 
 const myLiqRoles = () => LIQ_ROLES.filter((r) => C.hasRole(r));
@@ -1045,23 +1090,43 @@ function liqForm(view, existing) {
     const was = corr[i]?.[k];
     return `<label class="${was !== undefined ? 'changed' : ''}">${tt(k)}${was !== undefined ? ` <s>${eur(was)}</s>` : ''}<span class="eur"><input inputmode="decimal" data-i="${i}" data-k="${k}" value="${num(d[k]) || ''}" placeholder="0"></span></label>`;
   };
+  // v24: jornadas del equipo arbitral (puesto/s, Anterioridad y duración) → importe fijo
+  const jornadasHtml = (d, i) => { d.jornadas ||= [{ puestos: ['arb'], ant: false, horas: '' }]; d.arb = arbAuto(d);
+    return `<div class="jor-box"><div class="jor-h"><b>⚖️ ${tt('arb')}</b><span>${tt('nJor')} ${[1, 2].map((n) => `<button type="button" class="chip ${d.jornadas.length === n ? 'on' : ''}" data-i="${i}" data-nj="${n}">${n}</button>`).join('')}</span></div>
+    ${d.jornadas.map((j, ji) => `<div class="jor"><div class="jor-t">${d.jornadas.length > 1 ? (ji ? tt('tarde') : tt('manana')) : tt('jornada')}</div>
+      <div class="jor-p">${Object.keys(PUESTOS).map((p) => `<label class="check"><input type="checkbox" data-i="${i}" data-j="${ji}" data-p="${p}" ${j.puestos?.includes(p) ? 'checked' : ''}> ${esc(tt('puesto_' + p))} <small>${PUESTOS[p]} €</small></label>`).join('')}</div>
+      <label class="check"><input type="checkbox" data-i="${i}" data-j="${ji}" data-ant ${j.ant ? 'checked' : ''}> ${tt('ant')} <small>+5 €</small></label>
+      <label class="jor-hrs">${tt('horas')}<input inputmode="decimal" data-i="${i}" data-j="${ji}" data-hrs value="${esc(j.horas ?? '')}" placeholder="3,5"></label>
+      <p class="fine">${(j.puestos || []).length > 1 ? '⚠️ ' + tt('dosPuestos') + ' · ' : ''}${extraMedias(j.horas) ? `+${extraMedias(j.horas) * 5} € (${extraMedias(j.horas)} × ½ h) · ` : ''}${tt('jorTotal')}: <b>${eur(jornadaEur(j))}</b></p></div>`).join('')}
+    <p class="fine">${tt('antHelp')}</p></div>`; };
   function drawDays() {
     view.querySelector('#days').innerHTML = D.dias.map((d, i) => `<div class="day-card">
       <div class="day-h"><b>${tt('day')} ${i + 1}</b><input type="date" data-i="${i}" data-k="fecha" value="${esc(d.fecha)}">${D.dias.length > 1 ? `<button type="button" class="link danger" data-rm="${i}">${tt('remove')}</button>` : ''}</div>
       <div class="km-box">
         <div class="two"><label>${tt('desde')}<input list="all-locs" data-i="${i}" data-k="desde" value="${esc(d.desde)}" placeholder="—"></label><label>${tt('hasta')}<input value="${esc(D.loc || '—')}" disabled></label></div>
-        <label class="check"><input type="checkbox" data-i="${i}" data-k="vuelta" ${d.vuelta ? 'checked' : ''}> ${tt('vuelta')}</label>
-        <div class="km-row ${corr[i]?.km !== undefined ? 'changed' : ''}"><span data-kmres="${i}">🗺️</span><input inputmode="decimal" class="km-in" data-i="${i}" data-k="km" value="${d.km || ''}" placeholder="0"> ${tt('km')} × 0,25 € = <b>${eur(d.km * KM_EUR)}</b>${corr[i]?.km !== undefined ? ` <s>${corr[i].km} km</s>` : ''}</div>
+        <label>${tt('modo')}<select data-i="${i}" data-k="modo">${Object.keys(MODOS).map((m) => `<option value="${m}" ${d.modo === m ? 'selected' : ''}>${esc(tt('modo_' + m))}</option>`).join('')}</select></label>
+        ${d.modo === 'publico' ? `<p class="fine">🎫 ${tt('publicoHelp')}</p>` : `<label class="check"><input type="checkbox" data-i="${i}" data-k="vuelta" ${d.vuelta ? 'checked' : ''}> ${tt('vuelta')}</label>
+        <div class="km-row ${corr[i]?.km !== undefined ? 'changed' : ''}"><span data-kmres="${i}">🗺️</span><input inputmode="decimal" class="km-in" data-i="${i}" data-k="km" value="${d.km || ''}" placeholder="0"> ${tt('km')} × ${String(kmEur(d).toFixed(2)).replace('.', ',')} € = <b>${eur(num(d.km) * kmEur(d))}</b>${corr[i]?.km !== undefined ? ` <s>${corr[i].km} km</s>` : ''}</div>`}
       </div>
-      <div class="conc-grid">${CONCEPTOS.map((k) => conc(d, i, k)).join('')}</div>
+      ${D.estamento === 'juez' ? jornadasHtml(d, i) : ''}
+      <div class="conc-grid">${CONCEPTOS.filter((k) => k !== 'arb' || D.estamento !== 'juez').filter((k) => k !== 'arb' || num(d.arb)).map((k) => conc(d, i, k)).join('')}</div>
       <div class="day-total">${tt('dayTotal')}: <b>${eur(dayTotal(d))}</b></div></div>`).join('') + `<datalist id="all-locs">${ALL_LOCS.map((l) => `<option value="${esc(l)}">`).join('')}</datalist>`;
     check();
   }
   drawDays();
   view.querySelector('#days').addEventListener('change', (e) => {
-    const el = e.target; const i = +el.dataset.i; const k = el.dataset.k; if (k === undefined || !D.dias[i]) return;
+    const el = e.target; const i = +el.dataset.i;
+    if (el.dataset.j !== undefined && D.dias[i]) {   // v24: jornadas arbitrales
+      const j = D.dias[i].jornadas[+el.dataset.j];
+      if (el.dataset.p) j.puestos = el.checked ? [...new Set([...(j.puestos || []), el.dataset.p])] : (j.puestos || []).filter((x) => x !== el.dataset.p);
+      else if ('ant' in el.dataset) j.ant = el.checked;
+      else if ('hrs' in el.dataset) j.horas = el.value.replace(',', '.');
+      D.dias[i].arb = arbAuto(D.dias[i]); drawDays(); saveDraft(); return;
+    }
+    const k = el.dataset.k; if (k === undefined || !D.dias[i]) return;
     const d = D.dias[i];
-    if (k === 'vuelta') { d.vuelta = el.checked; d.km = d.kmIda ? (d.vuelta ? d.kmIda * 2 : d.kmIda) : d.km; }
+    if (k === 'modo') { d.modo = el.value; if (d.modo === 'publico') { d.km = 0; } else if (d.kmIda) d.km = d.vuelta ? d.kmIda * 2 : d.kmIda; else calcKm(i); }
+    else if (k === 'vuelta') { d.vuelta = el.checked; d.km = d.kmIda ? (d.vuelta ? d.kmIda * 2 : d.kmIda) : d.km; }
     else if (k === 'desde') { d.desde = el.value.trim(); calcKm(i); }
     else if (k === 'fecha') d.fecha = el.value;
     else if (k === 'km') { d.km = num(el.value); d.kmIda = 0; }
@@ -1072,7 +1137,10 @@ function liqForm(view, existing) {
     const el = e.target; const i = +el.dataset.i; const k = el.dataset.k;
     if (CONCEPTOS.includes(k) || k === 'km') { D.dias[i][k] = num(el.value); view.querySelector('#gt').textContent = eur(liqTotal(D.dias)); check(); }
   });
-  view.querySelector('#days').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; D.dias.splice(+b.dataset.rm, 1); drawDays(); saveDraft(); });
+  view.querySelector('#days').addEventListener('click', (e) => {
+    const nj = e.target.closest('[data-nj]');
+    if (nj) { const d = D.dias[+nj.dataset.i]; const n = +nj.dataset.nj; while (d.jornadas.length < n) d.jornadas.push({ puestos: [...(d.jornadas[0]?.puestos || ['arb'])], ant: false, horas: '' }); d.jornadas.length = n; d.arb = arbAuto(d); drawDays(); saveDraft(); return; }
+    const b = e.target.closest('[data-rm]'); if (!b) return; D.dias.splice(+b.dataset.rm, 1); drawDays(); saveDraft(); });
   view.querySelector('#add-day').onclick = () => { const last = D.dias[D.dias.length - 1]; const nd = newDay(last);
     if (last?.fecha) { const x = new Date(last.fecha); x.setDate(x.getDate() + 1); nd.fecha = x.toISOString().slice(0, 10); }
     D.dias.push(nd); drawDays(); calcKm(D.dias.length - 1); saveDraft(); };
@@ -1093,7 +1161,7 @@ function liqForm(view, existing) {
   D.estamento = existing?.estamento || (myLiqRoles().includes(D.estamento) ? D.estamento : myLiqRoles()[0] || 'juez');
   const drawEst = () => { const e = form.estamento?.value || D.estamento; D.estamento = e;
     view.querySelector('#est-pills').innerHTML = `<span>${tt('estamento').split(':')[0]}: ${esc(tt('est_' + e))}</span><span>${tt('calidad').split(':')[0]}: ${esc(tt('cal_' + e))}</span>`; };
-  if (form.estamento) form.estamento.onchange = drawEst; drawEst();
+  if (form.estamento) form.estamento.onchange = () => { drawEst(); drawDays(); }; drawEst(); drawDays();
   form.onsubmit = async (e) => {
     e.preventDefault();
     D.dni = form.dni.value.trim().toUpperCase(); D.iban = form.iban.value.replace(/\s+/g, ' ').trim().toUpperCase(); D.motivo = form.motivo.value.trim();
@@ -1106,9 +1174,11 @@ function liqForm(view, existing) {
     try {
       const year = new Date().getFullYear();
       const numero = existing ? existing.numero : await C.api.nextLiqNumber(year);
-      const dias = D.dias.map((d) => ({ fecha: d.fecha, desde: d.desde, vuelta: !!d.vuelta, km: num(d.km), ...Object.fromEntries(CONCEPTOS.map((k) => [k, num(d[k])])) }));
+      const dias = D.dias.map((d) => ({ fecha: d.fecha, desde: d.desde, vuelta: !!d.vuelta, km: d.modo === 'publico' ? 0 : num(d.km), modo: d.modo || 'propio', kmEur: MODOS[d.modo || 'propio'],
+        ...(D.estamento === 'juez' ? { jornadas: (d.jornadas || []).map((j) => ({ puestos: j.puestos || [], ant: !!j.ant, horas: num(j.horas) })) } : {}),
+        ...Object.fromEntries(CONCEPTOS.map((k) => [k, k === 'arb' && D.estamento === 'juez' ? arbAuto(d) : k === 'arb' ? 0 : num(d[k])])) }));
       const liq = { numero, uid: C.S.user.uid, nombre: C.fullName(P), email: C.S.user.email, dni: D.dni, iban: D.iban, estamento: D.estamento,
-        lugar: fuera() ? { prov: tt('fuera'), loc: D.loc, fuera: true } : { prov: D.prov, loc: D.loc }, motivo: D.motivo, dias, total: liqTotal(dias) };
+        lugar: fuera() ? { prov: tt('fuera'), loc: D.loc, fuera: true } : { prov: D.prov, loc: D.loc }, motivo: D.motivo, dias, total: liqTotal(dias), tarifa: 24 };
       const pdf = await buildLiqPdf(liq, sig.toPng(), (existing?.justificantes?.length || 0) + D.files.length);
       const pdfFile = new File([pdf], `Liquidacion-${numero}-${C.fullName(P).replace(/[^\wÀ-ÿ]+/g, '_')}.pdf`, { type: 'application/pdf' });
       const up = await upload(pdfFile, { tipo: 'liq', numero, estamento: D.estamento });
@@ -1122,6 +1192,8 @@ function liqForm(view, existing) {
   };
 }
 const EST_PDF = { juez: ['Arbitrala / Arbitral', 'Epailea / Juez/a'], directivo: ['Zuzendaritza / Directivo', 'Zuzendaritzako kidea / Directivo/a'], personal: ['GIFeko langilea / Personal GIF', 'GIFeko langilea / Personal GIF'], presidente: ['Lehendakaritza / Presidencia', 'Lehendakaria / Presidente/a'], tecnicoCTGN: ['GITZ / CTGN', 'GITZeko teknikaria / Técnico/a CTGN'] };
+// v24: resumen de jornadas para el detalle y el PDF
+const jorTxt = (d) => (d.jornadas || []).map((j, ji) => `${(d.jornadas.length > 1 ? (ji ? tt('tarde') : tt('manana')) : tt('jornada'))}: ${(j.puestos || []).map((p) => tt('puesto_' + p)).join(' + ') || '—'}${j.ant ? ' · ' + tt('ant') : ''}${num(j.horas) ? ` · ${String(num(j.horas)).replace('.', ',')} h` : ''} = ${eur(jornadaEur(j))}`).join(' | ');
 const provOf = (loc) => (LOCALIDADES ? PROVS.find((p) => LOCALIDADES[p].includes(loc)) || '' : '');
 
 export function signaturePad(canvas, onDraw) {
@@ -1144,7 +1216,8 @@ async function liqDetail(view, alive, id) {
   if (l.uid === C.S.user.uid && l.estado === 'correccion') return liqForm(view, l);
   const ref = { col: 'liquidaciones', id };
   const table = (edit) => l.dias.map((d, i) => `<div class="day-card"><div class="day-h"><b>${tt('day')} ${i + 1}</b> <span class="fine">${dayFmt(d.fecha)} · ${esc(d.desde || '')} → ${esc(l.lugar?.loc || '')}${d.vuelta ? ' ⇄' : ''}</span></div>
-    <div class="conc-grid">${['km', ...CONCEPTOS].map((k) => `<label>${k === 'km' ? tt('km') : tt(k)}${edit ? `<input inputmode="decimal" data-i="${i}" data-k="${k}" value="${d[k] || 0}">` : `<span>${k === 'km' ? `${d.km} km · ${eur(d.km * KM_EUR)}` : eur(d[k])}</span>`}</label>`).join('')}</div>
+    <div class="conc-grid">${['km', ...CONCEPTOS].map((k) => `<label>${k === 'km' ? tt('km') : tt(k)}${edit ? `<input inputmode="decimal" data-i="${i}" data-k="${k}" value="${d[k] || 0}">` : `<span>${k === 'km' ? `${d.km} km × ${String(kmEur(d).toFixed(2)).replace('.', ',')} € · ${eur(num(d.km) * kmEur(d))}` : eur(d[k])}</span>`}</label>`).join('')}</div>
+    ${jorTxt(d) ? `<p class="fine">⚖️ ${esc(jorTxt(d))}</p>` : ''}${d.modo ? `<p class="fine">🚗 ${esc(tt('modo_' + d.modo))}</p>` : ''}
     <div class="day-total">${tt('dayTotal')}: <b>${eur(dayTotal(d))}</b></div></div>`).join('');
   view.innerHTML = back(staff ? hLiq('') : hLiq('entregadas')) + `<h1>🧾 ${tt('number')} ${esc(l.numero)}</h1>
     ${l.estado === 'aceptada' && !staff ? `<div class="notice card ok">✅ ${tt('acceptedBanner')}</div>` : ''}
@@ -1214,7 +1287,7 @@ async function buildLiqPdf(l, firmaPng, nJust) {
   field('KALITATEAN / EN CALIDAD DE', EST_PDF[l.estamento || 'juez'][1], M, cw); field('LEKUA / LUGAR', `${l.lugar.loc} (${l.lugar.prov})`, M + cw, cw); field('ARRAZOIA / MOTIVO', l.motivo, M + cw * 2, cw * 2);
   y -= 34;
   // Tabla
-  const cols = [['Data', 'Fecha', 52], ['Km', '×0,25 €', 34], ['Km €', '', 42], ['Autobidea', 'Autopista', 46], ['Garraio kol.', 'Transp. col.', 48], ['Taxia', 'Taxi', 40], ['Ostatua', 'Alojamiento', 48], ['Dietak', 'Dietas', 44], ['Arbitrajea', 'Arbitraje', 48], ['Besteak', 'Otros', 44], ['Guztira', 'Total', 0]];
+  const cols = [['Data', 'Fecha', 52], ['Km', l.tarifa >= 24 ? '€/km' : '×0,25 €', 34], ['Km €', '', 42], ['Autobidea', 'Autopista', 46], ['Garraio kol.', 'Transp. col.', 48], ['Taxia', 'Taxi', 40], ['Ostatua', 'Alojamiento', 48], ['Dietak', 'Dietas', 44], ['Arbitrajea', 'Arbitraje', 48], ['Besteak', 'Otros', 44], ['Guztira', 'Total', 0]];
   const used = cols.reduce((s, c) => s + c[2], 0); cols[10][2] = W - 2 * M - used;
   const thead = () => {
     page.drawRectangle({ x: M, y: y - 22, width: W - 2 * M, height: 24, color: azul });
@@ -1231,10 +1304,19 @@ async function buildLiqPdf(l, firmaPng, nJust) {
   l.dias.forEach((d, i) => {
     if (y < 190) { page = doc.addPage([W, H]); head(page); y = H - M - 92; thead(); }
     const v = (n) => (n ? money(n) : '—');
-    cell([d.fecha.split('-').reverse().join('/'), String(d.km || 0), v(d.km * KM_EUR), v(d.auto), v(d.colec), v(d.taxi), v(d.aloj), v(d.diet), v(d.arb), v(d.otros), money(dayTotal(d))], false, i % 2 ? rgb(0.96, 0.98, 0.99) : null);
+    cell([d.fecha.split('-').reverse().join('/'), l.tarifa >= 24 && d.km ? `${d.km}×${String(kmEur(d).toFixed(2)).replace('.', ',')}` : String(d.km || 0), v(num(d.km) * kmEur(d)), v(d.auto), v(d.colec), v(d.taxi), v(d.aloj), v(d.diet), v(d.arb), v(d.otros), money(dayTotal(d))], false, i % 2 ? rgb(0.96, 0.98, 0.99) : null);
   });
+  // v24: detalle de las jornadas arbitrales y del medio de transporte
+  const notas = l.dias.map((d) => [d.fecha.split('-').reverse().join('/'), [d.modo ? tt('modo_' + d.modo) : '', jorTxt(d)].filter(Boolean).join(' · ')]).filter((x) => x[1]);
+  if (notas.length) {
+    y -= 6;
+    for (const [f, t] of notas) {
+      if (y < 170) { page = doc.addPage([W, H]); head(page); y = H - M - 92; }
+      text(page, `${f}: ${t}`, M + 4, y - 9, { size: 6.6, color: gris, max: W - 2 * M - 8 }); y -= 11;
+    }
+  }
   const s = (k) => l.dias.reduce((a, d) => a + (Number(d[k]) || 0), 0);
-  cell(['Guztira / Total', String(s('km')), money(s('km') * KM_EUR), money(s('auto')), money(s('colec')), money(s('taxi')), money(s('aloj')), money(s('diet')), money(s('arb')), money(s('otros')), money(l.total)], true, claro);
+  cell(['Guztira / Total', String(s('km')), money(l.dias.reduce((a, d) => a + num(d.km) * kmEur(d), 0)), money(s('auto')), money(s('colec')), money(s('taxi')), money(s('aloj')), money(s('diet')), money(s('arb')), money(s('otros')), money(l.total)], true, claro);
   // Cajas finales
   if (y < 150) { page = doc.addPage([W, H]); head(page); y = H - M - 92; }
   y -= 18; const bh = 92; const bw = (W - 2 * M - 24) / 3;

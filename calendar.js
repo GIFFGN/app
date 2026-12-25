@@ -16,6 +16,9 @@ const L = {
     days: ['Al', 'Ar', 'Az', 'Og', 'Or', 'Lr', 'Ig'],
     months: ['Urtarrila', 'Otsaila', 'Martxoa', 'Apirila', 'Maiatza', 'Ekaina', 'Uztaila', 'Abuztua', 'Iraila', 'Urria', 'Azaroa', 'Abendua'],
     mshort: ['urt', 'ots', 'mar', 'api', 'mai', 'eka', 'uzt', 'abu', 'ira', 'urr', 'aza', 'abe'],
+    tabKd: 'Kiroldegiak', pool: 'Igerilekua', org: 'Antolatzailea', kd: 'Kiroldegia', hourPend: 'Ordua zehazteke', howTo: 'Nola iritsi', addCal: 'Gehitu nire egutegira',
+    icsOk: 'Gertaera deskargatzen da: irekitzean, mugikorrak bere egutegira gehitzen du', loc: 'Herria', allf: 'Guztiak', allPools: 'Igerileku guztiak', onlyNext: 'Hurrengoak bakarrik',
+    nComps: 'lehiaketa', upcoming: 'hurrengoak', orgsHere: 'Hemen antolatzen duten klubak', seasonComps: 'Denboraldiko lehiaketak', kdCount: 'kiroldegi lehiaketekin denboraldi honetan', jornadas: 'jardunaldi', back: 'Itzuli', in: '', by: '',
     mgen: ['urtarrilaren', 'otsailaren', 'martxoaren', 'apirilaren', 'maiatzaren', 'ekainaren', 'uztailaren', 'abuztuaren', 'irailaren', 'urriaren', 'azaroaren', 'abenduaren'],
   },
   es: {
@@ -30,10 +33,18 @@ const L = {
     days: ['L', 'M', 'X', 'J', 'V', 'S', 'D'],
     months: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
     mshort: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
+    tabKd: 'Polideportivos', pool: 'Piscina', org: 'Organiza', kd: 'Polideportivo', hourPend: 'Hora por confirmar', howTo: 'Cómo llegar', addCal: 'Añadir a mi calendario',
+    icsOk: 'Se descarga el evento: al abrirlo, el móvil lo añade a su calendario', loc: 'Localidad', allf: 'Todas', allPools: 'Todas las piscinas', onlyNext: 'Solo las próximas',
+    nComps: 'competiciones', upcoming: 'próximas', orgsHere: 'Clubes que organizan aquí', seasonComps: 'Competiciones de la temporada', kdCount: 'polideportivos con competiciones esta temporada', jornadas: 'jornadas', back: 'Volver', in: ' en ', by: ' · organiza ',
   },
 };
 
 import { nombreEs, circularEs, enlaceEs } from './traducir.js';
+import { clubDe } from './fed-content.js';   // v24
+// v24: «USABAL KIROLDEGIA» → «Usabal kiroldegia»; «LASARTE-ORIA» → «Lasarte-Oria»
+const tc = (s) => String(s || '').toLowerCase().replace(/(^|[\s\-(/])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\bKiroldegia\b/g, 'kiroldegia').replace(/\bIgerilekua\b/g, 'igerilekua');
+const kdKey = (s) => `${tc(s.kiroldegia)}|${tc(s.lugar)}`;
+const mapsUrl = (s) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${tc(s.kiroldegia)}, ${tc(s.lugar)}, Gipuzkoa`);
 
 const cache = { index: null, seasons: {} };
 const pad = (n) => String(n).padStart(2, '0');
@@ -143,13 +154,17 @@ export async function viewCalendar(view, alive, ctx) {
       ${c.circular ? `<p><strong>${T.circular}:</strong> ${links([{ ...c.circular, t: tCirc(c.circular.t) }])}</p>` : ''}
       ${(c.sedes || []).length ? `<div class="sedes">
         <h4>📍 ${T.sedes}</h4>
-        ${c.sedes.map((s) => `<div class="sede">
-          <div class="sede-head">${s.num ? `<span class="sede-num">${esc(s.num)}</span>` : ''}<strong>${esc(s.lugar || '—')}</strong>${s.hora ? `<span class="sede-hora">🕒 ${esc(s.hora)}</span>` : ''}</div>
+        ${c.sedes.map((s, si) => { const o = clubDe(s.organizador); return `<div class="sede">
+          <div class="sede-head">${s.num ? `<span class="sede-num">${esc(s.num)}</span>` : ''}<strong>${esc(tc(s.lugar) || '—')}</strong>${s.hora ? `<span class="sede-hora">🕒 ${esc(s.hora)}</span>` : (s.kiroldegia ? `<span class="sede-pend">${T.hourPend}</span>` : '')}</div>
+          ${s.kiroldegia ? `<div class="sede-row"><span class="sede-ico">📍</span><span><small>${T.kd}</small><button class="link" data-kd="${esc(kdKey(s))}">${esc(tc(s.kiroldegia))}</button></span></div>` : ''}
+          ${o ? `<div class="sede-row">${o.img ? `<img class="sede-logo" src="${esc(o.img)}" alt="" loading="lazy">` : '<span class="sede-ico">🏊</span>'}<span><small>${T.org}</small>${esc(o.n)}</span></div>` : ''}
+          ${s.piscina || c.crono ? `<div class="sede-row"><span class="sede-ico">🏊</span><span><small>${T.pool}</small>${s.piscina ? esc(s.piscina.replace(/^P/, '')) + ' m' : '—'}${c.crono ? ' · ' + T.crono.toLowerCase() + ' ' + cronoTxt(c.crono).toLowerCase() : ''}</span></div>` : ''}
+          ${s.kiroldegia ? `<div class="sede-acts"><a class="btn small" href="${esc(mapsUrl(s))}" target="_blank" rel="noopener">🧭 ${T.howTo}</a><button class="btn small primary" data-ics="${esc(c.temporada + '|' + c.id + '|' + si)}">📅 ${T.addCal}</button></div>` : ''}
           ${hasSedeLinks ? `<div class="sede-links">
             ${s.series?.length ? `<div><small>${T.series}</small>${links(s.series)}</div>` : ''}
             ${s.resultados?.length ? `<div><small>${T.results}</small>${links(s.resultados)}</div>` : ''}
           </div>` : ''}
-        </div>`).join('')}
+        </div>`; }).join('')}
       </div>` : ''}
       ${c.arbitros?.length ? `<p><strong>⚖️ ${T.referees}:</strong> ${links(c.arbitros)}</p>` : ''}
       ${c.enlaces?.length ? `<p><strong>${T.links}:</strong> ${links(c.enlaces)}</p>` : ''}
@@ -161,7 +176,7 @@ export async function viewCalendar(view, alive, ctx) {
       <button class="comp-head" data-toggle aria-expanded="${open ? 'true' : 'false'}">
         ${badge(c)}
         <span class="comp-title"><strong>${esc(c.nm)}</strong>
-          <small>${[cronoTxt(c.crono), c.circular?.t && tCirc(c.circular.t), (c.sedes || []).map((s) => s.lugar).filter(Boolean).slice(0, 4).join(' · ')].filter(Boolean).map(esc).join(' — ')}</small></span>
+          <small>${[cronoTxt(c.crono), c.circular?.t && tCirc(c.circular.t), (c.sedes || []).map((s) => tc(s.lugar)).filter(Boolean).slice(0, 4).join(' · ')].filter(Boolean).map(esc).join(' — ')}</small></span>
         <span class="chev">›</span>
       </button>
       ${open ? detail(c) : ''}
@@ -179,18 +194,93 @@ export async function viewCalendar(view, alive, ctx) {
         <div class="seg" role="tablist">
           <button role="tab" data-tab="cal" class="${st.tab === 'cal' ? 'on' : ''}">📅 ${T.tabCal}</button>
           <button role="tab" data-tab="list" class="${st.tab === 'list' ? 'on' : ''}">🏁 ${T.tabList}</button>
+          <button role="tab" data-tab="kd" class="${st.tab === 'kd' ? 'on' : ''}">📍 ${T.tabKd}</button>
           <button role="tab" data-tab="search" class="${st.tab === 'search' ? 'on' : ''}">🔍 ${T.tabSearch}</button>
         </div>
       </div>
       <div id="cal-body"></div>
       ${seasonDoc?.actualizado ? `<p class="fine">${T.updated}: ${new Date(seasonDoc.actualizado).toLocaleString(lang === 'eu' ? 'eu-ES' : 'es-ES')}</p>` : ''}`;
     const body = view.querySelector('#cal-body');
-    if (st.tab === 'cal') drawMonth(body, list);
-    else if (st.tab === 'list') drawList(body, list);
+    if (st.kd) drawKd(body, list, st.kd);
+    else if (st.tab === 'cal') drawMonth(body, list);
+    else if (st.tab === 'list') drawFiltered(body, list);
+    else if (st.tab === 'kd') drawKds(body, list);
     else await drawSearch(body);
+    bindExtra(body, list);
 
     view.querySelector('#cal-season').onchange = (e) => { st.season = e.target.value; st.month = null; st.day = null; st.open = null; draw(); };
-    view.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { st.tab = b.dataset.tab; st.open = null; draw(); }; });
+    view.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { st.tab = b.dataset.tab; st.open = null; st.kd = null; draw(); }; });
+  }
+
+  // ---------- v24: polideportivos, filtros, cómo llegar, calendario del móvil ----------
+  function bindExtra(body, list) {
+    body.onclick = (e) => {
+      const k = e.target.closest('[data-kd]'); const ic = e.target.closest('[data-ics]'); const bk = e.target.closest('[data-kdback]');
+      if (k) { e.preventDefault(); st.kdFrom = st.tab; st.kd = k.dataset.kd; draw().then(() => view.scrollIntoView({ block: 'start' })); }
+      else if (bk) { st.kd = null; draw(); }
+      else if (ic) {
+        const [tmp, id, si] = ic.dataset.ics.split('|'); const c = list.find((x) => x.temporada === tmp && x.id === id) || cache.seasons[tmp]?.competiciones?.find((x) => x.id === id);
+        if (c) icsDownload(c, c.sedes[Number(si)]);
+      }
+    };
+  }
+  function icsDownload(c, s) {
+    const d = c.inicio.replace(/-/g, ''); const m = String(s.hora || '').match(/(\d{1,2})[:.](\d{2})/);
+    const when = m ? `DTSTART;TZID=Europe/Madrid:${d}T${m[1].padStart(2, '0')}${m[2]}00\r\nDURATION:PT4H` : `DTSTART;VALUE=DATE:${d}`;
+    const clean = (x) => String(x || '').replace(/[\r\n,;]/g, ' ');
+    const o = clubDe(s.organizador);
+    const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GIF-FGN//App//EU', 'BEGIN:VEVENT', `UID:${d}-${clean(c.id)}-${clean(s.num || 0)}@app.gif.eus`,
+      `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, when, `SUMMARY:${clean(c.nm)} · ${clean(tc(s.lugar))}`,
+      `LOCATION:${clean(tc(s.kiroldegia))} ${clean(tc(s.lugar))}`, `DESCRIPTION:${o ? clean(T.org + ': ' + o.n) : ''}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/calendar' })); a.download = 'gif-lehiaketa.ics'; a.click();
+    ctx.toast?.(T.icsOk);
+  }
+  function kdIndex(list) {
+    const m = {};
+    for (const c of list) for (const s of c.sedes || []) {
+      if (!s.kiroldegia) continue; const k = kdKey(s);
+      const v = (m[k] ||= { kd: tc(s.kiroldegia), lugar: tc(s.lugar), items: [], orgs: {}, p: new Set(), s });
+      if (!v.items.includes(c)) v.items.push(c);
+      const o = clubDe(s.organizador); if (o) { v.orgs[o.n] ||= { o, n: 0 }; v.orgs[o.n].n++; }
+      if (s.piscina) v.p.add(s.piscina.replace(/^P/, ''));
+    }
+    return m;
+  }
+  function drawKds(body, list) {
+    const m = kdIndex(list); const L2 = Object.entries(m).sort((a, b) => a[1].lugar.localeCompare(b[1].lugar, 'es'));
+    body.innerHTML = `<p class="muted"><strong>${L2.length}</strong> ${T.kdCount}</p><div class="kd-list">${L2.map(([k, v]) => {
+      const up = v.items.filter((c) => (c.fin || c.inicio) >= todayKey).length;
+      return `<button class="card kd-item" data-kd="${esc(k)}"><span class="kd-pin">📍</span><span class="kd-tx"><strong>${esc(v.kd)}</strong><small>${esc(v.lugar)}${v.p.size ? ' · ' + [...v.p].join(' / ') + ' m' : ''}</small></span><span class="kd-n"><b>${v.items.length}</b><small>${up} ${T.upcoming}</small></span></button>`; }).join('')}</div>`;
+  }
+  function drawKd(body, list, key) {
+    const v = kdIndex(list)[key];
+    if (!v) { st.kd = null; drawKds(body, list); return; }
+    const items = [...v.items].sort((a, b) => a.inicio.localeCompare(b.inicio)); const up = items.filter((c) => (c.fin || c.inicio) >= todayKey).length;
+    body.innerHTML = `<button class="link" data-kdback>‹ ${T.back}</button>
+      <div class="card kd-ficha"><div class="kd-hero"><small>${T.kd}</small><h3>${esc(v.kd)}</h3><p>${esc(v.lugar)} · Gipuzkoa</p></div>
+      <div class="kd-stats"><div><b>${items.length}</b><small>${T.nComps}</small></div><div><b>${up}</b><small>${T.upcoming}</small></div><div><b>${[...v.p].join('/') || '—'}</b><small>${T.pool} (m)</small></div></div>
+      <div class="kd-sec"><a class="btn primary" href="${esc(mapsUrl(v.s))}" target="_blank" rel="noopener">🧭 ${T.howTo}</a>
+      ${Object.keys(v.orgs).length ? `<h4>${T.orgsHere}</h4><div class="kd-orgs">${Object.values(v.orgs).sort((a, b) => b.n - a.n).map((x) => `<div>${x.o.img ? `<img src="${esc(x.o.img)}" alt="">` : ''}<span>${esc(x.o.n)}</span><small>${x.n} ${T.jornadas}</small></div>`).join('')}</div>` : ''}
+      <h4>${T.seasonComps}</h4></div></div><div class="comp-list" id="kd-comps"></div>`;
+    const box = body.querySelector('#kd-comps'); box.innerHTML = items.map((c) => compCard(c, st.open === `${c.temporada}|${c.id}`)).join(''); bindToggles(box, finder(items));
+  }
+  function drawFiltered(body, list) {
+    const f = (st.lf ||= { loc: '', org: '', p: '', next: true });
+    const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+    const locs = uniq(list.flatMap((c) => (c.sedes || []).map((s) => tc(s.lugar))));
+    const orgs = uniq(list.flatMap((c) => (c.sedes || []).map((s) => clubDe(s.organizador)?.n)));
+    const res = list.filter((c) => (!f.next || (c.fin || c.inicio) >= todayKey) && (!f.p || (c.sedes || []).some((s) => s.piscina === f.p)) &&
+      (c.sedes || []).some((s) => (!f.loc || tc(s.lugar) === f.loc) && (!f.org || clubDe(s.organizador)?.n === f.org)));
+    const opt = (v, cur) => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`;
+    body.innerHTML = `<div class="card form cal-filt">
+        <div class="filters"><label>${T.loc}<select data-lf="loc"><option value="">${T.allf}</option>${locs.map((v) => opt(v, f.loc)).join('')}</select></label>
+        <label>${T.org}<select data-lf="org"><option value="">${T.all}</option>${orgs.map((v) => opt(v, f.org)).join('')}</select></label></div>
+        <div class="chips">${[['', T.allPools], ['P25', '25 m'], ['P50', '50 m']].map(([v, l]) => `<button class="chip ${f.p === v ? 'on' : ''}" data-lp="${v}">${l}</button>`).join('')}<button class="chip ${f.next ? 'on' : ''}" data-ln>${T.onlyNext}</button></div></div>
+      <p class="muted"><strong>${res.length}</strong> ${T.tabList.toLowerCase()}${f.loc ? T.in + esc(f.loc) : ''}${f.org ? T.by + esc(f.org) : ''}</p><div id="lf-res"></div>`;
+    drawList(body.querySelector('#lf-res'), res);
+    body.querySelectorAll('[data-lf]').forEach((x) => { x.onchange = () => { f[x.dataset.lf] = x.value; drawFiltered(body, list); }; });
+    body.querySelectorAll('[data-lp]').forEach((x) => { x.onclick = () => { f.p = x.dataset.lp; drawFiltered(body, list); }; });
+    body.querySelector('[data-ln]').onclick = () => { f.next = !f.next; drawFiltered(body, list); };
   }
 
   function bindToggles(root, lookup) {

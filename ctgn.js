@@ -87,6 +87,7 @@ function home(view, alive, mgr, ath) {
       ${card(h('publicar'), '📣', tx('Argitaratu entrenamendua', 'Publicar entrenamiento'), tx('Egunekoa edo asteko plana', 'Diario o plan semanal'))}
       ${card(h('entrenos'), '🗂️', tx('Argitaratutako entrenamenduak', 'Entrenamientos publicados'), tx('Ikusi, aldatu eta ezabatu', 'Ver, modificar y borrar'))}
       ${card(h('informes'), '📊', tx('Txostenak', 'Informes'), tx('Egunekoa, astekoa, hilekoa, urtekoa', 'Diario, semanal, mensual, anual'))}
+      ${card(X.C.href('redes', X.C.S.lang, 'ctgn'), '📣', tx('Teknifikazio deialdia (sareak)', 'Convocatoria de tecnificación (redes)'), tx('Irudiak eta testua, fitxetako kirolariekin', 'Imágenes y texto, con los deportistas de las fichas'))}
       ${card(h('ejercicios'), '📝', tx('Ariketen zerrenda', 'Lista de ejercicios'), '')}</div>` : ''}
     <h2>${tx('Kudeaketak eta dokumentazioa', 'Gestiones y documentación')}</h2><div class="mi-list">
       ${mgr ? card(C.href('casos', C.S.lang), '🗂️', tx('Eskaerak federazioari', 'Solicitudes a la federación'), tx('Idatzi federazioari', 'Escribir a la federación')) + card(C.href('liquidaciones', C.S.lang), '🧾', tx('Nire likidazioak', 'Mis liquidaciones'), tx('Gastuak tramitatu', 'Tramitar gastos')) : ''}

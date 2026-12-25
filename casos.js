@@ -270,7 +270,14 @@ async function casoDetail(view, alive, id) {
     <div class="card actions">${staff && c.estado === 'pendiente' ? `<button class="btn small ok" id="c-res">✔ ${tx('Ebatzitzat jo', 'Marcar como resuelta')}</button>` : ''}
       <button class="btn small danger" id="c-close">🔒 ${tx('Itxi eskaera', 'Cerrar la solicitud')}</button>
       <p class="fine">${tx('Itxitakoan ezin da berriro ireki.', 'Una vez cerrada no se puede reabrir.')}</p></div>`}
+    ${staff && esQueja(c) ? `<div class="card form" id="tq"><h3>🏷️ ${tx('Kexaren gaia', 'Tema de la queja')}</h3><p class="fine">${tx('Federazioak bakarrik ikusten du; memoriako kexen laburpenerako.', 'Solo lo ve la federación; sirve para el resumen de quejas de la memoria.')}</p><div class="chips" id="tq-chips"></div></div>` : ''}
     ${c.uid === C.S.user.uid ? borrarPropioBtn(tx('Eskaera hau ezabatu', 'Borrar esta solicitud')) : ''}`;
+  if (staff && esQueja(c)) {
+    temasQueja().then((L) => { const box = view.querySelector('#tq-chips'); if (!box) return;
+      box.innerHTML = L.filter((t) => !t.oculto).map((t) => `<button type="button" class="chip ${c.temaQueja === t.id ? 'on' : ''}" data-tq="${esc(t.id)}">${esc(lab(t))}</button>`).join('');
+      box.onclick = async (e) => { const b = e.target.closest('[data-tq]'); if (!b) return;
+        try { await C.api.colUpdate('casos', id, { temaQueja: b.dataset.tq }); c.temaQueja = b.dataset.tq; box.querySelectorAll('[data-tq]').forEach((x) => x.classList.toggle('on', x === b)); C.toast(C.t('saved'), 'ok'); } catch (err) { toastErr(err); } }; });
+  }
   bindBorrarPropio(view, { col: 'casos', id, titulo: tx('Eskaera ezabatu', 'Borrar la solicitud'),   // v19
     borra: [tx('Eskaera eta mezu guztiak, federazioarenak barne', 'La solicitud y todos sus mensajes, también los de la federación'), tx('Bere fitxategiak Driven (zakarrontzira)', 'Sus archivos en Drive (a la papelera)')], despues: () => { location.hash = h(''); } });
   view.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => { const [i, j] = b.dataset.a.split('.').map(Number); const a = c.mensajes[i].adjuntos[j]; openPrivate(a.id, ref, a.nombre); }; });
@@ -291,10 +298,18 @@ async function casoDetail(view, alive, id) {
     } catch (err) { toastErr(err); btn.disabled = false; }
   };
   const set = async (estado) => {
+    if (lado === 'fed' && esQueja(c) && !c.temaQueja) { C.toast(tx('Aukeratu kexaren gaia lehenik (behean).', 'Elige primero el tema de la queja (abajo).'), 'error'); view.querySelector('#tq')?.scrollIntoView({ behavior: 'smooth' }); return; }
     try { await C.api.colUpdate('casos', id, { estado, ultimo: Date.now(), ...(estado === 'cerrada' ? { cerradoPor: lado, cerradoEn: Date.now() } : {}), ...(lado === 'fed' ? { avisoClub: true, leidoClub: false } : { avisoFed: true }) });
       C.toast(C.t('saved'), 'ok'); casoDetail(view, alive, id); } catch (err) { toastErr(err); }
   };
   view.querySelector('#c-res')?.addEventListener('click', () => set('resuelta'));
   view.querySelector('#c-close').onclick = async () => { if (await confirmBox()) set('cerrada'); };
 }
+// v24 (ítems 99/103): tema de la queja, lo elige la federación con un clic al cerrar o resolver
+export const TEMAS_QUEJA = [
+  { id: 'resultados', eu: 'Emaitzak', es: 'Resultados' }, { id: 'horarios', eu: 'Ordutegiak eta beroketa', es: 'Horarios y calentamiento' },
+  { id: 'descalif', eu: 'Deskalifikazioak', es: 'Descalificaciones' }, { id: 'licencias', eu: 'Lizentziak eta izapideak', es: 'Licencias y trámites' },
+  { id: 'series', eu: 'Serieak', es: 'Series' }, { id: 'instalaciones', eu: 'Instalazioak', es: 'Instalaciones' }, { id: 'otros', eu: 'Besteak', es: 'Otros' }];
+export const esQueja = (c) => String(c.sub || '').startsWith('recl') || c.motivo === 'reclamacion' || c.tipo === 'reclamacion';
+async function temasQueja() { try { const d = await C.api.colGet('config', 'temasQueja'); if (d?.lista?.length) return d.lista; } catch {} return TEMAS_QUEJA; }
 const confirmBox = () => confirmSheet({ titulo: tx('Eskaera itxi', 'Cerrar la solicitud'), texto: tx('Itxitakoan ezin da berriro ireki: beste bat ireki beharko da.', 'Una vez cerrada no se puede reabrir: habrá que abrir otra.'), conserva: [tx('Mezu guztiak, historian', 'Todos los mensajes, en el historial')], boton: tx('Itxi', 'Cerrar') });

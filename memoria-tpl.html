@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="eu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Memoria · GIF-FGN</title>
+<style>
+:root{--azul:#0b2f5b;--agua:#0a7fc1;--turq:#3cbcb4;--fondo:#f4f7fa;--texto:#14202e;--gris:#5f6b7a;--borde:#dde4ec;--naranja:#b45309;--verde:#2e7d32}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--texto);background:#dfe7ef}
+/* ---------- 1. Pantalla de la app ---------- */
+.bar{background:var(--azul);color:#fff;padding:12px 16px;font-weight:700}
+.pv{padding:16px;display:flex;flex-direction:column;gap:12px}
+.pv h2{margin:0;font-size:22px}
+.back{color:var(--azul);font-weight:600;text-decoration:none;font-size:14px}
+.card{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(11,47,91,.08)}
+.mem{padding:14px;display:flex;flex-direction:column;gap:10px;background:linear-gradient(135deg,#0b2f5b,#0a5f9a);color:#fff}
+.mem b{font-size:17px}
+.mem small{opacity:.85}
+.mem select{font:inherit;font-size:15px;padding:9px;border-radius:10px;border:0}
+.mem .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{font:inherit;font-weight:700;min-height:44px;border-radius:12px;border:0;cursor:pointer;background:var(--azul);color:#fff}
+.btn.light{background:#fff;color:var(--azul)}
+.btn.sec{background:#fff;color:var(--azul);border:1px solid var(--borde)}
+.grp{font-size:12px;font-weight:800;color:var(--gris);letter-spacing:.05em;text-transform:uppercase;margin:6px 2px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--azul);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:20}
+.toast.on{opacity:1}
+/* ---------- 2. Memoria ---------- */
+.wrap{padding:16px 8px 60px}
+.memdoc{max-width:960px;margin:0 auto;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 8px 30px rgba(11,47,91,.18)}
+.cover{background:linear-gradient(135deg,#0b2f5b 0%,#0a5f9a 70%,#3cbcb4 130%);color:#fff;padding:34px 28px 26px;position:relative}
+.cover .k{font-size:13px;font-weight:700;letter-spacing:.08em;color:#9fe3dd;text-transform:uppercase}
+.cover h2{font-size:34px;line-height:1.1;margin:8px 0 4px}
+.cover h2 span{display:block;font-size:22px;font-weight:600;opacity:.85}
+.cover p{margin:10px 0 0;opacity:.9;font-size:14px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.tools input{flex:1;min-width:200px;font:inherit;font-size:15px;padding:10px 12px;border-radius:10px;border:0}
+.tools button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 14px;min-height:44px;background:#fff;color:var(--azul);cursor:pointer}
+.toc{display:flex;flex-wrap:wrap;gap:6px;padding:14px 22px;border-bottom:1px solid var(--borde);background:#fbfcfe}
+.toc a{font-size:13px;font-weight:700;color:var(--azul);text-decoration:none;background:#eef4fa;border-radius:999px;padding:6px 11px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:20px 22px}
+.kpi{background:var(--fondo);border-radius:14px;padding:14px}
+.kpi .n{font-size:28px;font-weight:800;color:var(--azul);font-variant-numeric:tabular-nums}
+.kpi .l{font-size:13px;font-weight:700}.kpi .l2{font-size:12px;color:var(--gris)}
+.kpi .d{font-size:12px;color:var(--verde);font-weight:700;margin-top:4px}
+details.sec{border-top:1px solid var(--borde)}
+details.sec>summary{list-style:none;cursor:pointer;padding:18px 22px;display:flex;align-items:center;gap:12px}
+details.sec>summary::-webkit-details-marker{display:none}
+.si{width:42px;height:42px;border-radius:12px;background:#e5f3fa;display:grid;place-items:center;flex:none}
+.si svg{width:22px;height:22px}
+.st{flex:1}.st b{display:block;font-size:18px}.st small{color:var(--gris);font-size:14px}
+.chev{transition:transform .2s;color:var(--gris)}details[open] .chev{transform:rotate(90deg)}
+.body{padding:0 22px 22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.box{background:var(--fondo);border-radius:14px;padding:14px;position:relative}
+.box h4{margin:0 0 2px;font-size:15px}.box:has(.tg) h4{padding-right:104px}.box h4 small{display:block;font-weight:500;color:var(--gris);font-size:13px}
+.box .tg{position:absolute;top:12px;right:12px;font:inherit;font-size:12px;font-weight:700;border:1px solid var(--borde);background:#fff;color:var(--azul);border-radius:8px;padding:4px 8px;cursor:pointer}
+.chart{width:100%;height:auto;display:block;margin-top:8px}
+.chart text{font-size:11px;fill:var(--gris)}
+.chart .lbl{fill:var(--texto);font-size:11px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.tbl th,.tbl td{text-align:left;padding:6px 4px;border-top:1px solid var(--borde)}
+.tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--gris);margin-top:6px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.txt{font-size:14px;line-height:1.5;margin:6px 0 0}
+.txt .es{color:var(--gris);display:block;margin-top:2px}
+.rec{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--borde);font-size:13px}
+.rec:first-of-type{border-top:0}
+.rec .t{font-weight:800;color:var(--azul);font-variant-numeric:tabular-nums;min-width:70px}
+.tag{font-size:11px;font-weight:800;border-radius:999px;padding:2px 8px;background:#e5f3fa;color:var(--azul)}
+.tag.mm{background:#eef7ee;color:#1d6b3a}
+.hm{width:100%;border-collapse:separate;border-spacing:2px;font-size:11px;margin-top:8px}
+.hm th{font-weight:600;color:var(--gris);text-align:left;padding:2px 4px;white-space:nowrap}
+.hm td{text-align:center;border-radius:5px;padding:5px 0;font-variant-numeric:tabular-nums;font-weight:700}
+.wide{grid-column:1/-1}
+.concl{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.concl li{background:#fff;border-radius:12px;padding:10px 12px 10px 42px;position:relative;font-size:14px;line-height:1.45}
+.concl li::before{content:attr(data-i);position:absolute;left:10px;top:10px;width:22px;height:22px;border-radius:999px;background:var(--agua);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
+.concl li.warn::before{background:var(--naranja)}
+.concl li .es{display:block;color:var(--gris);margin-top:3px}
+.queja{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--borde);font-size:13px}
+.queja:first-of-type{border-top:0}
+.queja .n{font-weight:800;color:var(--naranja);min-width:28px;font-size:16px}
+.queja small{color:var(--gris)}
+.how{font-size:12px;color:var(--gris);margin-top:8px}
+.foot{padding:18px 22px;font-size:12px;color:var(--gris);border-top:1px solid var(--borde);background:#fbfcfe}
+.tip{position:fixed;pointer-events:none;background:var(--azul);color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:30;white-space:nowrap}
+.hide{display:none!important}
+@media print{
+  body{background:#fff!important}.wrap{padding:0}.tools,.toc,.box .tg,.tip{display:none!important}.cv.hide{display:block!important}.tv{display:none!important}.memdoc{box-shadow:none;border-radius:0}
+  details.sec{break-inside:avoid-page}details.sec>summary .chev{display:none}
+  .cover{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .box,.kpi{-webkit-print-color-adjust:exact;print-color-adjust:exact;break-inside:avoid}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div class="wrap"><article class="memdoc" id="memdoc">
+<header class="cover"><div class="k" id="cv-k"></div><h2 id="cv-h"></h2><p id="cv-p"></p>
+<div class="tools"><input id="q" type="search" placeholder="Bilatu… · Buscar…" aria-label="Bilatu · Buscar"><button type="button" id="abrir">Dena ireki · Abrir todo</button><button type="button" id="pdf">⬇ PDF</button></div></header>
+<nav class="toc" id="toc"></nav><section class="kpis" id="kpis"></section><div id="secs"></div>
+<footer class="foot">App GIF-FGN aplikazioak denboraldiko datuekin automatikoki sortutako memoria. Zifrak eta guztizkoak bakarrik; osasun-daturik ez.<br>Memoria generada automáticamente por la app GIF-FGN con los datos de la temporada. Solo cifras y totales; ningún dato de salud. Los nombres de récords y mejores marcas son los ya publicados.</footer>
+</article></div><div class="tip" id="tip" role="status" aria-live="polite"></div>
+<script>window.MEMORIA = /*MEMORIA*/null;</script>
+<script>
+const M = window.MEMORIA;
+const C = { azul: '#0a7fc1', turq: '#3cbcb4', marino: '#0b2f5b', nar: '#f39200' };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (n) => (typeof n === 'number' ? n.toLocaleString('es-ES', { maximumFractionDigits: 2 }) : esc(n));
+const eur = (n) => Number(n || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const tip = document.getElementById('tip');
+const showTip = (e, t) => { tip.textContent = t; tip.style.opacity = 1; const r = (e.touches ? e.touches[0] : e); tip.style.left = Math.min(innerWidth - 180, r.clientX + 12) + 'px'; tip.style.top = (r.clientY - 34) + 'px'; };
+function barras(labels, series, opt = {}) {
+  const W = 320, H = 170, pl = 34, pb = 26, pt = 10, n = labels.length, sw = (W - pl - 6) / Math.max(1, n), ns = series.length;
+  const max = Math.max(1, ...series.flatMap((s) => s.v)); const step = Math.pow(10, Math.floor(Math.log10(max))); const top = Math.ceil(max / step) * step;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">`;
+  for (let i = 0; i <= 2; i++) { const y = pt + (H - pt - pb) * (1 - i / 2); s += `<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" stroke="#dde4ec"/><text x="${pl - 4}" y="${y + 3}" text-anchor="end">${fmt(Math.round(top * i / 2))}</text>`; }
+  labels.forEach((l, i) => { const bw = Math.max(4, (sw - 4) / ns - 2);
+    series.forEach((se, k) => { const v = se.v[i] || 0; const h = (H - pt - pb) * v / top; const x = pl + i * sw + 2 + k * (bw + 2);
+      s += `<rect x="${x}" y="${H - pb - h}" width="${bw}" height="${Math.max(0, h)}" rx="3" fill="${se.c || C.azul}" data-t="${esc(l)}${se.n ? ' · ' + esc(se.n) : ''}: ${opt.eur ? eur(v) : fmt(v)}"/>`; });
+    if (n <= 6 || i % 2 === 0) s += `<text x="${pl + i * sw + sw / 2}" y="${H - 8}" text-anchor="middle">${esc(n > 6 ? String(l).split('/').pop().slice(0, 3) : (String(l).length > 9 ? String(l).slice(0, 8) + '.' : l))}</text>`; });
+  return s + '</svg>';
+}
+function hbar(rows, color = C.azul, isEur = false) {
+  const W = 320, rh = 26, H = rows.length * rh + 4, lw = 128; const max = Math.max(1, ...rows.map((r) => r[1]));
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">`;
+  rows.forEach(([l, v], i) => { const w = (W - lw - (isEur ? 78 : 40)) * v / max; const y = i * rh + 4; const lab = String(l).length > 22 ? String(l).slice(0, 21) + '…' : l;
+    s += `<text class="lbl" x="0" y="${y + 14}">${esc(lab)}</text><rect x="${lw}" y="${y + 3}" width="${Math.max(2, w)}" height="16" rx="4" fill="${color}" data-t="${esc(l)}: ${isEur ? eur(v) : fmt(v)}"/><text x="${lw + w + 6}" y="${y + 15}" style="fill:#14202e;font-weight:700">${isEur ? eur(v) : fmt(v)}</text>`; });
+  return s + '</svg>';
+}
+function linea(labels, v, color = C.azul) {
+  const W = 320, H = 170, pl = 34, pb = 26, pt = 10, n = labels.length; const max = Math.max(1, ...v) * 1.1;
+  const X = (i) => pl + (W - pl - 10) * i / Math.max(1, n - 1), Y = (y) => pt + (H - pt - pb) * (1 - y / max);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">`;
+  for (let i = 0; i <= 2; i++) { const y = pt + (H - pt - pb) * (1 - i / 2); s += `<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" stroke="#dde4ec"/><text x="${pl - 4}" y="${y + 3}" text-anchor="end">${fmt(Math.round(max * i / 2))}</text>`; }
+  const d = v.map((y, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(y)).join(' ');
+  s += `<path d="${d} L${X(n - 1)} ${H - pb} L${X(0)} ${H - pb} Z" fill="${color}" opacity=".12"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2"/>`;
+  v.forEach((y, i) => { s += `<circle cx="${X(i)}" cy="${Y(y)}" r="5" fill="${color}" stroke="#fff" stroke-width="2" data-t="${esc(labels[i])}: ${fmt(y)}"/>`; if (i % 2 === 0) s += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle">${esc(String(labels[i]).split('/').pop().slice(0, 3))}</text>`; });
+  return s + '</svg>';
+}
+function heat(rows, cols, data) {
+  const max = Math.max(1, ...data.flat());
+  return `<table class="hm"><tr><th></th>${cols.map((c) => `<th style="text-align:center">${esc(c)}</th>`).join('')}</tr>${rows.map((r, i) => `<tr><th>${esc(r)}</th>${data[i].map((v, j) => { const a = v / max; return `<td style="background:rgba(10,127,193,${(0.08 + a * 0.85).toFixed(2)});color:${a > 0.55 ? '#fff' : '#14202e'}" data-t="${esc(r)} · ${esc(cols[j])}: ${v}">${v || ''}</td>`; }).join('')}</tr>`).join('')}</table>`;
+}
+const tabla = (head, rows, nums = []) => `<table class="tbl"><tr>${head.map((h, i) => `<th class="${nums.includes(i) ? 'n' : ''}">${esc(h)}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${nums.includes(i) ? 'n' : ''}">${fmt(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+const legend = (items) => `<div class="leg">${items.map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('')}</div>`;
+const H = (it) => `${esc(it.eu || '')}${it.es ? ` <small>${esc(it.es)}</small>` : ''}`;
+const box = (it, chart, extra = '') => `<div class="box ${it.wide ? 'wide' : ''}"><h4>${H(it)}</h4>${it.head ? '<button class="tg" type="button">Taula · Tabla</button>' : ''}<div class="cv">${chart}${extra}</div>${it.head ? `<div class="tv hide">${tabla(it.head, it.rows, it.nums || [])}</div>` : ''}</div>`;
+const ICO = { users: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 11a3 3 0 100-6M22 21a6 6 0 00-4-5.6', msg: 'M4 5h16v11H8l-4 4z', doc: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5', euro: 'M17 7a6 6 0 100 10M4 10h9M4 14h9', box: 'M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7', pool: 'M2 18c2 0 2-1.5 4-1.5S8 18 10 18s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5M7 15V5a2 2 0 014 0M15 15V5a2 2 0 014 0M7 9h8', medal: 'M12 15a5 5 0 100-10 5 5 0 000 10zM8 14l-2 7 6-3 6 3-2-7', whistle: 'M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z' };
+const ico = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="#0a7fc1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO[k] || ICO.star}"/></svg>`;
+function item(it) {
+  switch (it.t) {
+    case 'bars': return box(it, barras(it.labels, it.series, it), it.series.length > 1 ? legend(it.series.map((s) => [s.c, s.n])) : '');
+    case 'hbar': return box(it, it.rows.length ? hbar(it.rows, it.color || C.azul, it.eur) : '<p class="txt">—</p>');
+    case 'line': return box(it, linea(it.labels, it.v, it.color || C.azul));
+    case 'heat': return `<div class="box wide"><h4>${H(it)}</h4>${heat(it.rows, it.cols, it.data)}</div>`;
+    case 'table': return `<div class="box ${it.wide ? 'wide' : ''}"><h4>${H(it)}</h4>${it.rows.length ? tabla(it.head, it.rows, it.nums || []) : '<p class="txt">—</p>'}</div>`;
+    case 'txt': return `<div class="box ${it.wide ? 'wide' : ''}"><h4>${H(it)}</h4>${(it.p || []).map(([a, b]) => `<p class="txt">${esc(a)}<span class="es">${esc(b)}</span></p>`).join('')}</div>`;
+    case 'concl': return `<div class="box wide"><h4>${H(it)}</h4><ul class="concl">${it.items.map((c, i) => `<li data-i="${i + 1}" class="${c.warn ? 'warn' : ''}">${esc(c.eu)}<span class="es">${esc(c.es)}</span></li>`).join('')}</ul>${it.how ? `<p class="how">${esc(it.how)}</p>` : ''}</div>`;
+    case 'quejas': return `<div class="box"><h4>${H(it)}</h4>${it.items.length ? it.items.map(([n, eu, es, c]) => `<div class="queja"><span class="n">${n}</span><span><b>${esc(eu)}</b><br>${esc(es)}${c ? `<br><small>${esc(c)}</small>` : ''}</span></div>`).join('') : '<p class="txt">—</p>'}${it.how ? `<p class="how">${esc(it.how)}</p>` : ''}</div>`;
+    case 'recs': return `<div class="box wide"><h4>${H(it)}</h4>${it.items.length ? it.items.map((r) => `<div class="rec"><span class="t">${esc(r[0])}</span><span>${esc(r[1])}<br><small>${esc(r[2])}</small></span><span class="tag ${r[3] ? 'mm' : ''}" style="margin-left:auto">${esc(r[4])}</span></div>`).join('') : '<p class="txt">—</p>'}</div>`;
+    default: return '';
+  }
+}
+document.title = M.titulo;
+document.getElementById('cv-k').textContent = 'Gipuzkoako Igeriketa Federazioa · Federación Gipuzkoana de Natación';
+document.getElementById('cv-h').innerHTML = `${esc(M.temporada)} denboraldiko memoria<span>Memoria de la temporada ${esc(M.temporada)}</span>`;
+document.getElementById('cv-p').innerHTML = `${esc(M.rango)} · App GIF-FGN · ${esc(M.generada)}`;
+document.getElementById('kpis').innerHTML = M.kpis.map(([n, eu, es, d]) => `<div class="kpi"><div class="n">${esc(n)}</div><div class="l">${esc(eu)}</div><div class="l2">${esc(es)}</div>${d ? `<div class="d">${esc(d)}</div>` : ''}</div>`).join('');
+document.getElementById('toc').innerHTML = M.secs.map((s) => `<a href="#s-${s.id}">${esc(s.eu)} · ${esc(s.es)}</a>`).join('');
+document.getElementById('secs').innerHTML = M.secs.map((s, i) => `<details class="sec" id="s-${s.id}" ${i < 2 ? 'open' : ''}><summary><span class="si">${ico(s.ic)}</span><span class="st"><b>${esc(s.eu)}</b><small>${esc(s.es)}</small></span><span class="chev" aria-hidden="true">›</span></summary><div class="body">${s.items.map(item).join('')}</div></details>`).join('');
+document.querySelectorAll('.tg').forEach((b) => { b.onclick = () => { const bx = b.closest('.box'); bx.querySelector('.cv').classList.toggle('hide'); const tv = bx.querySelector('.tv'); tv.classList.toggle('hide'); b.textContent = tv.classList.contains('hide') ? 'Taula · Tabla' : 'Grafikoa · Gráfica'; }; });
+document.addEventListener('pointermove', (e) => { const t = e.target.closest('[data-t]'); if (t) showTip(e, t.dataset.t); else tip.style.opacity = 0; });
+document.addEventListener('touchstart', (e) => { const t = e.target.closest('[data-t]'); if (t) showTip(e, t.dataset.t); }, { passive: true });
+document.getElementById('abrir').onclick = (e) => { const all = [...document.querySelectorAll('details.sec')]; const open = all.some((d) => !d.open); all.forEach((d) => { d.open = open; }); e.target.textContent = open ? 'Dena itxi · Cerrar todo' : 'Dena ireki · Abrir todo'; };
+document.getElementById('q').oninput = (e) => { const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('details.sec').forEach((d) => { const hit = !q || d.textContent.toLowerCase().includes(q); d.classList.toggle('hide', !hit); if (q && hit) d.open = true;
+    d.querySelectorAll('.box').forEach((b) => b.classList.toggle('hide', !!q && !b.textContent.toLowerCase().includes(q) && !d.querySelector('summary').textContent.toLowerCase().includes(q))); }); };
+window.imprimir = () => { document.querySelectorAll('details.sec').forEach((d) => { d.open = true; }); setTimeout(() => print(), 150); };
+document.getElementById('pdf').onclick = window.imprimir;
+</script></body></html>

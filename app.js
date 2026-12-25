@@ -21,7 +21,10 @@ import { viewSedes } from './sedes.js';   // v21
 import { viewAvisosApp, mostrarAvisoApp } from './avisos-app.js';   // v22
 import { viewArbitral } from './arbitral.js';   // v23 (ítems 88 y 92)
 import { viewBajas } from './bajas.js';         // v23 (ítem 90)
-import { viewRedes } from './redes.js';         // v23 (ítem 91, base)
+import { viewRedes } from './redes.js';         // v23 (ítem 91) · v24 plantillas de la federación
+import { viewInformes } from './informes.js';   // v24 (ítems 98 y 99)
+import { viewSeleccion, puedeVerSel, misDisc } from './seleccion.js';   // v24 (ítem 102)
+import { viewValoraciones, tarjetaValorar } from './valoraciones.js';  // v24 (ítem 103)
 import { viewPromesas } from './promesas.js';   // v21
 import { initExtra, viewCTGN, viewCasos, viewCesiones, viewWaterpolo, viewDirecto, viewDirectosAdmin } from './extra.js';
 
@@ -140,12 +143,13 @@ function updateBell() {
   document.querySelectorAll('.contact-count').forEach((el) => { el.textContent = S.consCount || 0; el.hidden = !S.consCount; });
 }
 
+let APP_CTX = null;   // v24: contexto compartido (informes)
 // ---------- arranque ----------
 async function start() {
   setLang(S.lang);
   const ctx = { S, esc, t, href, toast, fmtDate, errMsg, fullName, ROLE_LABELS, ROLE_ONE, nombreEs, role, isStaff, isSub, hasRole, myRoles, isAdmin, isCTGNMgr, perm: (k) => !!S.profile?.permisos?.[k],
     get api() { return api; }, header: (id) => header(BY_ID[id]), openPdf, openBlob, BY_ID, bindDisc, render };
-  initGestiones(ctx); initV12(ctx); initExtra(ctx);
+  initGestiones(ctx); initV12(ctx); initExtra(ctx); APP_CTX = ctx;   // v24
   root.innerHTML = splash();
   await initApi();
   api.onAuth(async (user) => {
@@ -268,6 +272,7 @@ function permisosHome() {
   if (pm.direccion) it.push([href('bajas', L, 'federacion'), '🏊', L === 'es' ? 'Dirección de competición' : 'Txapelketaren zuzendaritza']);
   if (pm.planCTGN && !hasRole('ctgn') && !isCTGNMgr()) it.push([href('ctgn', L), '🗓️', L === 'es' ? 'Plan semanal del CTGN' : 'GITZeko asteko plana']);
   if (pm.redes) it.push([href('redes', L), '📱', L === 'es' ? 'Comunicación y redes' : 'Komunikazioa eta sareak']);
+  if (misDisc().length && !hasRole('club') && !hasRole('tecnico')) it.push([href('seleccion', L), '🏅', L === 'es' ? 'Selección guipuzcoana' : 'Gipuzkoako selekzioa']);
   return `<div class="mi-list perm-home">${it.map(([u, i, tt]) => `<a class="card mi-row" href="${u}"><span class="mi-ic">${i}</span><span class="mi-t"><strong>${esc(tt)}</strong></span><span class="mi-go">›</span></a>`).join('')}</div>`;
 }
 
@@ -300,6 +305,9 @@ function renderView() {
     case 'arbitral': return viewArbitral(view, alive, extra);   // v23
     case 'bajas': return viewBajas(view, alive, extra);         // v23
     case 'redes': return viewRedes(view, alive, extra);         // v23
+    case 'informes': return viewInformes(view, alive, extra, APP_CTX);   // v24
+    case 'seleccion': return viewSeleccion(view, alive, extra);       // v24
+    case 'valoraciones': return viewValoraciones(view, alive, extra); // v24
     case 'promesas': return viewPromesas(view, alive, extra);   // v21
     case 'wp-calendario': return viewWaterpolo(view, alive, 'cal');
     case 'wp-resultados': return viewWaterpolo(view, alive, 'res');
@@ -338,7 +346,7 @@ async function withComms(alive, fn) {
   if (alive()) fn(S.comms);
 }
 
-const calCtx = () => ({ lang: S.lang, t, esc, api, header: () => header(BY_ID['nat-calendario']), state: (S.cal ||= {}) });
+const calCtx = () => ({ lang: S.lang, t, esc, api, header: () => header(BY_ID['nat-calendario']), state: (S.cal ||= {}), toast });
 
 // Iconos de la pantalla de inicio (v8): 4 disciplinas + Federación + Podcast, con agua en movimiento
 const DISCIPLINES = [
@@ -393,7 +401,7 @@ function viewHome(view, alive) {
     </section>
     ${pushBannerHtml(isIOS(), isStandalone())}
     ${discGrid(true, homeRoles(S.profile))}
-    <div id="admin-alert"></div>${permisosHome()}
+    <div id="admin-alert"></div><div id="val-card"></div>${permisosHome()}
     <section>
       <h2>${t('latestComms')}</h2>
       <div id="home-comms"><p class="muted">${t('loading')}</p></div>
@@ -401,6 +409,7 @@ function viewHome(view, alive) {
     </section>`;
   fillRoleTiles(view).then(() => { if (alive()) bindDisc(view, !S.introPlayed); S.introPlayed = true; });
   withComms(alive, (list) => { document.getElementById('home-comms').innerHTML = commCards(list.slice(0, 3)); });
+  tarjetaValorar(document.getElementById('val-card'));   // v24: «Valora la sede» tras cada competición
   if (isAdmin() || isSub()) api.countPending().then((n) => {
     if (n && alive()) document.getElementById('admin-alert').innerHTML =
       `<a class="card admin-alert" href="${href('admin', S.lang)}">⏳ <strong>${n}</strong> ${n === 1 ? t('pendingOne') : t('pendingReq').toLowerCase()}<span>›</span></a>`;
@@ -1155,7 +1164,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 //  Si la persona está escribiendo (formulario a medias o una ventana abierta),
 //  no recarga: muestra «Hay una versión nueva · Actualizar» para no perder lo escrito.
 // ---------------------------------------------------------------------
-const APP_VERSION = '23.1';
+const APP_VERSION = '24';
 let escribiendo = false;
 document.addEventListener('input', (e) => { if (e.target?.closest?.('form, textarea, [contenteditable]') && !e.target.matches?.('[type=search], [data-fq]')) escribiendo = true; }, true);
 window.addEventListener('hashchange', () => { escribiendo = false; });

@@ -30,6 +30,17 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 const files = {}; let fileN = 0; let liqN = 0;
 const cnt = {}; const cols = { ctgnAtletas: [{ id: 'u3', nombre: 'Ane Etxeberria', sexo: 'F', club: 'Zarautz Balea', activo: true }],
   waterpolo: [], directos: [] };
+// v24: datos inventados (Selección guipuzcoana, valoraciones de sedes, quejas con tema)
+{
+  const now = Date.now();
+  cols.seleccionDeportistas = [{ id: 'sd1', nombre: 'Iker Larrañaga', apellidos: '', club: 'CD Bidasoa XXI', nac: '2010', sexo: 'M', disc: 'nat' }, { id: 'sd2', nombre: 'Ane Iturrioz', apellidos: '', club: 'Zarautz Balea', nac: '2011', sexo: 'F', disc: 'nat' }];
+  cols.selecciones = [{ id: 'sel1', disc: 'nat', comp: 'Autonomien arteko txapelketa (adibidea)', fechaComp: '2027-01-16', fechaFin: '2027-01-17', lugar: 'Castelló', categorias: ['Infantil', 'Junior'],
+    deportistas: [{ nombre: 'Iker Larrañaga', club: 'CD Bidasoa XXI', nac: '2010', sexo: 'M', pruebas: ['100 L', '200 L'] }, { nombre: 'Ane Iturrioz', club: 'Zarautz Balea', nac: '2011', sexo: 'F', pruebas: ['200 X'] }],
+    partidos: [], concentracion: { hora: '07:30', lugar: 'Anoeta', transporte: 'Autobusa' }, obs: '', adjunto: null, autor: 'u9', autorNombre: 'Hautatzailea (adibidea)', notificado: true, fecha: now - 864e5 }];
+  cols.valoraciones = [1, 2, 3, 4].map((k) => ({ id: 'val0' + k, ck: 'x', comp: 'Neguko Liga (adibidea)', compId: 'x', fecha: now - k * 864e5, lugar: k % 2 ? 'Tolosa' : 'Hernani', kd: k % 2 ? 'Usabal kiroldegia' : 'Udal kiroldegia',
+    org: k % 2 ? 'Tolosaldea IKT' : 'Hernani KE', orgClubId: k % 2 ? 'tolosaldea-ikt' : 'hernani-ke', grupo: ['familia', 'deportista', 'tecnico', 'familia'][k - 1],
+    r: { acc: 3 + (k % 2), grad: 2 + k % 3, comp: 4, cal: 3, vest: 2 + (k % 2), wc: 3, temp: 2, cafe: 0, hor: 4, mega: 3, org: 4, general: 3 + (k % 2) }, coment: k === 1 ? 'Harmailetan beroa (adibidea)' : '', oculto: false }));
+}
 // v21: datos inventados para probar la solicitud de sede y los deportistas promesa
 {
   const d0 = new Date(); const iso = (n) => { const d = new Date(d0); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
@@ -218,6 +229,7 @@ export default {
     return clone(l);
   },
   async colGet(name, id) { await wait(40); return clone((cols[name] || []).find((o) => o.id === id) || null); },
+  async valorar(marcaId, d) { (cols.valoracionesHechas ||= []).push({ id: marcaId, ck: d.ck }); (cols.valoraciones ||= []).push({ id: 'val' + (++fileN), ...clone(d) }); },
   async colAdd(name, d) { const id = name.slice(0, 3) + (++fileN); (cols[name] ||= []).push({ id, ...clone(d), fecha: Date.now() }); return id; },
   async colSet(name, id, d, merge = true) { const l = (cols[name] ||= []); const o = l.find((x) => x.id === id);
     if (o && merge) Object.assign(o, clone(d), { actualizado: Date.now() }); else { if (o) l.splice(l.indexOf(o), 1); l.push({ id, ...clone(d), actualizado: Date.now() }); } },
@@ -247,7 +259,7 @@ export default {
   async listDocumentos(t, c) { await wait(); return clone(documentos.filter((x) => x.temporada === t && x.colectivo === c)); },
   async addDocumento(d) { documentos.push({ id: 'd' + (++fileN), ...d, fecha: Date.now() }); },
   async deleteDocumento(id) { documentos = documentos.filter((x) => x.id !== id); },
-  async getRecords() { await wait(); return { lista: DEMO_RECORDS, actualizado: Date.now() }; },
+  async getRecords() { await wait(); return { lista: DEMO_RECORDS, anteriores: {}, actualizado: Date.now() }; },
   async getCircularesIndex() { await wait(); return { actual: '2026-2027', temporadas: ['2026-2027'] }; },
   async getCirculares() { await wait(); return { ...DEMO_CIRCULARES, actualizado: Date.now() }; },
 };

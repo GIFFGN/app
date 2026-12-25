@@ -290,7 +290,9 @@ service cloud.firestore {
         && request.resource.data.mensajes is list && request.resource.data.mensajes.size() == 1;
       // El club o el técnico/a solo añade mensajes, cierra o lee; una solicitud cerrada no se reabre
       // v20.1 (seguridad): los mensajes solo se AÑADEN (uno cada vez, del lado del club y con su uid); nadie reescribe los anteriores
-      allow update: if resource.data.estado != 'cerrada' && (isStaff() || (veCaso(resource.data)
+      // v24: la federación puede poner el tema de la queja también en las cerradas
+      allow update: if (isStaff() && resource.data.estado == 'cerrada' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['temaQueja'])
+        && request.resource.data.temaQueja is string && request.resource.data.temaQueja.size() <= 40) || resource.data.estado != 'cerrada' && (isStaff() || (veCaso(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mensajes', 'ultimo', 'avisoFed', 'estado', 'leidoClub', 'cerradoPor', 'cerradoEn'])
         && request.resource.data.estado in ['pendiente', 'cerrada']
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['mensajes'])
@@ -480,6 +482,44 @@ service cloud.firestore {
       allow update: if dirComp() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visto']);
       // Se puede retirar lo enviado mientras el plazo está abierto
       allow delete: if dirComp() || (clubish() && resource.data.clubId == myClub() && meetAbierto(resource.data.mid));
+    }
+  
+    // ===================== v24 =====================
+    // Tema de las quejas (lista editable por la federación)
+    match /config/temasQueja {
+      allow read: if isStaff();
+      allow write: if isStaff();
+    }
+    // Valoración de las sedes (ítem 103): anónima. La marca «ya ha respondido» y la respuesta se escriben juntas.
+    match /valoracionesHechas/{mid} {
+      allow get: if verified() && mid.split('__')[1] == request.auth.uid;
+      allow create: if verified() && mid == request.resource.data.ck + '__' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['ck']) && request.resource.data.ck is string && request.resource.data.ck.size() <= 90;
+    }
+    match /valoraciones/{vid} {
+      allow read: if isStaff() || (clubish() && resource.data.orgClubId == myClub());
+      allow create: if verified()
+        && existsAfter(/databases/$(database)/documents/valoracionesHechas/$(request.resource.data.ck + '__' + request.auth.uid))
+        && !exists(/databases/$(database)/documents/valoracionesHechas/$(request.resource.data.ck + '__' + request.auth.uid))
+        && request.resource.data.keys().hasOnly(['ck', 'comp', 'compId', 'fecha', 'lugar', 'kd', 'org', 'orgClubId', 'grupo', 'r', 'coment', 'oculto'])
+        && request.resource.data.r is map && request.resource.data.r.size() <= 12
+        && request.resource.data.coment is string && request.resource.data.coment.size() <= 600
+        && request.resource.data.oculto == false && request.resource.data.fecha is number;
+      allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['oculto']);
+      allow delete: if isStaff();
+    }
+    // Selección guipuzcoana (ítem 102)
+    function selec()  { return isStaff() || permiso('selNat') || permiso('selWp') || permiso('selArt'); }
+    function selDisc(d) { return isStaff() || (d == 'nat' && permiso('selNat')) || (d == 'wp' && permiso('selWp')) || (d == 'art' && permiso('selArt')); }
+    match /selecciones/{sid} {
+      allow read: if selec() || clubish() || permiso('redes');
+      allow create: if selDisc(request.resource.data.disc) && request.resource.data.autor == request.auth.uid && request.resource.data.notificado == false
+        && request.resource.data.deportistas is list && request.resource.data.deportistas.size() <= 120;
+      allow update: if selDisc(resource.data.disc) && request.resource.data.disc == resource.data.disc;
+      allow delete: if isStaff() || (selDisc(resource.data.disc) && resource.data.autor == request.auth.uid);
+    }
+    match /seleccionDeportistas/{did} {
+      allow read, write: if selec() || permiso('redes');
     }
   }
 }

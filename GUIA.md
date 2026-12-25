@@ -370,3 +370,13 @@ Auditoría de seguridad (3 fases). Cambios:
 - **Casillas especiales** (solo el administrador/a, en la ficha de cada persona): Gestión arbitral · Dirección de competición · Ver plan semanal CTGN · Comunicación y redes.
 - Apps Script: CONFIG.APP_URL = https://app.gif.eus/ · V23.gs (avisos del estamento arbitral) · doGet versión 23.
 - Política de privacidad 2026-12-23.1 (se vuelve a pedir la aceptación).
+
+## v24 (25/12/2026)
+- **Calendario** (ítem 100): cada sede muestra polideportivo, organizador (con escudo), piscina, cronometraje, «Cómo llegar» y «Añadir a mi calendario» (.ics). Pestaña nueva **Polideportivos** con su ficha; filtros por localidad, club organizador, piscina y «solo las próximas». Parser.gs lee las columnas KIROLDEGIA/POLIDEPORTIVO, ANTOLATZAILEA/ORGANIZADOR y P (piscina) por su cabecera.
+- **Liquidaciones** (ítem 96): «¿Cómo fuiste?» (coche propio 0,30 €/km · coche de otra persona 0,12 €/km · transporte público = billete). Equipo arbitral: jornadas (1 o 2) con puesto/s (juez/a 37 €, director/a 47 €, crono electrónico 50 €; dos puestos = el mayor), Anterioridad +5 € y +5 € por media hora completa a partir de 3,5 h. Las liquidaciones antiguas conservan 0,25 €/km (campo `tarifa: 24` en las nuevas).
+- **Designaciones** (ítem 95): un documento para varias competiciones y sedes, agrupadas por día; lo ya publicado no se vuelve a ofrecer.
+- **Informes y descargas** (ítem 98) y **Memoria** (ítem 99): Gestión GIF › Informes y descargas (informes.js + memoria-tpl.html). Excel con SheetJS; memoria PDF (imprimir) y HTML interactivo; solo cifras, sin datos de salud. Tema de la queja (casos.temaQueja) con un clic al cerrar o resolver una reclamación.
+- **Selección guipuzcoana** (ítem 102, seleccion.js): casillas «Seleccionador/a» por disciplina (permisos.selNat/selWp/selArt); colecciones `selecciones` y `seleccionDeportistas`; aviso móvil + correo con V24.gs.
+- **Valoración de sedes** (ítem 103, valoraciones.js): anónima; `valoracionesHechas/{ck}__{uid}` + `valoraciones/{auto}` en la misma escritura; aviso al móvil el día siguiente (V24.gs, a partir de las 10:00).
+- **Redes** (ítem 91, redes.js + redes-img.js): plantillas de la federación en redes/ (comp-4|5|6.svg + comp-fondo.jpg, conv-ctgn|fvn|gif.png, marca-fondo|frente.png), tipografía Poppins (Bold/Medium/Light), recorte de la persona con MediaPipe en el dispositivo. Records.gs guarda la marca anterior (`records/natacion.anteriores`).
+- Rol de club: «Club (solo representantes)» al pedir acceso. Favicon transparente. Política 2026-12-25.1.
