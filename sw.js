@@ -1,6 +1,6 @@
 // Permite instalar la app, abrirla aunque falle la conexión y recibir notificaciones.
 // Siempre intenta descargar la versión más nueva primero (red primero).
-const CACHE = 'gif-app-v23.1';
+const CACHE = 'gif-app-v24';
 // v23.1: imágenes fijas que se guardan al instalar (así no faltan aunque falle la red)
 const ROLES = ['admin', 'club', 'ctgn', 'directivo', 'externo', 'juez', 'personal', 'presidente', 'tecnico'];
 const PRE = ROLES.flatMap((r) => ['eu', 'es'].map((l) => `./rol-${r}-${l}.png`));

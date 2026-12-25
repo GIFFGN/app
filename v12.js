@@ -94,10 +94,15 @@ export function requestFieldsV12(opts = {}) {
   return `<fieldset class="request-box"><legend>🔒 ${tx('reqTitle')}</legend>
     <p class="fine">${tx('reqHelp')}</p>${inner}</fieldset>`;
 }
+// v24 (ítem 101): el rol de club es solo para quien representa al club
+const CLUB_REP = { eu: 'Kluba (ordezkariak soilik)', es: 'Club (solo representantes)' };
+const CLUB_REP_NOTE = { eu: 'Klubaren ordezkariontzat bakarrik (lehendakaritza, zuzendaritza, koordinazioa). Kirolariek eta familiek ez dute behar: aplikazioa librea da.',
+  es: 'Solo para quien representa al club (presidencia, junta, coordinación). Deportistas y familias no lo necesitan: la app es de acceso libre.' };
 function requestInner(L) {
   return `
-    <div class="role-checks">${REQUESTABLE.filter((r) => !(C.S.profile && C.hasRole(r))).map((r) => `<label class="check"><input type="checkbox" name="sol_roles" value="${r}"> ${esc(C.ROLE_ONE[r][L])}</label>`).join('')}</div>
+    <div class="role-checks">${REQUESTABLE.filter((r) => !(C.S.profile && C.hasRole(r))).map((r) => `<label class="check"><input type="checkbox" name="sol_roles" value="${r}"> ${esc(r === 'club' ? CLUB_REP[L] : C.ROLE_ONE[r][L])}</label>`).join('')}</div>
     <div data-if="club" hidden>
+      <p class="fine club-rep">ℹ️ ${CLUB_REP_NOTE[L]}</p>
       <label>${tx('club')}<select name="sol_club"><option value="">${tx('clubPick')}</option>${CLUBES.map((c) => `<option>${esc(c)}</option>`).join('')}<option value="${CLUB_FUERA}">${tx('clubOut')}</option></select></label>
       <label data-if="fuera" hidden>${tx('clubOutName')}<input name="sol_club_otro" maxlength="80"></label>
     </div>
@@ -177,6 +182,10 @@ export const PERMISOS = [
   { k: 'direccion', eu: 'Txapelketaren zuzendaritza', es: 'Dirección de competición', deu: 'LENEXa igo, bajak eta erreleboak', des: 'subir el LENEX, bajas y relevos' },
   { k: 'planCTGN', eu: 'GITZeko asteko plana ikusi', es: 'Ver plan semanal CTGN', deu: 'ikusi bakarrik, osasun-daturik gabe', des: 'solo ver, sin datos de salud' },
   { k: 'redes', eu: 'Komunikazioa eta sareak', es: 'Comunicación y redes', deu: 'argitalpenak sortu, marka onenen abisuak', des: 'generar publicaciones, avisos de mejores marcas' },
+  // v24 (ítem 102): seleccionadores/as de la Selección guipuzcoana, por disciplina
+  { k: 'selNat', eu: 'Hautatzailea · Igeriketa', es: 'Seleccionador/a · Natación', deu: 'Gipuzkoako selekzioaren deialdiak', des: 'convocatorias de la Selección guipuzcoana' },
+  { k: 'selWp', eu: 'Hautatzailea · Waterpoloa', es: 'Seleccionador/a · Waterpolo', deu: 'Gipuzkoako selekzioaren deialdiak', des: 'convocatorias de la Selección guipuzcoana' },
+  { k: 'selArt', eu: 'Hautatzailea · Igeriketa artistikoa', es: 'Seleccionador/a · Natación artística', deu: 'Gipuzkoako selekzioaren deialdiak', des: 'convocatorias de la Selección guipuzcoana' },
 ];
 export function userRowV12(u, me, avatarHtml, fullName) {
   const L = C.S.lang; const rs = rolesOf(u); const adm = C.isAdmin();
