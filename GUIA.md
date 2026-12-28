@@ -380,3 +380,11 @@ Auditoría de seguridad (3 fases). Cambios:
 - **Valoración de sedes** (ítem 103, valoraciones.js): anónima; `valoracionesHechas/{ck}__{uid}` + `valoraciones/{auto}` en la misma escritura; aviso al móvil el día siguiente (V24.gs, a partir de las 10:00).
 - **Redes** (ítem 91, redes.js + redes-img.js): plantillas de la federación en redes/ (comp-4|5|6.svg + comp-fondo.jpg, conv-ctgn|fvn|gif.png, marca-fondo|frente.png), tipografía Poppins (Bold/Medium/Light), recorte de la persona con MediaPipe en el dispositivo. Records.gs guarda la marca anterior (`records/natacion.anteriores`).
 - Rol de club: «Club (solo representantes)» al pedir acceso. Favicon transparente. Política 2026-12-25.1.
+
+## Versión 25 (28/12/2026)
+- **Solicitud de sede con cuestionario** (ítem 104): 4 pasos (Datos · Competiciones · Instalaciones · Enviar); las 12 competiciones del anexo con sus condiciones (editables en «⚙️ Competiciones y condiciones»); un cuestionario por instalación; aviso si algo no cumple, pero se puede enviar; la federación ve «Cumple / No cumple», el cuestionario y un Excel.
+- **Catálogo único de instalaciones** (`instalaciones.js`, colección `instalaciones`): las del calendario + las nuevas que añaden los clubes; salen en Calendario › Polideportivos con sus datos.
+- **Icono de piscina** (`piscina.svg`) en la solicitud de sede.
+- **Liquidación por compra de material** (ítem 105): personal GIF, directivos/as y técnicos/as CTGN; compras con ticket obligatorio; PDF, correo y carpeta «Compras de material».
+- **Formación / Prestakuntza** (ítem 106, `formacion.js`): en Disciplinas (no en el inicio); cursos con inscripción (personal GIF), Promoción escolar con calendario compartido para entidades externas; casilla «Gestión de formación»; tema de avisos «Formación».
+- Apps Script: `V25.gs` (avisos de formación y Promoción escolar), `WebApp.gs` (subidas `formacion` y `formEscolar`), `Gestiones.gs` (correo de compras). Ejecutar `probarV25`.

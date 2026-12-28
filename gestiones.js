@@ -364,9 +364,11 @@ function gruposGestion() {
       [hR('casos', 'federacion'), '🗂️', T2('Eskaerak', 'Solicitudes'), T2('Rol guztienak, denboraldika', 'De todos los roles, por temporada'), 'casos'],
       [hLiq(''), '🧾', tt('liqsAll'), tt('pendings') + ' / ' + tt('accepteds'), 'liq'],
       [hR('cesiones', 'federacion'), '📦', T2('Materialaren lagapena eta kontratazioa', 'Cesión y contratación de material'), T2('Kontratuak, aktak, erabilgarritasuna', 'Contratos, actas, disponibilidad'), 'ces'],
-      [hR('sedes', 'federacion'), '🏟️', T2('Egoitzen banaketa', 'Reparto de sedes'), T2('Zuzendaritza · Batzarra · ebazpena', 'Junta · Asamblea · resolución')],
+      [hR('sedes', 'federacion'), '<img class="ico-pool" src="piscina.svg" alt="">', T2('Egoitzen banaketa', 'Reparto de sedes'), T2('Zuzendaritza · Batzarra · ebazpena', 'Junta · Asamblea · resolución')],
       [hR('promesas', 'federacion'), '⭐', T2('Etorkizunezko kirolariak', 'Deportistas promesa'), T2('Kluben fitxak · KirolData Excel', 'Fichas de los clubes · Excel KirolData'), 'prom'],
       [hR('bajas', 'federacion'), '🏊', T2('Bajak eta erreleboak', 'Bajas y relevos'), T2('LENEX eta epeak', 'LENEX y plazos'), 'bajas'],
+      [hR('formacion', L === 'es' ? 'gestion' : 'kudeaketa'), '🎓', T2('Prestakuntza', 'Formación'), T2('Ikastaroak sortu eta izen-emateak', 'Crear cursos e inscripciones')],   // v25
+      [hR('formacion', L === 'es' ? 'escolar/gestion' : 'sustapena/kudeaketa'), '🏫', T2('Sustapen kanpaina', 'Promoción escolar'), T2('Ikastetxeen eskaerak eta aurrekontuak', 'Solicitudes de los centros y presupuestos'), 'fesc'],
       [hIntranet('zona/personal'), '🧾', tt('personalZone'), T2('Nire likidazioak', 'Mis liquidaciones')],
       [hR('consultas', 'recibidas'), '📜', T2('Lehengo komunikazioak', 'Comunicaciones anteriores'), T2('Historia', 'Historial')],
     ] },
@@ -407,13 +409,14 @@ async function contarPendientes() {
     q('inc', C.api.colList('arbIncidencias', [['estado', '==', 'recibida']], null, 500).then((l) => l.length)),
     q('bajas', C.api.colList('bajasRelevos', [['visto', '==', false]], null, 500).then((l) => l.length)),
     q('req', C.api.countPending()),
+    q('fesc', C.api.colList('formEscolar', [['estado', '==', 'pend']], null, 500).then((l) => l.length)),   // v25
   ]);
   return n;
 }
 const PEND_TXT = () => ({ casos: T2('Eskaerak', 'Solicitudes'), liq: T2('Likidazioak', 'Liquidaciones'), ces: T2('Lagapenak', 'Cesiones'), prom: T2('Promesak', 'Promesas'),
-  inc: T2('Gorabeherak', 'Incidencias'), bajas: T2('Bajak eta erreleboak', 'Bajas y relevos'), req: T2('Sarbide eskaerak', 'Solicitudes de acceso') });
+  inc: T2('Gorabeherak', 'Incidencias'), bajas: T2('Bajak eta erreleboak', 'Bajas y relevos'), req: T2('Sarbide eskaerak', 'Solicitudes de acceso'), fesc: T2('Sustapen kanpaina', 'Promoción escolar') });
 const PEND_HREF = () => ({ casos: C.href('casos', C.S.lang, 'federacion'), liq: hLiq(''), ces: C.href('cesiones', C.S.lang, 'federacion'), prom: C.href('promesas', C.S.lang, 'federacion'),
-  inc: C.href('arbitral', C.S.lang, 'incidencias'), bajas: C.href('bajas', C.S.lang, 'federacion'), req: C.href('admin', C.S.lang) });
+  inc: C.href('arbitral', C.S.lang, 'incidencias'), bajas: C.href('bajas', C.S.lang, 'federacion'), req: C.href('admin', C.S.lang), fesc: C.href('formacion', C.S.lang, C.S.lang === 'es' ? 'escolar/gestion' : 'sustapena/kudeaketa') });
 async function gestionHome(view, alive) {
   const G = gruposGestion();
   view.innerHTML = C.header('intranet') + `<section class="card pend-box"><div class="pend-h"><h2>${T2('Zain', 'Pendiente')}</h2><span class="fine" id="pend-sum">${C.t('loading')}</span></div><div class="pend-grid" id="pend"></div></section>
@@ -442,6 +445,7 @@ const gestSub = (col) => (col === 'club' || col === 'tecnico' ? tt('casos') + ' 
 function zonePersonal(view) {
   view.innerHTML = back(hIntranet('')) + `<h1>🏛️ ${tt('personalZone')}</h1><div class="mi-list">
     ${card(hLiq('nueva'), '🧾', tt('liqNew'), tt('liqNewSub'))}
+    ${myCompraRoles().length ? card(hLiq('compra'), '🛒', T2('Materiala erosteagatiko likidazioa', 'Liquidación por compra de material'), T2('Zure diruarekin erositakoa itzultzeko (tiketarekin)', 'Para que te devuelvan lo que compraste con tu dinero (con ticket)')) : ''}
     ${card(hLiq('entregadas'), '📂', tt('myLiqs'), tt('liqDoneSub'))}
     ${card(hIntranet('zona/personal/docs'), '📚', tt('docs'), tt('docsSub'))}</div>`;   // v20
 }
@@ -455,7 +459,8 @@ function viewGestiones(view, col, admin) {
     ${LIQ_ROLES.includes(col) ? card(admin ? hLiq('') : hLiq(''), '🧾', tt('liqs'), tt('liqsSub')) : ''}
     ${card(C.href('casos', L, admin ? 'federacion/' + col : ''), '🗂️', L === 'es' ? 'Solicitudes a la federación' : 'Eskaerak federazioari', L === 'es' ? 'Conversación con la federación, por motivos' : 'Elkarrizketa federazioarekin, arrazoien arabera')}
     ${clubish ? card(C.href('cesiones', L, admin ? 'federacion' : ''), '📦', tt('cesiones'), tt('cesionesSub')) : ''}
-    ${col === 'club' || col === 'tecnico' ? card(C.href('sedes', L, admin ? 'federacion' : ''), '🏟️', L === 'es' ? 'Solicitud de sede' : 'Egoitza eskaera', L === 'es' ? 'Ser sede u organizador de las competiciones' : 'Txapelketen egoitza edo antolatzaile izatea')
+    ${col === 'externo' ? card(C.href('formacion', L, admin ? (L === 'es' ? 'escolar/gestion' : 'sustapena/kudeaketa') : (L === 'es' ? 'escolar' : 'sustapena')), '🏫', L === 'es' ? 'Promoción escolar' : 'Sustapen kanpaina', L === 'es' ? 'Pedir sesiones para tu centro escolar (calendario)' : 'Zure ikastetxerako saioak eskatu (egutegia)') : ''}
+    ${col === 'club' || col === 'tecnico' ? card(C.href('sedes', L, admin ? 'federacion' : ''), '<img class="ico-pool" src="piscina.svg" alt="">', L === 'es' ? 'Solicitud de sede' : 'Egoitza eskaera', L === 'es' ? 'Ser sede u organizador de las competiciones' : 'Txapelketen egoitza edo antolatzaile izatea')
       + card(C.href('promesas', L, admin ? 'federacion' : ''), '⭐', L === 'es' ? 'Deportistas promesa' : 'Etorkizunezko kirolariak', L === 'es' ? 'Fichas para la Diputación Foral (KirolData)' : 'Foru Aldundirako fitxak (KirolData)')
       + card(C.href('bajas', L, admin ? 'federacion' : ''), '🏊', L === 'es' ? 'Bajas y relevos' : 'Bajak eta erreleboak', L === 'es' ? 'Competiciones con cronometraje electrónico' : 'Kronometraia elektronikoko txapelketak')
       + card(C.href('seleccion', L), '🏅', L === 'es' ? 'Selección guipuzcoana' : 'Gipuzkoako selekzioa', L === 'es' ? 'Convocatorias de la selección' : 'Selekzioaren deialdiak')
@@ -957,12 +962,18 @@ const dayTotal = (d) => num(d.km) * kmEur(d) + CONCEPTOS.reduce((s, k) => s + nu
 const liqTotal = (days) => Math.round(days.reduce((s, d) => s + dayTotal(d), 0) * 100) / 100;
 
 const myLiqRoles = () => LIQ_ROLES.filter((r) => C.hasRole(r));
+// v25 (ítem 105): liquidación por compra de material (personal GIF, directivos/as y técnicos/as CTGN)
+export const COMPRA_ROLES = ['personal', 'directivo', 'tecnicoCTGN'];
+const myCompraRoles = () => COMPRA_ROLES.filter((r) => C.hasRole(r));
+const esCompra = (l) => l?.tipo === 'compra';
+const MOTIVO_COMPRA = 'Materiala erostea / Compra de material';
 const liqBack = () => (C.isStaff() ? hIntranet('') : hIntranet('zona/' + (myLiqRoles()[0] || 'juez') + '/gestiones'));
 export async function viewLiquidaciones(view, alive, extra) {
   const staff = C.isStaff(); const can = myLiqRoles().length > 0;
   if (!staff && !can) { view.innerHTML = `<div class="card notice">🔒 ${tt('onlyLiq')}</div>`; return; }
   const parts = String(extra || '').split('/').filter(Boolean);
   if (parts[0] === 'nueva' && can) return liqForm(view, null);
+  if (parts[0] === 'compra' && myCompraRoles().length) return compraForm(view, null);   // v25
   if (parts[0] === 'entregadas' && can) return liqHistory(view, alive);
   if (parts[0]) return liqDetail(view, alive, parts[0]);
   if (staff) return liqAdminList(view, alive);
@@ -986,7 +997,7 @@ async function liqHistory(view, alive) {
     view.innerHTML = back(hLiq('')) + `<h1>📂 ${tt('liqDone')}</h1>${seasonBar(st)}
       ${filtros({ st, tabs: [{ k: 'p', label: tt('pendings'), n: delTemp.filter((l) => l.estado !== 'aceptada').length }, { k: 'a', label: tt('accepteds'), n: delTemp.filter((l) => l.estado === 'aceptada').length }] })}
       <div class="card">${ls.length ? ls.map((l) => `<a class="msg-row" href="${hLiq(l.id)}">
-      <span class="msg-t"><strong>${esc(l.motivo)}</strong><small>${tt('number')} ${esc(l.numero)} · ${esc(l.lugar?.loc || '')} · ${l.dias.length} ${C.S.lang === 'es' ? 'día(s)' : 'egun'} · ${eur(l.total)}</small></span>${stPill(l)}</a>`).join('')
+      <span class="msg-t"><strong>${esc(l.motivo)}</strong><small>${tt('number')} ${esc(l.numero)} · ${esCompra(l) ? `🛒 ${(l.compras || []).length} ${T2('erosketa', 'compra(s)')}` : `${esc(l.lugar?.loc || '')} · ${(l.dias || []).length} ${C.S.lang === 'es' ? 'día(s)' : 'egun'}`} · ${eur(l.total)}</small></span>${stPill(l)}</a>`).join('')
       : `<p class="muted">${tt('noLiqs')}</p>`}</div>`;
     bindSeasonBar(view, st, draw); bindFiltros(view, st, draw);
   };
@@ -1002,12 +1013,12 @@ async function liqAdminList(view, alive) {
     const delTemp = list.filter((l) => enTemporada(st, l.fecha) && (!st.chip || (l.estamento || 'juez') === st.chip));
     const ls = delTemp.filter((l) => (st.tab === 'p' ? l.estado !== 'aceptada' : l.estado === 'aceptada') && coincide(st, l.nombre, l.numero, l.motivo)).sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
     view.innerHTML = back(hIntranet('')) + `<h1>🧾 ${tt('liqsAll')}</h1>
-      ${myLiqRoles().length ? `<p><a class="btn small secondary" href="${hLiq('nueva')}">＋ ${tt('liqNew')}</a> <a class="btn small secondary" href="${hLiq('entregadas')}">📂 ${tt('myLiqs')}</a></p>` : ''}
+      ${myLiqRoles().length ? `<p><a class="btn small secondary" href="${hLiq('nueva')}">＋ ${tt('liqNew')}</a> ${myCompraRoles().length ? `<a class="btn small secondary" href="${hLiq('compra')}">🛒 ${T2('Materiala erostea', 'Compra de material')}</a> ` : ''}<a class="btn small secondary" href="${hLiq('entregadas')}">📂 ${tt('myLiqs')}</a></p>` : ''}
       ${seasonBar(st)}
       ${filtros({ st, tabs: [{ k: 'p', label: tt('pendings'), n: delTemp.filter((l) => l.estado !== 'aceptada').length }, { k: 'a', label: tt('accepteds'), n: delTemp.filter((l) => l.estado === 'aceptada').length }],
         chips: LIQ_ROLES.map((r) => ({ k: r, label: tt('est_' + r) })) })}
       <div class="card">${ls.length ? ls.map((l) => `<a class="msg-row" href="${hLiq(l.id)}"><span class="msg-t"><strong>${esc(l.nombre)}</strong>${l.reenviada && l.estado === 'pendiente' ? ` <span class="tipo-tag">${tt('resent')}</span>` : ''}
-        <small><span class="tipo-tag">${esc(tt('est_' + (l.estamento || 'juez')))}</span> ${tt('number')} ${esc(l.numero)} · ${esc(l.motivo)} · ${eur(l.total)} · ${C.fmtDate(l.fecha)}</small></span>${stPill(l)}</a>`).join('')
+        <small><span class="tipo-tag">${esc(tt('est_' + (l.estamento || 'juez')))}</span>${esCompra(l) ? ` <span class="tipo-tag">🛒 ${T2('Erosketa', 'Compra')}</span>` : ''} ${tt('number')} ${esc(l.numero)} · ${esc(l.motivo)} · ${eur(l.total)} · ${C.fmtDate(l.fecha)}</small></span>${stPill(l)}</a>`).join('')
         : `<p class="muted">${st.tab === 'p' ? tt('noPending') : tt('noAccepted')}</p>`}</div>`;
     bindSeasonBar(view, st, draw); bindFiltros(view, st, draw);
   };
@@ -1191,6 +1202,93 @@ function liqForm(view, existing) {
     } catch (err) { console.error(err); C.toast(err.message && !err.code ? err.message : C.errMsg(err), 'error'); btn.disabled = false; btn.textContent = existing ? tt('corrSend') : tt('sendLiq'); }
   };
 }
+// ---------------------------------------------------------------------
+//  v25 · Liquidación por compra de material (ítem 105): sin km ni jornadas;
+//  una o varias compras, cada una con su ticket o factura obligatorio.
+// ---------------------------------------------------------------------
+const compraTotal = (L) => Math.round((L || []).reduce((s, c) => s + num(c.importe), 0) * 100) / 100;
+const newCompra = () => ({ fecha: new Date().toISOString().slice(0, 10), tienda: '', concepto: '', importe: 0, para: '', files: [] });
+function compraForm(view, existing) {
+  const P = C.S.profile; const pay = P.datosPago || {}; const corr = existing?.correccion?.cambios || {};
+  const D = existing ? { ...JSON.parse(JSON.stringify(existing)), guardar: true } : { compras: [newCompra()], dni: pay.dni || '', iban: pay.iban || '', guardar: true };
+  D.compras = (D.compras || []).map((c) => ({ ...c, files: [] }));
+  const roles = myCompraRoles(); D.estamento = existing?.estamento || (roles.includes(D.estamento) ? D.estamento : roles[0] || 'personal');
+  const yaTicket = (i) => (existing?.justificantes || []).filter((j) => j.compra === i).length;
+  view.innerHTML = back(existing ? hLiq(existing.id) : hLiq('')) + `<h1>🛒 ${T2('Materiala erosteagatiko likidazioa', 'Liquidación por compra de material')}</h1>
+    ${existing ? `<div class="notice card warn">✏️ ${tt('corrBanner')}${existing.correccion?.comentario ? `<br><em>“${esc(existing.correccion.comentario)}”</em>` : ''}</div>` : ''}
+    <form id="cmp" class="liq-form" autocomplete="off">
+      <section class="card form"><h3>${tt('personal')}</h3>
+        <label>${tt('fullName')}<input value="${esc(C.fullName(P))}" disabled></label>
+        <label>${tt('dni')}<input name="dni" value="${esc(D.dni)}" maxlength="12" placeholder="12345678Z" required></label>
+        ${roles.length > 1 && !existing ? `<label>${tt('calidadPick')}<select name="estamento">${roles.map((r) => `<option value="${r}" ${D.estamento === r ? 'selected' : ''}>${esc(tt('cal_' + r))}</option>`).join('')}</select></label>` : ''}
+        <p class="pills"><span>${T2('Arrazoia', 'Motivo')}: ${T2('Materiala erostea', 'Compra de material')}</span></p></section>
+      <section class="card form"><h3>🧾 ${T2('Erosketak', 'Compras')}</h3><p class="fine">${T2('Erosketa bakoitzeko tiketa edo faktura derrigorrezkoa da (argazkia edo PDFa).', 'En cada compra el ticket o la factura es obligatorio (foto o PDF).')}</p><div id="cmps"></div>
+        <button type="button" class="btn secondary add-day" id="add-c">＋ ${T2('Erosketa gehitu', 'Añadir compra')}</button></section>
+      <div class="total-band"><span>${tt('total')}</span><b id="gt">0,00 €</b></div>
+      <section class="card form"><h3>${tt('pay')}</h3><p class="pills"><span>${tt('transfer')}</span></p>
+        <label>${tt('iban')}<input name="iban" value="${esc(D.iban)}" maxlength="34" placeholder="ES00 0000 0000 0000 0000 0000" required></label>
+        <label class="check"><input type="checkbox" name="guardar" checked> ${tt('savePay')}</label><p class="fine">${tt('payNote')}</p></section>
+      <section class="card form"><h3>${tt('sign')}</h3><canvas class="sig" id="sig"></canvas>
+        <div class="sig-bar"><span>${tt('signHelp')}</span><button type="button" class="link" id="sig-clear">${tt('clear')}</button></div></section>
+      <button class="btn" id="liq-send" disabled>${existing ? tt('corrSend') : tt('sendLiq')}</button><p class="fine center">${tt('sendHelp')}</p>
+    </form>${existing ? borrarPropioBtn(C.S.lang === 'es' ? 'Borrar esta liquidación' : 'Likidazio hau ezabatu') : ''}`;
+  if (existing) bindBorrarLiq(view, existing);
+  const form = view.querySelector('#cmp'); let signed = false;
+  const check = () => { view.querySelector('#gt').textContent = eur(compraTotal(D.compras)); view.querySelector('#liq-send').disabled = !(signed && compraTotal(D.compras) > 0); };
+  const draw = () => {
+    view.querySelector('#cmps').innerHTML = D.compras.map((c, i) => `<div class="day-card">
+      <div class="day-h"><b>🛒 ${T2('Erosketa', 'Compra')} ${i + 1}</b><input type="date" data-i="${i}" data-k="fecha" value="${esc(c.fecha)}">${D.compras.length > 1 ? `<button type="button" class="link danger" data-rm="${i}">${tt('remove')}</button>` : ''}</div>
+      <div class="two"><label>${T2('Denda edo hornitzailea', 'Tienda o proveedor')}<input data-i="${i}" data-k="tienda" maxlength="100" value="${esc(c.tienda)}"></label>
+        <label class="${corr[i]?.importe !== undefined ? 'changed' : ''}">${T2('Zenbatekoa (BEZ barne)', 'Importe (IVA incluido)')}${corr[i]?.importe !== undefined ? ` <s>${eur(corr[i].importe)}</s>` : ''}<span class="eur"><input inputmode="decimal" data-i="${i}" data-k="importe" value="${num(c.importe) || ''}" placeholder="0"></span></label></div>
+      <label>${T2('Kontzeptua (zer erosi den)', 'Concepto (qué se ha comprado)')}<input data-i="${i}" data-k="concepto" maxlength="160" value="${esc(c.concepto)}"></label>
+      <label>${T2('Zertarako (aukerakoa)', 'Para qué es (opcional)')}<input data-i="${i}" data-k="para" maxlength="160" value="${esc(c.para)}" placeholder="${T2('Txapelketa, materiala…', 'Competición, uso…')}"></label>
+      <div class="two"><label class="btn small turq file-btn">📷 ${tt('photo')}<input type="file" accept="image/*" capture="environment" data-f="${i}" hidden></label>
+        <label class="btn small secondary file-btn">📎 ${tt('file')}<input type="file" accept="image/*,application/pdf" multiple data-f="${i}" hidden></label></div>
+      <div class="att-list">${c.files.map((f, k) => `<span class="att">${fileIcon(f.type)} ${esc(f.name.slice(0, 22))} <button type="button" data-frm="${i}|${k}">✕</button></span>`).join('')}${yaTicket(i) ? `<span class="att">✓ ${yaTicket(i)} ${T2('lehendik', 'ya enviado(s)')}</span>` : ''}</div>
+      ${!c.files.length && !yaTicket(i) ? `<p class="fine warn-txt">⚠️ ${T2('Tiketa edo faktura falta da', 'Falta el ticket o la factura')}</p>` : ''}</div>`).join('');
+    check();
+  };
+  draw();
+  const box = view.querySelector('#cmps');
+  box.addEventListener('input', (e) => { const el = e.target; const k = el.dataset.k; if (!k) return; const c = D.compras[+el.dataset.i]; c[k] = k === 'importe' ? num(el.value) : el.value; if (k === 'importe') check(); });
+  box.addEventListener('change', async (e) => { const el = e.target;
+    if (el.dataset.f !== undefined) { const c = D.compras[+el.dataset.f]; for (const f of el.files) { try { c.files.push(await prepareFile(f)); } catch (err) { C.toast(err.message, 'error'); } } el.value = ''; draw(); return; }
+    if (el.dataset.k === 'importe') check(); });
+  box.addEventListener('click', (e) => {
+    const r = e.target.closest('[data-rm]'); if (r) { D.compras.splice(+r.dataset.rm, 1); draw(); return; }
+    const f = e.target.closest('[data-frm]'); if (f) { const [i, k] = f.dataset.frm.split('|').map(Number); D.compras[i].files.splice(k, 1); draw(); } });
+  view.querySelector('#add-c').onclick = () => { D.compras.push(newCompra()); draw(); };
+  const sig = signaturePad(view.querySelector('#sig'), () => { signed = true; check(); });
+  view.querySelector('#sig-clear').onclick = () => { sig.clear(); signed = false; check(); };
+  if (form.estamento) form.estamento.onchange = () => { D.estamento = form.estamento.value; };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    D.dni = form.dni.value.trim().toUpperCase(); D.iban = form.iban.value.replace(/\s+/g, ' ').trim().toUpperCase();
+    if (!D.dni) return C.toast(tt('needDni'), 'error');
+    if (!D.iban) return C.toast(tt('needIban'), 'error');
+    for (const [i, c] of D.compras.entries()) {
+      if (!c.fecha || !String(c.tienda).trim() || !String(c.concepto).trim() || !num(c.importe)) return C.toast(T2(`${i + 1}. erosketa: data, denda, kontzeptua eta zenbatekoa.`, `Compra ${i + 1}: fecha, tienda, concepto e importe.`), 'error');
+      if (!c.files.length && !yaTicket(i)) return C.toast(T2(`${i + 1}. erosketa: tiketa edo faktura derrigorrezkoa da.`, `Compra ${i + 1}: el ticket o la factura es obligatorio.`), 'error');
+    }
+    if (!signed) return C.toast(tt('needSign'), 'error');
+    const btn = view.querySelector('#liq-send'); btn.disabled = true; btn.textContent = tt('making');
+    try {
+      const numero = existing ? existing.numero : await C.api.nextLiqNumber(new Date().getFullYear());
+      const compras = D.compras.map((c) => ({ fecha: c.fecha, tienda: String(c.tienda).trim(), concepto: String(c.concepto).trim(), importe: num(c.importe), para: String(c.para || '').trim() }));
+      const nJ = (existing?.justificantes?.length || 0) + D.compras.reduce((a, c) => a + c.files.length, 0);
+      const liq = { tipo: 'compra', numero, uid: C.S.user.uid, nombre: C.fullName(P), email: C.S.user.email, dni: D.dni, iban: D.iban, estamento: D.estamento,
+        lugar: { prov: '', loc: '' }, motivo: MOTIVO_COMPRA, dias: [], compras, total: compraTotal(compras), tarifa: 25 };
+      const pdf = await buildLiqPdf(liq, sig.toPng(), nJ);
+      const up = await upload(new File([pdf], `Liquidacion-${numero}-${C.fullName(P).replace(/[^\wÀ-ÿ]+/g, '_')}.pdf`, { type: 'application/pdf' }), { tipo: 'liq', numero, estamento: D.estamento, compra: true });
+      const just = existing?.justificantes ? [...existing.justificantes] : [];
+      for (const [i, c] of D.compras.entries()) for (const f of c.files) just.push({ ...(await upload(f, { tipo: 'liqjust', numero, estamento: D.estamento, compra: true })), compra: i });
+      if (D.guardar !== false && form.guardar.checked) { const datosPago = { dni: D.dni, iban: D.iban }; await C.api.saveMyPayData(C.S.user.uid, datosPago); C.S.profile.datosPago = datosPago; }
+      if (existing) await C.api.resendLiq(existing.id, { ...liq, pdfId: up.id, justificantes: just });
+      else await C.api.addLiq({ ...liq, pdfId: up.id, justificantes: just });
+      C.toast(tt('liqSent'), 'ok'); location.hash = hLiq('entregadas');
+    } catch (err) { console.error(err); C.toast(err.message && !err.code ? err.message : C.errMsg(err), 'error'); btn.disabled = false; btn.textContent = existing ? tt('corrSend') : tt('sendLiq'); }
+  };
+}
 const EST_PDF = { juez: ['Arbitrala / Arbitral', 'Epailea / Juez/a'], directivo: ['Zuzendaritza / Directivo', 'Zuzendaritzako kidea / Directivo/a'], personal: ['GIFeko langilea / Personal GIF', 'GIFeko langilea / Personal GIF'], presidente: ['Lehendakaritza / Presidencia', 'Lehendakaria / Presidente/a'], tecnicoCTGN: ['GITZ / CTGN', 'GITZeko teknikaria / Técnico/a CTGN'] };
 // v24: resumen de jornadas para el detalle y el PDF
 const jorTxt = (d) => (d.jornadas || []).map((j, ji) => `${(d.jornadas.length > 1 ? (ji ? tt('tarde') : tt('manana')) : tt('jornada'))}: ${(j.puestos || []).map((p) => tt('puesto_' + p)).join(' + ') || '—'}${j.ant ? ' · ' + tt('ant') : ''}${num(j.horas) ? ` · ${String(num(j.horas)).replace('.', ',')} h` : ''} = ${eur(jornadaEur(j))}`).join(' | ');
@@ -1213,16 +1311,18 @@ async function liqDetail(view, alive, id) {
   if (!alive()) return;
   if (!l) { view.innerHTML = `<div class="card notice">${C.t('notFound')}</div>`; return; }
   const staff = C.isStaff();
-  if (l.uid === C.S.user.uid && l.estado === 'correccion') return liqForm(view, l);
+  if (l.uid === C.S.user.uid && l.estado === 'correccion') return esCompra(l) ? compraForm(view, l) : liqForm(view, l);
   const ref = { col: 'liquidaciones', id };
-  const table = (edit) => l.dias.map((d, i) => `<div class="day-card"><div class="day-h"><b>${tt('day')} ${i + 1}</b> <span class="fine">${dayFmt(d.fecha)} · ${esc(d.desde || '')} → ${esc(l.lugar?.loc || '')}${d.vuelta ? ' ⇄' : ''}</span></div>
+  const table = (edit) => esCompra(l) ? (l.compras || []).map((c, i) => `<div class="day-card"><div class="day-h"><b>🛒 ${T2('Erosketa', 'Compra')} ${i + 1}</b> <span class="fine">${dayFmt(c.fecha)} · ${esc(c.tienda || '')}</span></div>
+    <p>${esc(c.concepto || '')}${c.para ? `<br><small class="muted">${T2('Zertarako', 'Para qué')}: ${esc(c.para)}</small>` : ''}</p>
+    <div class="conc-grid"><label>${T2('Zenbatekoa (BEZ barne)', 'Importe (IVA incluido)')}${edit ? `<input inputmode="decimal" data-i="${i}" data-k="importe" value="${c.importe || 0}">` : `<span>${eur(c.importe)}</span>`}</label></div></div>`).join('') : l.dias.map((d, i) => `<div class="day-card"><div class="day-h"><b>${tt('day')} ${i + 1}</b> <span class="fine">${dayFmt(d.fecha)} · ${esc(d.desde || '')} → ${esc(l.lugar?.loc || '')}${d.vuelta ? ' ⇄' : ''}</span></div>
     <div class="conc-grid">${['km', ...CONCEPTOS].map((k) => `<label>${k === 'km' ? tt('km') : tt(k)}${edit ? `<input inputmode="decimal" data-i="${i}" data-k="${k}" value="${d[k] || 0}">` : `<span>${k === 'km' ? `${d.km} km × ${String(kmEur(d).toFixed(2)).replace('.', ',')} € · ${eur(num(d.km) * kmEur(d))}` : eur(d[k])}</span>`}</label>`).join('')}</div>
     ${jorTxt(d) ? `<p class="fine">⚖️ ${esc(jorTxt(d))}</p>` : ''}${d.modo ? `<p class="fine">🚗 ${esc(tt('modo_' + d.modo))}</p>` : ''}
     <div class="day-total">${tt('dayTotal')}: <b>${eur(dayTotal(d))}</b></div></div>`).join('');
   view.innerHTML = back(staff ? hLiq('') : hLiq('entregadas')) + `<h1>🧾 ${tt('number')} ${esc(l.numero)}</h1>
     ${l.estado === 'aceptada' && !staff ? `<div class="notice card ok">✅ ${tt('acceptedBanner')}</div>` : ''}
     <section class="card"><p><strong>${esc(l.nombre)}</strong> · ${tt('dni')} ${esc(l.dni)} ${stPill(l)}</p>
-      <p>${esc(l.lugar?.loc || '')} (${esc(l.lugar?.prov || '')}) · ${esc(l.motivo)}</p>
+      <p>${esCompra(l) ? '🛒 ' + esc(T2('Materiala erostea', 'Compra de material')) : `${esc(l.lugar?.loc || '')} (${esc(l.lugar?.prov || '')}) · ${esc(l.motivo)}`}</p>
       <p class="fine">${C.fmtDate(l.fecha)}${l.reenviada ? ' · ' + tt('resentNote') : ''}</p>
       <p class="fine">${tt('iban')}: ${esc(l.iban)}</p></section>
     <div id="lt">${table(false)}</div>
@@ -1243,10 +1343,11 @@ async function liqDetail(view, alive, id) {
       view.querySelector('#adm-act').innerHTML = `<form class="card form" id="corr"><label>${tt('comment')}<textarea name="c" rows="3" maxlength="1000"></textarea></label><button class="btn warn">${tt('sendCorr')}</button></form>`;
       view.querySelector('#corr').onsubmit = async (ev) => {
         ev.preventDefault();
-        const cambios = {}; const dias = JSON.parse(JSON.stringify(l.dias));
+        const cambios = {}; const compra = esCompra(l); const dias = JSON.parse(JSON.stringify(compra ? l.compras || [] : l.dias));
         view.querySelectorAll('#lt input[data-k]').forEach((inp) => { const i = +inp.dataset.i; const k = inp.dataset.k; const v = num(inp.value);
           if (v !== num(dias[i][k])) { (cambios[i] ||= {})[k] = num(dias[i][k]); dias[i][k] = v; } });
-        try { await C.api.correctLiq(id, { dias, total: liqTotal(dias), correccion: { cambios, comentario: ev.target.c.value.trim() } }, C.S.user.uid);
+        const datos = compra ? { compras: dias, total: compraTotal(dias) } : { dias, total: liqTotal(dias) };
+        try { await C.api.correctLiq(id, { ...datos, correccion: { cambios, comentario: ev.target.c.value.trim() } }, C.S.user.uid);
           C.toast(tt('corrOk'), 'ok'); location.hash = hLiq(''); } catch (err) { C.toast(C.errMsg(err), 'error'); }
       };
     };
@@ -1284,8 +1385,17 @@ async function buildLiqPdf(l, firmaPng, nJust) {
   const cw = (W - 2 * M) / 4;
   field('IZEN-ABIZENAK / NOMBRE Y APELLIDOS', l.nombre, M, cw * 2); field('NAN / DNI', l.dni, M + cw * 2, cw); field('ESTAMENTUA / ESTAMENTO', EST_PDF[l.estamento || 'juez'][0], M + cw * 3, cw);
   y -= 30;
-  field('KALITATEAN / EN CALIDAD DE', EST_PDF[l.estamento || 'juez'][1], M, cw); field('LEKUA / LUGAR', `${l.lugar.loc} (${l.lugar.prov})`, M + cw, cw); field('ARRAZOIA / MOTIVO', l.motivo, M + cw * 2, cw * 2);
+  if (esCompra(l)) field('KALITATEAN / EN CALIDAD DE', EST_PDF[l.estamento || 'personal'][1], M, cw * 2); else field('KALITATEAN / EN CALIDAD DE', EST_PDF[l.estamento || 'juez'][1], M, cw);
+  if (esCompra(l)) field('ARRAZOIA / MOTIVO', l.motivo, M + cw * 2, cw * 2); else { field('LEKUA / LUGAR', `${l.lugar.loc} (${l.lugar.prov})`, M + cw, cw); field('ARRAZOIA / MOTIVO', l.motivo, M + cw * 2, cw * 2); }
   y -= 34;
+  if (esCompra(l)) {   // v25: tabla de compras
+    const cc = [['Data', 'Fecha', 56], ['Denda', 'Tienda', 110], ['Kontzeptua', 'Concepto', 0], ['Zertarako', 'Para qué', 120], ['Zenbatekoa', 'Importe', 70]]; cc[2][2] = W - 2 * M - cc.reduce((a, c) => a + c[2], 0);
+    const th = () => { page.drawRectangle({ x: M, y: y - 22, width: W - 2 * M, height: 24, color: azul }); let x = M; cc.forEach(([a, b, w], i) => { const r = i === 4; text(page, a, r ? x + w - 3 : x + 4, y - 9, { right: r, bold: true, size: 6.8, color: blanco }); text(page, b, r ? x + w - 3 : x + 4, y - 18, { right: r, size: 6, color: rgb(0.8, 0.9, 0.97) }); x += w; }); y -= 24; };
+    const row = (vals, bold, bg) => { if (bg) page.drawRectangle({ x: M, y: y - 16, width: W - 2 * M, height: 16, color: bg }); let x = M; vals.forEach((v, i) => { const w = cc[i][2]; text(page, v, i === 4 ? x + w - 3 : x + 4, y - 11, { right: i === 4, bold: bold || i === 4, size: 7.2, max: w - 8, color: bold ? azul : undefined }); x += w; }); page.drawLine({ start: { x: M, y: y - 16 }, end: { x: W - M, y: y - 16 }, thickness: 0.5, color: linea }); y -= 16; };
+    th();
+    (l.compras || []).forEach((c, i) => { if (y < 190) { page = doc.addPage([W, H]); head(page); y = H - M - 92; th(); } row([String(c.fecha).split('-').reverse().join('/'), c.tienda, c.concepto, c.para || '—', money(c.importe)], false, i % 2 ? rgb(0.96, 0.98, 0.99) : null); });
+    row(['Guztira / Total', '', '', '', money(l.total)], true, claro);
+  } else {
   // Tabla
   const cols = [['Data', 'Fecha', 52], ['Km', l.tarifa >= 24 ? '€/km' : '×0,25 €', 34], ['Km €', '', 42], ['Autobidea', 'Autopista', 46], ['Garraio kol.', 'Transp. col.', 48], ['Taxia', 'Taxi', 40], ['Ostatua', 'Alojamiento', 48], ['Dietak', 'Dietas', 44], ['Arbitrajea', 'Arbitraje', 48], ['Besteak', 'Otros', 44], ['Guztira', 'Total', 0]];
   const used = cols.reduce((s, c) => s + c[2], 0); cols[10][2] = W - 2 * M - used;
@@ -1317,6 +1427,7 @@ async function buildLiqPdf(l, firmaPng, nJust) {
   }
   const s = (k) => l.dias.reduce((a, d) => a + (Number(d[k]) || 0), 0);
   cell(['Guztira / Total', String(s('km')), money(l.dias.reduce((a, d) => a + num(d.km) * kmEur(d), 0)), money(s('auto')), money(s('colec')), money(s('taxi')), money(s('aloj')), money(s('diet')), money(s('arb')), money(s('otros')), money(l.total)], true, claro);
+  }
   // Cajas finales
   if (y < 150) { page = doc.addPage([W, H]); head(page); y = H - M - 92; }
   y -= 18; const bh = 92; const bw = (W - 2 * M - 24) / 3;

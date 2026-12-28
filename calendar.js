@@ -46,7 +46,7 @@ const tc = (s) => String(s || '').toLowerCase().replace(/(^|[\s\-(/])(\p{L})/gu,
 const kdKey = (s) => `${tc(s.kiroldegia)}|${tc(s.lugar)}`;
 const mapsUrl = (s) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${tc(s.kiroldegia)}, ${tc(s.lugar)}, Gipuzkoa`);
 
-const cache = { index: null, seasons: {} };
+const cache = { index: null, seasons: {}, inst: null };
 const pad = (n) => String(n).padStart(2, '0');
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -89,6 +89,8 @@ export async function viewCalendar(view, alive, ctx) {
   view.innerHTML = header() + `<p class="muted">${ctx.t('loading')}</p>`;
 
   try { cache.index = cache.index || await api.getCalendarIndex(); } catch (e) { console.error(e); }
+  // v25: catálogo de instalaciones (datos de cada piscina e instalaciones nuevas añadidas en las solicitudes de sede)
+  if (!cache.inst) { try { cache.inst = (await api.colList?.('instalaciones')) || []; } catch { cache.inst = []; } }
   if (!alive()) return;
   const idx = cache.index;
   if (!idx || !idx.temporadas?.length) { view.innerHTML = header() + `<div class="card notice">📅 ${T.noData}</div>`; return; }
@@ -244,13 +246,22 @@ export async function viewCalendar(view, alive, ctx) {
       const o = clubDe(s.organizador); if (o) { v.orgs[o.n] ||= { o, n: 0 }; v.orgs[o.n].n++; }
       if (s.piscina) v.p.add(s.piscina.replace(/^P/, ''));
     }
+    for (const d of cache.inst || []) {   // v25
+      if (!d.nombre || !d.localidad) continue; const k = kdKey({ kiroldegia: d.nombre, lugar: d.localidad });
+      const v = (m[k] ||= { kd: tc(d.nombre), lugar: tc(d.localidad), items: [], orgs: {}, p: new Set(), s: { kiroldegia: d.nombre, lugar: d.localidad }, nueva: true });
+      v.doc = d; if (d.largo && !v.p.size) v.p.add(String(d.largo).replace(/^P/, ''));
+    }
     return m;
   }
+  const kdData = (d) => { if (!d) return ''; const I = lang === 'es'
+      ? [['Calles', d.calles], ['Largo', d.largo ? String(d.largo).replace('P', '') + ' m' : ''], ['Aforo de la piscina', d.aforoP], ['Aforo de las gradas', d.aforoG], ['Horario', d.horario]]
+      : [['Kaleak', d.calles], ['Luzera', d.largo ? String(d.largo).replace('P', '') + ' m' : ''], ['Igerilekuaren aforoa', d.aforoP], ['Harmailen aforoa', d.aforoG], ['Ordutegia', d.horario]];
+    const f = I.filter((x) => x[1]); return f.length ? `<h4>${lang === 'es' ? 'Datos de la instalación' : 'Instalazioaren datuak'}</h4><div class="kd-data">${f.map(([a, b]) => `<div><small>${a}</small>${esc(String(b))}</div>`).join('')}</div>` : ''; };
   function drawKds(body, list) {
     const m = kdIndex(list); const L2 = Object.entries(m).sort((a, b) => a[1].lugar.localeCompare(b[1].lugar, 'es'));
     body.innerHTML = `<p class="muted"><strong>${L2.length}</strong> ${T.kdCount}</p><div class="kd-list">${L2.map(([k, v]) => {
       const up = v.items.filter((c) => (c.fin || c.inicio) >= todayKey).length;
-      return `<button class="card kd-item" data-kd="${esc(k)}"><span class="kd-pin">📍</span><span class="kd-tx"><strong>${esc(v.kd)}</strong><small>${esc(v.lugar)}${v.p.size ? ' · ' + [...v.p].join(' / ') + ' m' : ''}</small></span><span class="kd-n"><b>${v.items.length}</b><small>${up} ${T.upcoming}</small></span></button>`; }).join('')}</div>`;
+      return `<button class="card kd-item" data-kd="${esc(k)}"><span class="kd-pin">📍</span><span class="kd-tx"><strong>${esc(v.kd)}${v.nueva && !v.items.length ? ` <span class="badge">${lang === 'es' ? 'Nueva' : 'Berria'}</span>` : ''}</strong><small>${esc(v.lugar)}${v.p.size ? ' · ' + [...v.p].join(' / ') + ' m' : ''}</small></span><span class="kd-n"><b>${v.items.length}</b><small>${up} ${T.upcoming}</small></span></button>`; }).join('')}</div>`;
   }
   function drawKd(body, list, key) {
     const v = kdIndex(list)[key];
@@ -259,7 +270,7 @@ export async function viewCalendar(view, alive, ctx) {
     body.innerHTML = `<button class="link" data-kdback>‹ ${T.back}</button>
       <div class="card kd-ficha"><div class="kd-hero"><small>${T.kd}</small><h3>${esc(v.kd)}</h3><p>${esc(v.lugar)} · Gipuzkoa</p></div>
       <div class="kd-stats"><div><b>${items.length}</b><small>${T.nComps}</small></div><div><b>${up}</b><small>${T.upcoming}</small></div><div><b>${[...v.p].join('/') || '—'}</b><small>${T.pool} (m)</small></div></div>
-      <div class="kd-sec"><a class="btn primary" href="${esc(mapsUrl(v.s))}" target="_blank" rel="noopener">🧭 ${T.howTo}</a>
+      <div class="kd-sec"><a class="btn primary" href="${esc(mapsUrl(v.s))}" target="_blank" rel="noopener">🧭 ${T.howTo}</a>${kdData(v.doc)}
       ${Object.keys(v.orgs).length ? `<h4>${T.orgsHere}</h4><div class="kd-orgs">${Object.values(v.orgs).sort((a, b) => b.n - a.n).map((x) => `<div>${x.o.img ? `<img src="${esc(x.o.img)}" alt="">` : ''}<span>${esc(x.o.n)}</span><small>${x.n} ${T.jornadas}</small></div>`).join('')}</div>` : ''}
       <h4>${T.seasonComps}</h4></div></div><div class="comp-list" id="kd-comps"></div>`;
     const box = body.querySelector('#kd-comps'); box.innerHTML = items.map((c) => compCard(c, st.open === `${c.temporada}|${c.id}`)).join(''); bindToggles(box, finder(items));

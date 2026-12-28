@@ -521,5 +521,56 @@ service cloud.firestore {
     match /seleccionDeportistas/{did} {
       allow read, write: if selec() || permiso('redes');
     }
+    // ---------- v25 · Catálogo de instalaciones (ítem 104) ----------
+    // Lo lee cualquiera (calendario › Polideportivos). Lo completan los clubes al pedir una sede y el personal GIF.
+    match /instalaciones/{iid} {
+      allow read: if true;
+      allow create, update: if (isStaff() || clubish())
+        && request.resource.data.keys().hasOnly(['nombre', 'localidad', 'largo', 'calles', 'aforoP', 'aforoG', 'horario', 'yn', 'espalda', 'key', 'nueva', 'actualizado', 'actualizadoClub'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 120
+        && request.resource.data.localidad is string && request.resource.data.localidad.size() <= 80
+        && request.resource.data.get('horario', '') is string && request.resource.data.get('horario', '').size() <= 300
+        && request.resource.data.get('yn', {}) is map && request.resource.data.get('yn', {}).size() <= 12;
+      allow delete: if isStaff();
+    }
+
+    // ---------- v25 · Formación y Promoción escolar (ítem 106) ----------
+    function formGest() { return isStaff() || permiso('formacion'); }
+    match /formCursos/{cid} {
+      allow read: if resource.data.get('estado', 'borrador') != 'borrador' || isStaff();
+      allow write: if isStaff() && request.resource.data.get('cartel', '').size() < 700000;
+      allow delete: if isStaff();
+    }
+    match /formInscripciones/{iid} {
+      allow read: if isStaff() || (verified() && resource.data.uid == request.auth.uid);
+      allow create: if verified() && request.resource.data.uid == request.auth.uid
+        && iid == request.resource.data.cursoId + '_' + request.auth.uid
+        && request.resource.data.estado in ['admitida', 'espera'] && request.resource.data.aviso == true
+        && get(/databases/$(database)/documents/formCursos/$(request.resource.data.cursoId)).data.estado == 'publicado';
+      allow update: if isStaff() || (verified() && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid && request.resource.data.cursoId == resource.data.cursoId
+        && request.resource.data.estado in ['admitida', 'espera', 'cancelada']
+        && (request.resource.data.estado == 'cancelada' || resource.data.estado == 'cancelada'));
+      allow delete: if isStaff();
+    }
+    match /formEscolar/{eid} {
+      allow read: if formGest() || tieneRol('externo');
+      allow create: if tieneRol('externo') && request.resource.data.uid == request.auth.uid && request.resource.data.estado == 'pend'
+        && request.resource.data.avisoGest == true && request.resource.data.clases is list && request.resource.data.clases.size() > 0 && request.resource.data.clases.size() <= 20;
+      allow update: if formGest() || (tieneRol('externo') && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clases', 'estado', 'prop', 'avisoGest', 'acept', 'avisoAcept'])
+        && ((resource.data.estado == 'prop' && request.resource.data.estado == 'pend')
+          || (resource.data.estado == 'conf' && request.resource.data.estado == 'conf' && request.resource.data.acept == true && request.resource.data.clases == resource.data.clases)));
+      allow delete: if formGest() || (tieneRol('externo') && resource.data.uid == request.auth.uid && resource.data.estado == 'pend');
+    }
+    // Contacto del profesor/a y presupuesto: solo el centro y la gestión de formación
+    match /formEscolarPriv/{eid} {
+      allow read: if formGest() || (verified() && resource.data.uid == request.auth.uid);
+      allow create: if tieneRol('externo') && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'prof', 'mail', 'tel', 'actualizado'])
+        && get(/databases/$(database)/documents/formEscolar/$(eid)).data.uid == request.auth.uid;
+      allow update: if formGest();
+      allow delete: if formGest() || (verified() && resource.data.uid == request.auth.uid);
+    }
   }
 }

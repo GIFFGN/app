@@ -34,6 +34,15 @@ const cnt = {}; const cols = { ctgnAtletas: [{ id: 'u3', nombre: 'Ane Etxeberria
 {
   const now = Date.now();
   cols.seleccionDeportistas = [{ id: 'sd1', nombre: 'Iker Larrañaga', apellidos: '', club: 'CD Bidasoa XXI', nac: '2010', sexo: 'M', disc: 'nat' }, { id: 'sd2', nombre: 'Ane Iturrioz', apellidos: '', club: 'Zarautz Balea', nac: '2011', sexo: 'F', disc: 'nat' }];
+  // v25: formación y Promoción escolar (datos inventados)
+  cols.formCursos = [
+    { id: 'fc1', sec: 'nat', tipo: 'curso', modalidad: 'pres', titulo_eu: 'Igeriketa begirale ikastaroa · 1. maila', titulo_es: 'Curso de monitor/a de natación · Nivel 1', desc_eu: 'Oinarrizko prestakuntza.', desc_es: 'Formación básica para dar clases de natación.', publico: ['tec', 'dep'], req_eu: '16 urte beteta.', req_es: 'Tener 16 años cumplidos.',
+      sesiones: [{ d: '2027-02-06', i: '09:00', f: '14:00' }, { d: '2027-02-13', i: '09:00', f: '14:00' }], lugar: { id: 'paco-yoldi-kiroldegia--donostia', nombre: 'Paco Yoldi kiroldegia', localidad: 'Donostia' }, plazas: 24, inscritos: 19, precio: 90, insDesde: '2026-12-01', insHasta: '2027-01-31', espera: true, prof: 'Ane Etxeberria', mail: 'info@gif.eus', diploma: true, estado: 'publicado', temporada: '2026-27' },
+    { id: 'fc2', sec: 'wp', tipo: 'curso', modalidad: 'pres', titulo_eu: 'Waterpoloko epaile ikastaroa', titulo_es: 'Curso de árbitro/a de waterpolo', publico: ['todos'], sesiones: [{ d: '2027-02-27', i: '09:30', f: '13:30' }], lugarTxt: 'Benta Berri kiroldegia (Donostia)', plazas: 2, inscritos: 2, precio: 0, espera: true, estado: 'publicado', temporada: '2026-27' }];
+  cols.formEscolar = [
+    { id: 'fe1', centro: 'Ikastetxe Adibidea BHI', uid: 'x1', curso: '2026-27', estado: 'conf', acept: true, clases: [{ e: 'dbh', c: '2.', n: '2. B', a: 24, d: '2027-03-02', i: '10:00', f: '11:30' }] },
+    { id: 'fe2', centro: 'Herriko Eskola', uid: 'x2', curso: '2026-27', estado: 'pend', acept: false, clases: [{ e: 'lh', c: '5.', n: '5. A', a: 25, d: '2027-03-09', i: '09:30', f: '11:00' }] }];
+  cols.formEscolarPriv = [{ id: 'fe1', uid: 'x1', prof: 'Nerea Ejemplo', mail: 'nerea@ejemplo.eus', tel: '600 111 222', presupuesto: { id: 'demo', nombre: 'PRES-001.pdf' } }, { id: 'fe2', uid: 'x2', prof: 'Iker Ejemplo', mail: 'iker@ejemplo.eus', tel: '600 333 444' }];
   cols.selecciones = [{ id: 'sel1', disc: 'nat', comp: 'Autonomien arteko txapelketa (adibidea)', fechaComp: '2027-01-16', fechaFin: '2027-01-17', lugar: 'Castelló', categorias: ['Infantil', 'Junior'],
     deportistas: [{ nombre: 'Iker Larrañaga', club: 'CD Bidasoa XXI', nac: '2010', sexo: 'M', pruebas: ['100 L', '200 L'] }, { nombre: 'Ane Iturrioz', club: 'Zarautz Balea', nac: '2011', sexo: 'F', pruebas: ['200 X'] }],
     partidos: [], concentracion: { hora: '07:30', lugar: 'Anoeta', transporte: 'Autobusa' }, obs: '', adjunto: null, autor: 'u9', autorNombre: 'Hautatzailea (adibidea)', notificado: true, fecha: now - 864e5 }];

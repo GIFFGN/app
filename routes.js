@@ -36,6 +36,7 @@ const TREE = [
     ] },
     { id: 'salvamento', eu: 'salbamendua-eta-sorospena', es: 'salvamento-y-socorrismo', t: { eu: 'Salbamendua eta sorospena', es: 'Salvamento y socorrismo' } },
     { id: 'gala', eu: 'gala', es: 'gala', t: { eu: 'Gala', es: 'Gala' } },
+    { id: 'formacion', eu: 'prestakuntza', es: 'formacion', t: { eu: 'Prestakuntza', es: 'Formación' }, sub: true },   // v25 (ítem 106): como la Gala, no sale en el inicio
   ] },
 
   { id: 'aquatics', eu: 'gipuzkoa-aquatics', es: 'gipuzkoa-aquatics', t: { eu: 'Gipuzkoa Aquatics', es: 'Gipuzkoa Aquatics' } },  // podcast

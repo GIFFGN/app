@@ -26,6 +26,7 @@ import { viewInformes } from './informes.js';   // v24 (ítems 98 y 99)
 import { viewSeleccion, puedeVerSel, misDisc } from './seleccion.js';   // v24 (ítem 102)
 import { viewValoraciones, tarjetaValorar } from './valoraciones.js';  // v24 (ítem 103)
 import { viewPromesas } from './promesas.js';   // v21
+import { viewFormacion } from './formacion.js';  // v25 (ítem 106)
 import { initExtra, viewCTGN, viewCasos, viewCesiones, viewWaterpolo, viewDirecto, viewDirectosAdmin } from './extra.js';
 
 const store = {
@@ -272,6 +273,7 @@ function permisosHome() {
   if (pm.direccion) it.push([href('bajas', L, 'federacion'), '🏊', L === 'es' ? 'Dirección de competición' : 'Txapelketaren zuzendaritza']);
   if (pm.planCTGN && !hasRole('ctgn') && !isCTGNMgr()) it.push([href('ctgn', L), '🗓️', L === 'es' ? 'Plan semanal del CTGN' : 'GITZeko asteko plana']);
   if (pm.redes) it.push([href('redes', L), '📱', L === 'es' ? 'Comunicación y redes' : 'Komunikazioa eta sareak']);
+  if (pm.formacion) it.push([href('formacion', L, L === 'es' ? 'escolar/gestion' : 'sustapena/kudeaketa'), '🎓', L === 'es' ? 'Gestión de formación' : 'Prestakuntzaren kudeaketa']);   // v25
   if (misDisc().length && !hasRole('club') && !hasRole('tecnico')) it.push([href('seleccion', L), '🏅', L === 'es' ? 'Selección guipuzcoana' : 'Gipuzkoako selekzioa']);
   return `<div class="mi-list perm-home">${it.map(([u, i, tt]) => `<a class="card mi-row" href="${u}"><span class="mi-ic">${i}</span><span class="mi-t"><strong>${esc(tt)}</strong></span><span class="mi-go">›</span></a>`).join('')}</div>`;
 }
@@ -308,6 +310,7 @@ function renderView() {
     case 'informes': return viewInformes(view, alive, extra, APP_CTX);   // v24
     case 'seleccion': return viewSeleccion(view, alive, extra);       // v24
     case 'valoraciones': return viewValoraciones(view, alive, extra); // v24
+    case 'formacion': return viewFormacion(view, alive, extra);       // v25
     case 'promesas': return viewPromesas(view, alive, extra);   // v21
     case 'wp-calendario': return viewWaterpolo(view, alive, 'cal');
     case 'wp-resultados': return viewWaterpolo(view, alive, 'res');
@@ -1164,7 +1167,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 //  Si la persona está escribiendo (formulario a medias o una ventana abierta),
 //  no recarga: muestra «Hay una versión nueva · Actualizar» para no perder lo escrito.
 // ---------------------------------------------------------------------
-const APP_VERSION = '24';
+const APP_VERSION = '25';
 let escribiendo = false;
 document.addEventListener('input', (e) => { if (e.target?.closest?.('form, textarea, [contenteditable]') && !e.target.matches?.('[type=search], [data-fq]')) escribiendo = true; }, true);
 window.addEventListener('hashchange', () => { escribiendo = false; });

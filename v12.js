@@ -186,6 +186,8 @@ export const PERMISOS = [
   { k: 'selNat', eu: 'Hautatzailea · Igeriketa', es: 'Seleccionador/a · Natación', deu: 'Gipuzkoako selekzioaren deialdiak', des: 'convocatorias de la Selección guipuzcoana' },
   { k: 'selWp', eu: 'Hautatzailea · Waterpoloa', es: 'Seleccionador/a · Waterpolo', deu: 'Gipuzkoako selekzioaren deialdiak', des: 'convocatorias de la Selección guipuzcoana' },
   { k: 'selArt', eu: 'Hautatzailea · Igeriketa artistikoa', es: 'Seleccionador/a · Natación artística', deu: 'Gipuzkoako selekzioaren deialdiak', des: 'convocatorias de la Selección guipuzcoana' },
+  // v25 (ítem 106)
+  { k: 'formacion', eu: 'Prestakuntzaren kudeaketa', es: 'Gestión de formación', deu: 'Sustapen kanpaina: berretsi, beste data bat edo ezetsi', des: 'Promoción escolar: confirmar, otra fecha o rechazar' },
 ];
 export function userRowV12(u, me, avatarHtml, fullName) {
   const L = C.S.lang; const rs = rolesOf(u); const adm = C.isAdmin();

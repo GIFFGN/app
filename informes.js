@@ -45,9 +45,11 @@ function descargas(t) {
     { g: T2('Izapideak eta kontabilitatea', 'Trámites y contabilidad'), items: [
       ['🧾', T2('Likidazioak', 'Liquidaciones'), T2('Kontzeptua eta egoera, kontabilitaterako', 'Por concepto y estado, para contabilidad'), async () => {
         const L = enTemp(await list('liquidaciones'), t);
-        await exportXlsx(`Liquidaciones-${t}`, [['Liquidaciones', [['Nº', 'Fecha', 'Nombre', 'Estamento', 'Lugar', 'Motivo', 'Km', 'Km €', 'Autopista', 'Transp. colectivo', 'Taxi', 'Alojamiento', 'Dietas', 'Arbitraje', 'Otros', 'Total', 'Estado']]
+        await exportXlsx(`Liquidaciones-${t}`, [['Liquidaciones', [['Nº', 'Fecha', 'Nombre', 'Estamento', 'Lugar', 'Motivo', 'Km', 'Km €', 'Autopista', 'Transp. colectivo', 'Taxi', 'Alojamiento', 'Dietas', 'Arbitraje', 'Otros', 'Compra de material', 'Total', 'Estado']]
           .concat(L.map((l) => { const s = (k) => (l.dias || []).reduce((a, d) => a + (Number(d[k]) || 0), 0); const kmE = (l.dias || []).reduce((a, d) => a + (Number(d.km) || 0) * (d.kmEur ?? (d.modo ? { propio: 0.3, ajeno: 0.12, publico: 0 }[d.modo] : 0.25)), 0);
-            return [l.numero, fd(l.fecha), l.nombre, l.estamento, l.lugar?.loc || '', l.motivo || '', s('km'), Math.round(kmE * 100) / 100, s('auto'), s('colec'), s('taxi'), s('aloj'), s('diet'), s('arb'), s('otros'), l.total, l.estado]; }))]]);
+            return [l.numero, fd(l.fecha), l.nombre, l.estamento, l.lugar?.loc || '', l.motivo || '', s('km'), Math.round(kmE * 100) / 100, s('auto'), s('colec'), s('taxi'), s('aloj'), s('diet'), s('arb'), s('otros'), l.tipo === 'compra' ? l.total : 0, l.total, l.estado]; }))],
+          ['Compras de material', [['Nº', 'Fecha liquidación', 'Nombre', 'Estamento', 'Fecha compra', 'Tienda', 'Concepto', 'Para qué', 'Importe', 'Estado']]
+            .concat(L.filter((l) => l.tipo === 'compra').flatMap((l) => (l.compras || []).map((c) => [l.numero, fd(l.fecha), l.nombre, l.estamento, c.fecha, c.tienda, c.concepto, c.para || '', c.importe, l.estado])))]]);
       }],
       ['📦', T2('Lagapenak eta zerbitzuak', 'Cesiones y servicios'), T2('Kontratuak, materiala eta zenbatekoak', 'Contratos, material e importes'), async () => {
         const { byId } = await import('./cesion-catalogo.js');
@@ -61,10 +63,9 @@ function descargas(t) {
         await exportXlsx(`Solicitudes-${t}`, [['Solicitudes', [['Fecha', 'Como', 'Club', 'Motivo', 'Tipo', 'Competición', 'Asunto', 'Estado', 'Tema de la queja', 'Mensajes', 'Días hasta la 1.ª respuesta']]
           .concat(L.map((c) => { const r = respDias(c); return [fd(c.fecha), c.como || 'club', c.club || '', c.motivo || '', c.sub || '', c.competicion?.nombre || '', c.asunto || '', c.estado, c.temaQueja || '', (c.mensajes || []).length, r == null ? '' : r1(r)]; }))]]);
       }],
-      ['🏟️', T2('Egoitza eskaerak', 'Solicitudes de sede'), T2('Klub eta txapelketa bakoitzeko', 'Por club y competición'), async () => {
-        const L = await list('sedesSolicitudes') || [];
-        await exportXlsx(`Solicitudes-de-sede`, [['Sedes', [['Temporada', 'Club', 'Competición', 'Pide', 'Piscina', 'Calles', 'Observaciones']]
-          .concat(L.flatMap((s) => (s.items || s.competiciones || []).map((i) => [s.temporada || '', s.club || '', i.nombre || i.comp || i.id || '', i.modo || i.pide || '', i.piscina || '', i.calles || '', i.obs || ''])))]]);
+      ['<img class="ico-pool" src="piscina.svg" alt="">', T2('Egoitza eskaerak', 'Solicitudes de sede'), T2('Klub eta txapelketa bakoitzeko', 'Por club y competición'), async () => {
+        const L = await list('sedesSolicitudes') || []; const M = await import('./sedes.js'); let cfg = null; try { cfg = await C.api.colGet('config', 'sedes'); } catch {}
+        await M.excelSedes('todas', cfg?.v25 && cfg.comps?.length ? cfg.comps : M.COMPS_BASE.concat(cfg?.comps || []), L);
       }],
     ] },
     { g: T2('Pertsonak eta kolektiboak', 'Personas y colectivos'), items: [
