@@ -17,6 +17,7 @@ export const TEMAS = [
   { id: 'waterpolo', eu: 'Ur poloa', es: 'Waterpolo' },
   { id: 'salvamento', eu: 'Salbamendua eta sorospena', es: 'Salvamento y socorrismo' },
   { id: 'gala', eu: 'Gala', es: 'Gala' },
+  { id: 'formacion', eu: 'Prestakuntza', es: 'Formación' },   // v25
   { id: 'aquatics', eu: 'Gipuzkoa Aquatics', es: 'Gipuzkoa Aquatics' },
   { id: 'protocolos', eu: 'Protokoloak', es: 'Protocolos' },
   { id: 'galeria', eu: 'Galeria', es: 'Galería' },
