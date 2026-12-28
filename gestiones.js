@@ -190,12 +190,20 @@ function videoDuration(file) {
     v.src = URL.createObjectURL(file);
   });
 }
+/** v25.1: copia el archivo en memoria al elegirlo (en Android puede dejar de estar disponible después) y avisa si llega vacío */
+const vacioMsg = (n) => (C.S.lang === 'es' ? `El archivo «${n}» está vacío o no se puede leer. Quítalo y vuelve a añadirlo (si está en la nube, descárgalo antes en el dispositivo).` : `«${n}» fitxategia hutsik dago edo ezin da irakurri. Kendu eta gehitu berriro (hodeian badago, deskargatu lehenago gailuan).`);
+async function enMemoria(file) {
+  let b; try { b = await file.arrayBuffer(); } catch { throw new Error(vacioMsg(file.name)); }
+  if (!b.byteLength) throw new Error(vacioMsg(file.name));
+  return new File([b], file.name, { type: file.type });
+}
 /** Prepara un archivo elegido: reduce fotos, comprueba vídeos */
 export async function prepareFile(file, opts = {}) {
   // v14: cualquier formato de imagen. Se reduce a JPG si el navegador sabe leerla
   // (JPG, PNG, WEBP, BMP, HEIC en iPhone…); los GIF se quedan tal cual (pueden ser animados);
   // si no se puede convertir (p. ej. HEIC en un ordenador), se sube la original.
   const esImg = (file.type || '').startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|heic|heif|tiff?|avif)$/i.test(file.name);
+  if (file.size <= MAX_MB * 1024 * 1024 || esImg) file = await enMemoria(file);
   if (esImg && !/gif$/i.test(file.type) && !/\.gif$/i.test(file.name)) file = await shrinkImage(file);
   if (esImg && !file.type) file = new File([file], file.name, { type: 'image/' + (file.name.split('.').pop() || 'jpeg').toLowerCase() });
   if ((file.type || '').startsWith('video/') && !opts.sinLimiteVideo) {
@@ -207,7 +215,8 @@ export async function prepareFile(file, opts = {}) {
 }
 /** Sube un archivo a Drive (vía Apps Script) → { id, nombre, mime } */
 export async function upload(file, meta) {
-  const datos = await blobToBase64(file);
+  let datos; try { datos = await blobToBase64(file); } catch { throw new Error(vacioMsg(file.name)); }
+  if (!file.size || !datos) throw new Error(vacioMsg(file.name));
   let r;
   try { r = await C.api.callScript('subir', { ...meta, nombre: file.name, mime: file.type || 'application/octet-stream', datos }); }
   catch (e) {
@@ -215,6 +224,8 @@ export async function upload(file, meta) {
     const m = String(e.message || e); const es = C.S.lang === 'es';
     if (/Tipo de archivo desconocido|Acción desconocida/.test(m)) throw new Error(es ? 'La aplicación web de Apps Script no está actualizada: en Apps Script, Implementar › Gestionar implementaciones › ✏️ › Nueva versión › Implementar.' : 'Apps Script-eko web aplikazioa ez dago eguneratuta: Implementar › Gestionar implementaciones › ✏️ › Nueva versión › Implementar.');
     if (/Sin permiso/.test(m)) throw new Error(es ? 'Tu cuenta no tiene permiso para subir aquí. Pide al administrador/a que revise tus roles (en el CTGN hace falta el rol «Técnico/a CTGN»).' : 'Zure kontuak ez du hemen igotzeko baimenik. Eskatu administratzaileari zure rolak berrikusteko (GITZen «GITZeko teknikaria» rola behar da).');
+    if (/Failed to fetch|NetworkError|Load failed/i.test(m)) throw new Error(es ? `No se ha podido enviar «${file.name}»: no hay respuesta del servidor. Comprueba la conexión e inténtalo de nuevo en unos minutos.` : `Ezin izan da «${file.name}» bidali: zerbitzariak ez du erantzun. Egiaztatu konexioa eta saiatu berriro minutu batzuk barru.`);
+    if (/Archivo vac/.test(m)) throw new Error(vacioMsg(file.name));
     if (/demasiado grande/.test(m)) throw new Error(tt('tooBig'));
     throw e;
   }

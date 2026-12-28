@@ -377,7 +377,7 @@ async function acta(view, alive, id, tipo) {
         <canvas class="sig" id="ac-sig"></canvas><div class="sig-bar"><span>${tx('Sinatu hemen', 'Firma aquí')}</span><button type="button" class="link" id="ac-clr">${tx('Garbitu', 'Borrar')}</button></div></section>
       <button class="btn" id="ac-btn" disabled>${tx('Sinatu eta gorde akta', 'Firmar y guardar el acta')}</button></form>`;
   view.querySelectorAll('[data-chk]').forEach((cb) => { cb.onchange = () => { view.querySelector(`[data-obs="${cb.dataset.chk}"]`).hidden = cb.checked; }; });
-  view.querySelector('#ac-f').onchange = async (e) => { for (const f of e.target.files) fotos.push(await prepareFile(f)); e.target.value = '';
+  view.querySelector('#ac-f').onchange = async (e) => { for (const f of e.target.files) { try { fotos.push(await prepareFile(f)); } catch (err) { C.toast(err.message, 'error'); } } e.target.value = '';
     view.querySelector('#ac-l').innerHTML = fotos.map((f) => `<span class="att">📷 ${esc(f.name.slice(0, 20))}</span>`).join(''); };
   let signed = false; const btn = view.querySelector('#ac-btn');
   const sig = signaturePad(view.querySelector('#ac-sig'), () => { signed = true; btn.disabled = false; });
