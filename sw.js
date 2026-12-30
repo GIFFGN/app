@@ -1,6 +1,6 @@
 // Permite instalar la app, abrirla aunque falle la conexión y recibir notificaciones.
 // Siempre intenta descargar la versión más nueva primero (red primero).
-const CACHE = 'gif-app-v27.4';
+const CACHE = 'gif-app-v27.5';
 // v23.1: imágenes fijas que se guardan al instalar (así no faltan aunque falle la red)
 const ROLES = ['admin', 'club', 'ctgn', 'directivo', 'externo', 'juez', 'personal', 'presidente', 'tecnico'];
 const PRE = ROLES.flatMap((r) => ['eu', 'es'].map((l) => `./rol-${r}-${l}.png`))
@@ -25,8 +25,9 @@ self.addEventListener('fetch', (e) => {
     })));
     return;
   }
+  // v27.5: «no-cache» = preguntar siempre al servidor si hay versión nueva (GitHub Pages deja los archivos 10 min en la caché del navegador)
   e.respondWith(
-    fetch(e.request).then((res) => {
+    fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
       return res;
     }).catch(() => caches.match(e.request).then((r) => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
