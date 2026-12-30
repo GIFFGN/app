@@ -110,7 +110,7 @@ export async function viewLehiaketak(view, alive, extra) {
       case 'rec': return await vRecords(view, alive, cp, I);
       default: view.innerHTML = back(H(id)) + notice('?');
     }
-  } catch (e) { toastErr(e); view.innerHTML = notice(esc(e.message || String(e))); }
+  } catch (e) { console.error(e); toastErr(e); view.innerHTML = notice(esc(e.message || String(e)) + (dir() ? `<pre class="fine" style="white-space:pre-wrap;font-size:11px">${esc(location.hash)}\n${esc(String(e.stack || '').split('\n').slice(0, 6).join('\n').replace(/https?:\/\/[^/]+\//g, ''))}</pre>` : '')); }   // v27.8: detalle técnico para localizar errores (solo gestión)
 }
 
 const tabsTop = (on) => `<div class="seg lk-seg">${[['comp', '🏊', tx('Lehiaketak', 'Competiciones'), ''], ['nireak', '♥', tx('Nireak', 'Mis nadadores'), 'nireak'], ['markak', '📈', tx('Nire markak', 'Mis marcas'), 'markak'], ['ezarpenak', '⚙️', tx('Ezarpenak', 'Ajustes'), 'ezarpenak']]
