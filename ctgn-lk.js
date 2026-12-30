@@ -21,12 +21,12 @@ async function miFicha() { return (await C().api.colGet('ctgnAtletas', C().S.use
 async function linkedAthletes() { return (await C().api.colList('ctgnAtletas', [['activo', '==', true]])).filter((a) => a.nadK).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '')); }
 
 export function cardsDeportista(card) {
-  return card(h('competiciones'), '🏁', tx('Nire lehiaketak', 'Mis competiciones'), tx('Zure markak, berez', 'Tus marcas, solas'))
+  return card(h('competiciones'), '🏊', tx('Nire lehiaketak', 'Mis competiciones'), tx('Zure markak, berez', 'Tus marcas, solas'))
     + card(h('objetivos'), '🎯', tx('Nire helburuak eta minimoak', 'Mis objetivos y mínimas'), tx('Zure entrenatzaileak jarriak', 'Puestos por tu entrenador/a'))
     + card(h('notas'), '💬', tx('Partekatutako oharrak', 'Notas compartidas'), tx('Zure entrenatzailearekin', 'Con tu entrenador/a'));
 }
 export function cardsTecnico(card) {
-  return card(h('grupo'), '🏁', tx('Taldearen lehiaketak', 'Competiciones del grupo'), tx('Txostena eta zuzenekoa', 'Informe y en directo'))
+  return card(h('grupo'), '🏊', tx('Taldearen lehiaketak', 'Competiciones del grupo'), tx('Txostena eta zuzenekoa', 'Informe y en directo'))
     + card(h('objetivos'), '🎯', tx('Helburuak eta minimoak', 'Objetivos y mínimas'), tx('Kirolari bakoitzari', 'Para cada deportista'))
     + card(h('notas'), '💬', tx('Partekatutako oharrak', 'Notas compartidas'), tx('Kirolariek partekatzen dituztenak', 'Las que comparten los deportistas'))
     + card(h('sensaciones'), '😊', tx('Sentsazioak eta errendimendua', 'Sensaciones y rendimiento'), tx('Ongizatea ↔ markak', 'Bienestar ↔ marcas'));
@@ -52,7 +52,7 @@ async function misCompeticiones(view, alive) {
   const hst = await LK.historial(f.nadK); if (!alive()) return;
   const by = {}; hst.forEach((x) => (by[x.comp] ||= { nom: x.compNom, fecha: x.fecha, l: [] }).l.push(x));
   const best = {}; [...hst].sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((x) => { const kk = x.ev + '|' + x.pool; x.pb = !!best[kk] && x.t < best[kk]; if (!best[kk] || x.t < best[kk]) best[kk] = x.t; });   // mejor marca = mejora una marca anterior de la app
-  view.innerHTML = back(h('')) + `<h1>🏁 ${tx('Nire lehiaketak', 'Mis competiciones')}</h1><p class="fine">🏊 ${esc(f.nadNom || '')} · <button class="link" data-unlink>${tx('Ez naiz ni / desegin', 'No soy yo / deshacer')}</button></p>`
+  view.innerHTML = back(h('')) + `<h1>🏊 ${tx('Nire lehiaketak', 'Mis competiciones')}</h1><p class="fine">🏊 ${esc(f.nadNom || '')} · <button class="link" data-unlink>${tx('Ez naiz ni / desegin', 'No soy yo / deshacer')}</button></p>`
     + (hst.length ? Object.entries(by).sort((a, b) => b[1].fecha.localeCompare(a[1].fecha)).map(([cid, g]) => `<h2 class="lk-grp">${esc(g.nom)} · ${dmy(g.fecha)}</h2>` + g.l.map((x) => { const d = x.seed ? x.t - x.seed : null;
       return `<a class="lk-res" href="${LK.H(cid + '/r/' + x.pid + '/' + f.nadK)}"><span class="pl ${x.pos && x.pos <= 3 ? 'm' + x.pos : ''}">${x.pos || '—'}</span><span class="tx"><b>${esc(x.evNom)}${x.pb ? `<span class="lk-b pb">${tx('MARKA ONENA', 'MEJOR MARCA')}</span>` : ''}</b><small>${x.seed ? tx('egiaztatua', 'acreditada') + ' ' + fmt(x.seed) : ''} · ${x.pool} m</small></span><span class="lkt">${fmt(x.t)}${d != null ? `<small class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : ''}${d.toFixed(2)}</small>` : ''}</span></a>`; }).join('')).join('')
       + `<p><a class="btn secondary small" href="${LK.H('markak/' + f.nadK)}">📈 ${tx('Bilakaera ikusi', 'Ver la evolución')}</a></p>`
@@ -85,7 +85,7 @@ async function grupo(view, alive, cid) {
   const [ath, l] = await Promise.all([linkedAthletes(), LK.comps()]); if (!alive()) return;
   if (!cid) {
     const rows = []; for (const cp of l.slice(0, 30)) { const I = await LK.idx(cp.id); const n = ath.filter((a) => I.nad?.[a.nadK]).length; if (n) rows.push([cp, n]); if (!alive()) return; }
-    view.innerHTML = back(h('')) + `<h1>🏁 ${tx('Taldearen lehiaketak', 'Competiciones del grupo')}</h1><p class="fine">${ath.length} ${tx('kirolari lotuta', 'deportistas vinculados')}. ${tx('Kirolari bakoitzak bere fitxa lotzen du GITZen («Nire lehiaketak»).', 'Cada deportista vincula su ficha en el CTGN («Mis competiciones»).')}</p>`
+    view.innerHTML = back(h('')) + `<h1>🏊 ${tx('Taldearen lehiaketak', 'Competiciones del grupo')}</h1><p class="fine">${ath.length} ${tx('kirolari lotuta', 'deportistas vinculados')}. ${tx('Kirolari bakoitzak bere fitxa lotzen du GITZen («Nire lehiaketak»).', 'Cada deportista vincula su ficha en el CTGN («Mis competiciones»).')}</p>`
       + (rows.length ? rows.map(([cp, n]) => `<a class="card mi-row" href="${h('grupo/' + cp.id)}"><span class="mi-ic">${LK.estado(cp) === 'live' ? '🔴' : '📊'}</span><span class="mi-t"><strong>${esc(LK.cName(cp))}</strong><small>${dmy(cp.fecha)} · ${n} ${tx('kirolari', 'deportistas')}</small></span><span class="mi-go">›</span></a>`).join('') : notice(tx('Oraindik ez dago taldeko emaitzarik.', 'Todavía no hay resultados del grupo.')));
     return;
   }

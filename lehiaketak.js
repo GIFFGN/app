@@ -53,7 +53,7 @@ async function idx(id, force) { const s = st(); if (!s.idx[id] || force) s.idx[i
 async function prueba(id, pid, force) { const s = st(); const k = id + '|' + pid; if (!s.pr[k] || force) s.pr[k] = (await C().api.colGet(`lehiaketak/${id}/pruebak`, String(pid))) || { ent: [], heats: [], res: [] }; return s.pr[k]; }
 async function seguir() { const s = st(); if (!s.seg) s.seg = (await C().api.colGet('lehSeguir', C().S.user.uid).catch(() => null)) || { sw: [], swNom: {}, cl: [], clNom: {}, avisos: { serie: true, res: true, rec: true }, goals: {}, tags: [] }; return s.seg; }
 async function guardarSeguir(d) { const s = st(); Object.assign(s.seg, d); await C().api.colSet('lehSeguir', C().S.user.uid, d); }
-async function records() { const s = st(); if (!s.rec) s.rec = ((await C().api.getRecords().catch(() => null)) || {}).lista || []; return s.rec; }
+async function records() { const s = st(); if (!s.rec) s.rec = ((await C().api.getRecords().catch(() => null)) || {}).lista || []; if (!s.gip) s.gip = ((await C().api.colGet('config', 'lkClubesGip').catch(() => null)) || {}).c || {}; return s.rec; }
 const notaId = (cid, pid, k) => `${C().S.user.uid}_${cid}_${pid}_${k}`.slice(0, 700);
 async function misNotas(force) { const s = st(); if (!s.notas || force) { const l = await C().api.colList('misNotas', [['uid', '==', C().S.user.uid]], null, 2000).catch(() => []); s.notas = Object.fromEntries(l.map((n) => [n.id, n])); } return s.notas; }
 
@@ -61,9 +61,17 @@ const nomDe = (I, k) => { const n = I.nad?.[k]; if (!n) return k.startsWith('r_'
 const clubDe = (I, k) => { const n = I.nad?.[k]; const code = n ? n[3] : k.split('_')[1]; return { code, name: I.clubs?.[code]?.[0] || code || '' }; };
 const yobDe = (I, k) => I.nad?.[k]?.[2] || '';
 
+// v27.4: solo cuentan como récord o mejor marca de Gipuzkoa los clubes de Gipuzkoa y la nacionalidad española.
+// El club se reconoce por el nombre; el personal puede corregirlo (config/lkClubesGip, por código de club del LENEX).
+const GIP_ALIAS = ['alonamendi', 'alona mendi', 'atletico san sebastian', 'atletico ss', 'bergara', 'buruntzaldea', 'bidasoa', 'fortuna', 'easwim', 'eibar igerixan', 'hernani', 'igartza', 'izarraitz', 'kairoscore', 'konporta', 'legazpi', 'ordizia', 'sp3', 'pol swim', 'polswim', 'taosa', 'tolosaldea', 'urbat', 'urgara', 'waterpolo donostia', 'wp donostia', 'urpolozaleak', 'zarautz', 'zubi aurre', 'zubiaurre'];
+const normN = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const gipAuto = (I, code) => { const c = I.clubs?.[code]; if (c?.[2] && c[2] !== 'ESP') return false; const n = ` ${normN(c?.[0] || code)} `; return GIP_ALIAS.some((a) => n.includes(` ${a} `)); };
+const gipClub = (I, code) => { const ov = st().gip?.[code]; return ov != null ? !!ov : gipAuto(I, code); };
+const elegible = (I, k) => { if (!gipClub(I, clubDe(I, k).code)) return false; if (k.startsWith('r_')) return true; const nat = I.nad?.[k]?.[5]; return !nat || nat === 'ESP'; };
+
 /** récord / mejor marca de Gipuzkoa (base de récords de la app) */
 function recordDe(R, cp, p, I, k, t) {
-  if (!t || !R.length) return null;
+  if (!t || !R.length || !elegible(I, k)) return null;
   const yob = Number(yobDe(I, k)); const age = yob ? Number(String(cp.fecha).slice(0, 4)) - yob : 0;
   const ev = evCode(p); const sx = p.sx || 'M'; const pool = String(cp.piscina || 25);
   const rt = (a) => { const r = R.find((x) => x.pool === pool && x.sex === sx && x.ev === ev && x.age === a); return r ? parseT(String(r.t).replace(/^(\d+)\.(\d{2})\.(\d{2})$/, '$1:$2.$3')) : null; };
@@ -105,7 +113,7 @@ export async function viewLehiaketak(view, alive, extra) {
   } catch (e) { toastErr(e); view.innerHTML = notice(esc(e.message || String(e))); }
 }
 
-const tabsTop = (on) => `<div class="seg lk-seg">${[['comp', '🏁', tx('Lehiaketak', 'Competiciones'), ''], ['nireak', '♥', tx('Nireak', 'Mis nadadores'), 'nireak'], ['markak', '📈', tx('Nire markak', 'Mis marcas'), 'markak'], ['ezarpenak', '⚙️', tx('Ezarpenak', 'Ajustes'), 'ezarpenak']]
+const tabsTop = (on) => `<div class="seg lk-seg">${[['comp', '🏊', tx('Lehiaketak', 'Competiciones'), ''], ['nireak', '♥', tx('Nireak', 'Mis nadadores'), 'nireak'], ['markak', '📈', tx('Nire markak', 'Mis marcas'), 'markak'], ['ezarpenak', '⚙️', tx('Ezarpenak', 'Ajustes'), 'ezarpenak']]
   .map(([k, i, l, x]) => `<a class="${on === k ? 'on' : ''}" href="${H(x)}">${i} ${esc(l)}</a>`).join('')}</div>`;
 
 async function vHome(view, alive, tab, sub) {
@@ -475,12 +483,13 @@ async function vKudeatu(view, alive) {
   view.innerHTML = back(H()) + `<h1 class="lk-h1">⚙️ ${tx('Txapelketak kudeatu', 'Gestionar competiciones')}</h1>
     <div class="card fine">${tx('1) Sortu txapelketa (izena, datak, igerilekua eta gif.eus/resultados karpeta). 2) Igo izen-emateen eta serieen LENEXa (Meet Manager: Esportatu › Lenex). 3) Aktibatu «Zuzeneko irakurketa»: aplikazioak minuturo irakurtzen ditu azken seriea eta proba. 4) Amaitzean, igo emaitzen LENEXa (ofizialak).', '1) Crea la competición (nombre, fechas, piscina y carpeta de gif.eus/resultados). 2) Sube el LENEX de inscripciones y series (Meet Manager: Exportar › Lenex). 3) Activa «Lectura en directo»: la app lee cada minuto la última serie y prueba. 4) Al terminar, sube el LENEX de resultados (oficiales).')}</div>
     <a class="btn" href="${H('kudeatu/berria')}">＋ ${tx('Txapelketa berria', 'Nueva competición')}</a>`
-    + l.map((cp) => `<a class="card mi-row" href="${H('kudeatu/' + cp.id)}"><span class="mi-ic">${cp.lectura ? '📡' : '🏁'}</span><span class="mi-t"><strong>${esc(cName(cp))}</strong><small>${dmy(cp.fecha)} · ${(cp.pruebas || []).length} ${tx('proba', 'pruebas')} · ${cp.carpeta ? 'resultados/' + esc(cp.carpeta) : tx('karpetarik gabe', 'sin carpeta')}${cp.lectura ? ' · ' + tx('zuzenean', 'en directo') : ''}</small></span><span class="mi-go">›</span></a>`).join('');
+    + l.map((cp) => `<a class="card mi-row" href="${H('kudeatu/' + cp.id)}"><span class="mi-ic">${cp.lectura ? '📡' : '🏊'}</span><span class="mi-t"><strong>${esc(cName(cp))}</strong><small>${dmy(cp.fecha)} · ${(cp.pruebas || []).length} ${tx('proba', 'pruebas')} · ${cp.carpeta ? 'resultados/' + esc(cp.carpeta) : tx('karpetarik gabe', 'sin carpeta')}${cp.lectura ? ' · ' + tx('zuzenean', 'en directo') : ''}</small></span><span class="mi-go">›</span></a>`).join('');
 }
 
 async function vEditar(view, alive, id) {
   const cp = id ? await comp(id, true) : { piscina: 25, pub: true }; if (!alive()) return; if (!cp) { view.innerHTML = notice('?'); return; }
-  const cal = await compsCalendario(); if (!alive()) return;
+  const cal = await compsCalendario(); const I = id ? await idx(id, true) : null; if (id) await records(); if (!alive()) return;
+  const clG = I ? Object.entries(I.clubs || {}).sort((a, b) => String(a[1][0]).localeCompare(String(b[1][0]))) : [];
   view.innerHTML = back(H('kudeatu')) + `<h1 class="lk-h1">${id ? esc(cName(cp)) : tx('Txapelketa berria', 'Nueva competición')}</h1>
     <form id="lk-f" class="form">
       ${!id && cal.length ? `<label>${tx('Egutegitik hartu (aukerakoa)', 'Tomar del calendario (opcional)')}<select id="lk-cal"><option value="">—</option>${cal.map((c, i) => `<option value="${i}">${dmy(c.inicio)} · ${esc(compName(c))}</option>`).join('')}</select></label>` : ''}
@@ -496,6 +505,8 @@ async function vEditar(view, alive, id) {
     ${id ? `<h2 class="lk-grp">LENEX</h2><div class="card fine">${tx('Izen-emateak/serieak', 'Inscripciones/series')}: ${cp.lenex?.ins ? new Date(cp.lenex.ins).toLocaleString() : '—'} · ${tx('Emaitzak', 'Resultados')}: ${cp.lenex?.res ? new Date(cp.lenex.res).toLocaleString() : '—'}</div>
       <label class="btn secondary">⬆ ${tx('LENEX igo (.lxf / .lef)', 'Subir LENEX (.lxf / .lef)')}<input type="file" id="lk-lenex" accept=".lxf,.lef,.xml,.zip" style="display:none"></label>
       <p class="fine">${tx('Izen-emateen LENEXak probak, serieak eta igerilariak sortzen ditu. Emaitzen LENEXak emaitza ofizialak gehitzen ditu (zuzenekoen gainean).', 'El LENEX de inscripciones crea las pruebas, series y nadadores. El de resultados añade los resultados oficiales (sustituye a los del directo).')}</p>
+      ${clG.length ? `<h2 class="lk-grp">⭐ ${tx('Gipuzkoako klubak (errekorrak)', 'Clubes de Gipuzkoa (récords)')}</h2><p class="fine">${tx('Gipuzkoako klubetako eta Espainiako nazionalitateko igerilarien markak bakarrik dira errekor edo marka onen. Aplikazioak klubak izenez ezagutzen ditu; zuzendu behar bada, markatu edo kendu eta gorde. Hurrengo txapelketetarako ere balio du.', 'Solo cuentan como récord o mejor marca las marcas de clubes de Gipuzkoa y de nacionalidad española. La app reconoce los clubes por el nombre; si hay que corregir alguno, márcalo o desmárcalo y guarda. Vale también para las próximas competiciones.')}</p>
+      <form id="lk-gip" class="card">${clG.map(([code, c]) => `<label class="check"><input type="checkbox" name="${esc(code)}" ${gipClub(I, code) ? 'checked' : ''}> ${esc(c[0])} <small class="fine">${esc(code)}${c[2] && c[2] !== 'ESP' ? ' · ' + esc(c[2]) : ''}</small></label>`).join('')}<button class="btn small">${tx('Gorde', 'Guardar')}</button></form>` : ''}
       <p><a class="btn secondary small" href="${H(id)}">👁 ${tx('Ikusi', 'Ver')}</a> <button class="link danger-link" data-del>🗑️ ${tx('Txapelketa ezabatu', 'Borrar competición')}</button></p>` : ''}`;
   const f = view.querySelector('#lk-f');
   view.querySelector('#lk-cal')?.addEventListener('change', (e) => { const c = cal[+e.target.value]; if (!c) return; f.nombre_eu.value = c.nombre; f.nombre_es.value = c.nombre_es; f.fecha.value = c.inicio; f.fechaFin.value = c.fin || c.inicio; f.lugar.value = (c.sedes?.[0]?.lugar || c.sedes?.[0]?.sede || '').toString(); });
@@ -509,6 +520,11 @@ async function vEditar(view, alive, id) {
     const file = e.target.files[0]; if (!file) return;
     try { C().toast(tx('LENEXa irakurtzen…', 'Leyendo el LENEX…')); const lx = await leerLenex(file); const n = await guardarLenex(cp, lx); C().toast(n, 'ok'); delete st().comp[id]; C().render(); }
     catch (err) { toastErr(err); }
+  });
+  view.querySelector('#lk-gip')?.addEventListener('submit', async (e) => {   // v27.4
+    e.preventDefault(); const c = { ...(st().gip || {}) };
+    e.target.querySelectorAll('input[type=checkbox]').forEach((x) => { c[x.name] = x.checked; });
+    try { await C().api.colSet('config', 'lkClubesGip', { c }); st().gip = c; C().toast(tx('Gordeta.', 'Guardado.'), 'ok'); } catch (err) { toastErr(err); }
   });
   view.querySelector('[data-del]')?.addEventListener('click', async () => {
     if (!(await confirmSheet({ titulo: tx('Txapelketa ezabatu?', '¿Borrar la competición?'), borra: [tx('Fitxa eta aplikazioko emaitzak', 'La ficha y los resultados de la app')], conserva: [tx('gif.eus-eko PDFak', 'Los PDF de gif.eus'), tx('Pertsonen ohar pribatuak', 'Las notas privadas de cada persona')] }))) return;
@@ -547,10 +563,10 @@ export function parseLenexXml(xml) {
     if (t && sp[sp.length - 1] !== t) sp.push(t);
     p.res.push({ k, t: st ? null : t, sp: st ? [] : sp, pts: +A(el, 'points') || null, h: p.heatsMap[A(el, 'heatid')] || null, l: +A(el, 'lane') || null, st: st && st !== 'EXH' ? st : '' }); };
   d.querySelectorAll('CLUB').forEach((cl) => {
-    const code = (A(cl, 'code') || slug(A(cl, 'shortname') || A(cl, 'name')).slice(0, 8)).toUpperCase(); clubs[code] = [A(cl, 'name') || A(cl, 'shortname') || code, 0];
+    const code = (A(cl, 'code') || slug(A(cl, 'shortname') || A(cl, 'name')).slice(0, 8)).toUpperCase(); clubs[code] = [A(cl, 'name') || A(cl, 'shortname') || code, 0, A(cl, 'nation')];
     cl.querySelectorAll(':scope > ATHLETES > ATHLETE').forEach((a) => {
       const yob = +(A(a, 'birthdate').slice(0, 4)) || 0; const k = nkey(A(a, 'lastname'), A(a, 'firstname'), yob);
-      nad[k] ||= [A(a, 'firstname'), A(a, 'lastname'), yob, code, []]; clubs[code][1]++; sx[k] = A(a, 'gender');
+      nad[k] ||= [A(a, 'firstname'), A(a, 'lastname'), yob, code, [], A(a, 'nation')]; clubs[code][1]++; sx[k] = A(a, 'gender');
       a.querySelectorAll('ENTRY').forEach((en) => { const p = byEv[A(en, 'eventid')]; if (!p || A(en, 'status') === 'WDR') return; p.ent.push({ k, t: parseT(A(en, 'entrytime')), h: p.heatsMap[A(en, 'heatid')] || 0, l: +A(en, 'lane') || 0 }); if (!nad[k][4].includes(p.id)) nad[k][4].push(p.id); if (!p.sx) p._g = (p._g || '') + A(a, 'gender'); });
       a.querySelectorAll('RESULT').forEach((r) => { leerRes(r, k); const p = byEv[A(r, 'eventid')]; if (p && !nad[k][4].includes(p.id)) nad[k][4].push(p.id); });
     });
@@ -581,7 +597,7 @@ async function guardarLenex(cp, lx) {
     if (p.res.length) { data.res = p.res; data.est = 'ofi'; }
     ops.push({ col: `lehiaketak/${id}/pruebak`, id: String(p.id), data });
   }
-  ops.push({ col: `lehiaketak/${id}/datos`, id: 'idx', data: { nad: Object.fromEntries(Object.entries(lx.nad).map(([k, n]) => [k, [n[0], n[1], n[2], n[3], n[4].join(',')]])), clubs: lx.clubs }, merge: true });
+  ops.push({ col: `lehiaketak/${id}/datos`, id: 'idx', data: { nad: Object.fromEntries(Object.entries(lx.nad).map(([k, n]) => [k, [n[0], n[1], n[2], n[3], n[4].join(','), n[5] || '']])), clubs: lx.clubs }, merge: true });
   Object.entries(lx.nad).forEach(([k, n]) => { if (!k.startsWith('r_')) ops.push({ col: 'lehNad', id: k, data: { n: `${n[0]} ${n[1]}`.trim(), cl: lx.clubs[n[3]]?.[0] || n[3] || '', y: n[2] || 0 }, union: ['c', n[4].map((pid) => `${id}|${pid}`)] }); });   // v27: nombre, club y año para vincular fichas
   await api.colBatch(ops);
   const meta = { pruebas, sesiones: lx.sesiones, lenex: { ...(cp.lenex || {}), [lx.conRes ? 'res' : 'ins']: Date.now() } };

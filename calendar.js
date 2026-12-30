@@ -195,7 +195,7 @@ export async function viewCalendar(view, alive, ctx) {
           <select id="cal-season">${seasons.map((s) => `<option value="${esc(s.id)}" ${s.id === st.season ? 'selected' : ''}>${esc(s.nombre || s.id)}</option>`).join('')}</select></label>
         <div class="seg" role="tablist">
           <button role="tab" data-tab="cal" class="${st.tab === 'cal' ? 'on' : ''}">📅 ${T.tabCal}</button>
-          <button role="tab" data-tab="list" class="${st.tab === 'list' ? 'on' : ''}">🏁 ${T.tabList}</button>
+          <button role="tab" data-tab="list" class="${st.tab === 'list' ? 'on' : ''}">🏊 ${T.tabList}</button>
           <button role="tab" data-tab="kd" class="${st.tab === 'kd' ? 'on' : ''}">📍 ${T.tabKd}</button>
           <button role="tab" data-tab="search" class="${st.tab === 'search' ? 'on' : ''}">🔍 ${T.tabSearch}</button>
         </div>
