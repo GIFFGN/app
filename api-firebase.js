@@ -12,7 +12,7 @@ import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence,
   doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection,
   getDocs, query, where, orderBy, limit, startAfter, serverTimestamp, arrayUnion, arrayRemove, runTransaction,
-  writeBatch,
+  writeBatch, getCountFromServer,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 let auth, db, app, cfg;
@@ -180,6 +180,11 @@ export default {
     if (after) q.push(startAfter(after._snap));
     const snap = await getDocs(query(...q));
     return snap.docs.map(userFromDoc);
+  },
+  /** v26: recuento en el servidor (≈1 lectura por cada 1.000 fichas). roles null = todas */
+  async countUsers(roles = null) {
+    const q = roles ? query(collection(db, 'usuarios'), where('roles', 'array-contains-any', roles.slice(0, 10))) : collection(db, 'usuarios');
+    return (await getCountFromServer(q)).data().count;
   },
   async findUserByEmail(email) {
     const snap = await getDocs(query(collection(db, 'usuarios'), where('email', '==', email.trim()), limit(5)));
@@ -360,6 +365,16 @@ export default {
   async colUpdate(name, id, d) { await updateDoc(doc(db, name, id), d); },
   async colPush(name, id, field, item) { await updateDoc(doc(db, name, id), { [field]: arrayUnion(item) }); },
   async colDel(name, id) { await deleteDoc(doc(db, name, id)); },
+  // v26: añade elementos a una lista aunque el documento aún no exista
+  async colUnion(name, id, field, items) { await setDoc(doc(db, name, id), { [field]: arrayUnion(...items) }, { merge: true }); },
+  // v26: muchas escrituras juntas (por bloques de 400) · ops: [{ col, id, data, merge }]
+  async colBatch(ops) {
+    for (let i = 0; i < ops.length; i += 400) {
+      const b = writeBatch(db);
+      ops.slice(i, i + 400).forEach((o) => { const d = { ...(o.data || {}), ...(o.union ? { [o.union[0]]: arrayUnion(...o.union[1]) } : {}) }; b.set(doc(db, o.col, o.id), d, { merge: o.merge !== false || !!o.union }); });
+      await b.commit();
+    }
+  },
   now() { return Date.now(); },
 
   // ---------- Récords y circulares (los escribe el Apps Script) ----------

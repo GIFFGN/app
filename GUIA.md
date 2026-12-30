@@ -388,3 +388,20 @@ Auditoría de seguridad (3 fases). Cambios:
 - **Liquidación por compra de material** (ítem 105): personal GIF, directivos/as y técnicos/as CTGN; compras con ticket obligatorio; PDF, correo y carpeta «Compras de material».
 - **Formación / Prestakuntza** (ítem 106, `formacion.js`): en Disciplinas (no en el inicio); cursos con inscripción (personal GIF), Promoción escolar con calendario compartido para entidades externas; casilla «Gestión de formación»; tema de avisos «Formación».
 - Apps Script: `V25.gs` (avisos de formación y Promoción escolar), `WebApp.gs` (subidas `formacion` y `formEscolar`), `Gestiones.gs` (correo de compras). Ejecutar `probarV25`.
+
+## Versión 26 (29/12/2026)
+- **Personas y roles** (ítem 107): recuento real en el servidor (registradas · con algún rol · sin rol) y «Mostrando X de N» en cada grupo. El buscador avisa de que solo busca entre las cargadas.
+- **Lehiaketak / Competiciones** (ítem 108, `lehiaketak.js`): Natación › Competiciones.
+  - Gestión (personal GIF, administración y casilla «Dirección de competición»): crear la competición (nombre, fechas, piscina, carpeta de gif.eus/resultados), subir el LENEX de inscripciones/series y, al final, el de resultados; activar «Lectura en directo».
+  - Para todo el mundo: pruebas y horario, inscripciones, series, resultados (con categorías del LENEX), ficha con parciales, puntos AQUA y diferencia con la marca acreditada y con la marca anterior, nadadores/as, clubes, medallero, récords y mejores marcas de Gipuzkoa (pendientes de homologar).
+  - Privado y gratis: seguir nadadores/as y clubes, avisos (serie, resultado, récords), notas por marca (caritas, etiquetas, texto y vídeo de 1 min), objetivos y «Mis marcas» con gráfica y Excel; descargar o borrar todas mis notas.
+  - Firestore: `lehiaketak/{id}` (+ `datos/idx` y `pruebak/{pid}`), `lehNad/{k}`, `lehSeguir/{uid}`, `misNotas/{uid}_…`.
+- Apps Script: `V26.gs` (archivo nuevo **Código4**: lectura cada minuto de lastHeat.txt / lastEvent.txt, avisos, vídeos de las notas), `WebApp.gs` (subida `nota`, acción `notas`, ver vídeos solo su autor/a, borrar notas al borrar una cuenta), `Instalar.gs` (disparador `leerDirectos`). Ejecutar `instalarV26` y `probarV26`.
+- Política de privacidad 2026-12-29.1. APP_VERSION/version.json 26, sw gif-app-v26, ?v=26.
+
+## Versión 27 (29/12/2026) · incluye toda la versión 26
+- **Menú** (ítem 109): Gala pasa a Federación (después de Proceso electoral); Formación es una sección propia del menú, antes de Gipuzkoa Aquatics (no sale en el inicio). Las direcciones antiguas redirigen solas.
+- **Subir resultados en 2 pasos** (ítem 111, Competiciones › «Subir resultados (LENEX)», también en Gestión GIF y en el inicio de quien tiene las casillas): elegir el LENEX exportado de Meet Manager → la app reconoce la competición por la fecha o la crea con los datos del archivo → Subir. Pueden hacerlo el personal GIF, «Dirección de competición» y «Gestión arbitral».
+- **CTGN + Competiciones** (ítem 110, `ctgn-lk.js`): la deportista vincula su ficha («¿Cuál eres tú?»); Mis competiciones; panel e informe del grupo (Excel) y avisos al equipo técnico de todo el grupo; objetivos y mínimas con aviso al conseguirlos (`ctgnObjetivos`); notas compartidas con el entrenador/a solo si la persona lo marca, y respuesta; el bienestar sugiere «Competición» el día que nada; sensaciones ↔ marcas; competiciones del calendario en el plan semanal.
+- Apps Script: Código4 (`V26.gs`) con lo de la v27 (avisos CTGN, notas compartidas); `WebApp.gs` (el equipo técnico ve los vídeos de notas compartidas; borrar objetivos al borrar una cuenta; versión 27); `V25.gs` (enlaces nuevos de Formación).
+- Política de privacidad 2026-12-29.2. APP_VERSION/version.json 27, sw gif-app-v27, ?v=27.

@@ -40,6 +40,8 @@ service cloud.firestore {
     function permiso(k) { return verified() && me().get('permisos', {}).get(k, false) == true; }
     function gestArb()  { return isStaff() || permiso('arbitral'); }
     function dirComp()  { return isStaff() || permiso('direccion'); }
+    // v27: suben resultados de Competiciones también quien tiene «Gestión arbitral»
+    function subeRes()  { return dirComp() || permiso('arbitral'); }
 
     // ---------- Fichas de usuario ----------
     function validPerson(d) {
@@ -250,7 +252,7 @@ service cloud.firestore {
       allow write: if isStaff();
       // v16: la deportista completa su sexo si falta
       allow update: if verified() && request.auth.uid == uid && tieneRol('ctgn')
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sexo'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sexo', 'nadK', 'nadNom', 'actualizado'])   // v27: vincular su ficha de nadador/a
         && request.resource.data.sexo in ['F', 'M'];
     }
     match /ctgnBienestar/{id} {
@@ -571,6 +573,48 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/formEscolar/$(eid)).data.uid == request.auth.uid;
       allow update: if formGest();
       allow delete: if formGest() || (verified() && resource.data.uid == request.auth.uid);
+    }
+
+    // ===== v26 · Lehiaketak / Competiciones (ítem 108) =====
+    // Resultados (ya públicos en los PDF de la federación): los lee cualquier persona registrada;
+    // los escribe la dirección de competición (y el Apps Script, que no pasa por estas reglas).
+    match /lehiaketak/{cid} {
+      allow read: if verified();
+      allow write: if subeRes();
+      match /{sub}/{doc} {
+        allow read: if verified();
+        allow write: if subeRes();
+      }
+    }
+    match /lehNad/{k} {
+      allow read: if verified();
+      allow write: if subeRes();
+    }
+    // v27: objetivos y mínimas del CTGN (los pone el equipo técnico; cada deportista ve los suyos)
+    match /ctgnObjetivos/{oid} {
+      allow read: if isCTGNMgr() || (verified() && resource.data.uid == request.auth.uid);
+      allow write: if isCTGNMgr();
+    }
+    // A quién sigue cada persona, sus avisos, etiquetas y objetivos: solo ella
+    match /lehSeguir/{uid} {
+      allow read, delete: if verified() && request.auth.uid == uid;
+      allow create, update: if verified() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['sw', 'swNom', 'cl', 'clNom', 'avisos', 'goals', 'tags', 'actualizado'])
+        && request.resource.data.get('sw', []).size() <= 200 && request.resource.data.get('cl', []).size() <= 50
+        && request.resource.data.get('tags', []).size() <= 30;
+    }
+    // Notas privadas sobre una marca (caritas, etiquetas, texto, vídeo): SOLO su autor/a
+    match /misNotas/{nid} {
+      allow read, delete: if verified() && resource.data.uid == request.auth.uid;
+      // v27: el equipo técnico CTGN ve SOLO las notas que la deportista decide compartir, y puede responder
+      allow read: if isCTGNMgr() && resource.data.get('comparte', false) == true;
+      allow update: if isCTGNMgr() && resource.data.get('comparte', false) == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resp', 'avisoDep', 'actualizado'])
+        && request.resource.data.get('resp', []).size() <= 50;
+      allow create: if verified() && request.resource.data.uid == request.auth.uid && nid.matches(request.auth.uid + '_.*')
+        && request.resource.data.get('txt', '').size() <= 3000 && request.resource.data.get('tags', []).size() <= 20;
+      allow update: if verified() && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid
+        && request.resource.data.get('txt', '').size() <= 3000 && request.resource.data.get('tags', []).size() <= 20;
     }
   }
 }

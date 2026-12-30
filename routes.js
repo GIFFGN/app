@@ -18,6 +18,7 @@ const TREE = [
     { id: 'clubes', eu: 'klubak', es: 'clubes', t: { eu: 'Klubak', es: 'Clubes' } },
     { id: 'estatutos', eu: 'estatutoak', es: 'estatutos', t: { eu: 'Estatutoak', es: 'Estatutos' } },
     { id: 'electoral', eu: 'prozesu-elektorala', es: 'proceso-electoral', t: { eu: 'Prozesu elektorala', es: 'Proceso electoral' } },
+    { id: 'gala', eu: 'gala', es: 'gala', t: { eu: 'Gala', es: 'Gala' } },   // v27 (ítem 109): de Disciplinas a Federación
   ] },
 
   { id: 'disciplinas', eu: 'diziplinak', es: 'disciplinas', t: { eu: 'Diziplinak', es: 'Disciplinas' }, children: [
@@ -25,6 +26,7 @@ const TREE = [
       { id: 'nat-calendario', eu: 'egutegia', es: 'calendario', t: { eu: 'Egutegia', es: 'Calendario' } },
       { id: 'nat-circulares', eu: 'zirkularrak', es: 'circulares', t: { eu: 'Zirkularrak', es: 'Circulares' } },
       { id: 'nat-records', eu: 'errekorrak', es: 'records', t: { eu: 'Errekorrak eta marka onenak', es: 'Récords y mejores marcas' } },   // v20
+      { id: 'nat-lehiaketak', eu: 'lehiaketak', es: 'competiciones', t: { eu: 'Lehiaketak', es: 'Competiciones' }, sub: true },   // v26 (ítem 108)
       { id: 'nat-resultados', eu: 'zuzeneko-emaitzak', es: 'resultados-en-directo', t: { eu: 'Zuzeneko emaitzak', es: 'Resultados en directo' } },
     ] },
     { id: 'artistica', eu: 'igeriketa-artistikoa', es: 'natacion-artistica', t: { eu: 'Igeriketa artistikoa', es: 'Natación artística' }, children: [
@@ -35,10 +37,9 @@ const TREE = [
       { id: 'wp-resultados', eu: 'emaitzak', es: 'resultados', t: { eu: 'Emaitzak · Gipuzkoako eskola liga', es: 'Resultados · Liga escolar gipuzkoana' } },
     ] },
     { id: 'salvamento', eu: 'salbamendua-eta-sorospena', es: 'salvamento-y-socorrismo', t: { eu: 'Salbamendua eta sorospena', es: 'Salvamento y socorrismo' } },
-    { id: 'gala', eu: 'gala', es: 'gala', t: { eu: 'Gala', es: 'Gala' } },
-    { id: 'formacion', eu: 'prestakuntza', es: 'formacion', t: { eu: 'Prestakuntza', es: 'Formación' }, sub: true },   // v25 (ítem 106): como la Gala, no sale en el inicio
   ] },
 
+  { id: 'formacion', eu: 'prestakuntza', es: 'formacion', t: { eu: 'Prestakuntza', es: 'Formación' }, sub: true },   // v27 (ítem 109): sección propia del menú, antes de Gipuzkoa Aquatics (no sale en el inicio)
   { id: 'aquatics', eu: 'gipuzkoa-aquatics', es: 'gipuzkoa-aquatics', t: { eu: 'Gipuzkoa Aquatics', es: 'Gipuzkoa Aquatics' } },  // podcast
 
   // page: true = además de tener subpáginas, es una página con contenido propio
@@ -106,7 +107,10 @@ export function parseHash(hash) {
   const parts = decodeURIComponent((hash || '').replace(/^#\/?/, '')).split('/').filter(Boolean);
   const lang = parts[0] === 'es' || parts[0] === 'eu' ? parts.shift() : null;
   const L = lang || 'eu';
-  const path = parts.join('/');
+  let path = parts.join('/');
+  // v27 (ítem 109): direcciones antiguas de Gala y Formación (avisos y correos ya enviados)
+  path = path.replace(/^diziplinak\/gala(?=\/|$)/, 'federazioa/gala').replace(/^disciplinas\/gala(?=\/|$)/, 'federacion/gala')
+    .replace(/^diziplinak\/prestakuntza(?=\/|$)/, 'prestakuntza').replace(/^disciplinas\/formacion(?=\/|$)/, 'formacion');
   if (!path) return { lang, route: BY_ID.home, extra: null };
   for (const r of Object.values(BY_ID)) if (r.path[L] === path) return { lang, route: r, extra: null };
   // Subpantallas: jakinarazpenak/<id> · intranet/zona/juez/docs · likidazioak/<id>…

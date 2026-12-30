@@ -8,6 +8,7 @@
 //  Datos de salud (art. 9 RGPD): solo la propia persona, gestión CTGN y admin.
 // =====================================================================
 import { X, tx, esc, back, card, loading, notice, toastErr, isoDay, addDays, dmy, pdfLib, fetchBytes, pdfSafe, wrap, es, modal, traducirPares, confirmSheet, editorLista, saveState, seasonBar, bindSeason, enTemporada, filtros, bindFiltros, coincide } from './ext-common.js';
+import { viewCtgnLk, cardsDeportista, cardsTecnico, compDelDia, compsSemana } from './ctgn-lk.js';   // v27 (ítem 110)
 import { prepareFile, upload, openPrivate, blobToBase64, galeria, bindGaleria } from './gestiones.js';
 import { wolfSvg } from './v12.js';
 import { informeVisual, bindInformeVisual, graficasPdf } from './informes-ctgn.js';
@@ -57,6 +58,7 @@ export async function viewCTGN(view, alive, extra) {
     case 'ejercicios': return mgr ? ejerciciosView(view, alive) : null;
     case 'deportistas': return mgr ? (p[1] ? ficha(view, alive, p[1], p[2]) : deportistas(view, alive)) : null;
     case 'informes': return mgr ? informes(view, alive) : null;
+    case 'competiciones': case 'grupo': case 'objetivos': case 'notas': case 'sensaciones': return viewCtgnLk(view, alive, p, mgr, ath);   // v27
     default: return home(view, alive, mgr, ath);
   }
 }
@@ -82,13 +84,15 @@ function home(view, alive, mgr, ath) {
       ${card(h('entrenos'), '🏋️', tx('Nire entrenamenduak', 'Mis entrenamientos'), tx('Egunekoak eta asteko planak', 'Diarios y planes semanales'))}
       ${card(h('rm'), '💪', tx('Nire RMak', 'Mis RM'), tx('Errepikapen maximoa (Epley)', 'Repetición máxima (Epley)'))}
       ${fem ? card(h('ciclo'), '🌸', tx('Nire zikloa', 'Mi ciclo'), tx('Hilekoaren egutegia', 'Calendario menstrual')) : ''}
-      ${card(h('graficas'), '📈', tx('Nire grafikoak', 'Mis gráficas'), tx('Astea, hilabetea, urtea', 'Semana, mes, año'))}</div>` : ''}
+      ${card(h('graficas'), '📈', tx('Nire grafikoak', 'Mis gráficas'), tx('Astea, hilabetea, urtea', 'Semana, mes, año'))}
+      ${cardsDeportista(card)}</div>` : ''}
     ${mgr ? `<h2>${tx('Kudeaketa', 'Gestión')}</h2><div class="mi-list">${card(h('deportistas'), '🧑‍🤝‍🧑', tx('Kirolariak', 'Deportistas'), tx('Fitxak, semaforoa eta abisuak', 'Fichas, semáforo y avisos'))}
       ${card(h('publicar'), '📣', tx('Argitaratu entrenamendua', 'Publicar entrenamiento'), tx('Egunekoa edo asteko plana', 'Diario o plan semanal'))}
       ${card(h('entrenos'), '🗂️', tx('Argitaratutako entrenamenduak', 'Entrenamientos publicados'), tx('Ikusi, aldatu eta ezabatu', 'Ver, modificar y borrar'))}
       ${card(h('informes'), '📊', tx('Txostenak', 'Informes'), tx('Egunekoa, astekoa, hilekoa, urtekoa', 'Diario, semanal, mensual, anual'))}
       ${card(X.C.href('redes', X.C.S.lang, 'ctgn'), '📣', tx('Teknifikazio deialdia (sareak)', 'Convocatoria de tecnificación (redes)'), tx('Irudiak eta testua, fitxetako kirolariekin', 'Imágenes y texto, con los deportistas de las fichas'))}
-      ${card(h('ejercicios'), '📝', tx('Ariketen zerrenda', 'Lista de ejercicios'), '')}</div>` : ''}
+      ${card(h('ejercicios'), '📝', tx('Ariketen zerrenda', 'Lista de ejercicios'), '')}</div>
+      <h2>${tx('Lehiaketak', 'Competiciones')}</h2><div class="mi-list">${cardsTecnico(card)}</div>` : ''}
     <h2>${tx('Kudeaketak eta dokumentazioa', 'Gestiones y documentación')}</h2><div class="mi-list">
       ${mgr ? card(C.href('casos', C.S.lang), '🗂️', tx('Eskaerak federazioari', 'Solicitudes a la federación'), tx('Idatzi federazioari', 'Escribir a la federación')) + card(C.href('liquidaciones', C.S.lang), '🧾', tx('Nire likidazioak', 'Mis liquidaciones'), tx('Gastuak tramitatu', 'Tramitar gastos')) : ''}
       ${card(C.href('intranet', C.S.lang, 'zona/ctgn/docs'), '📚', tx('Dokumentazioa', 'Documentación'), mgr ? tx('Argitaratu eta kudeatu GITZeko dokumentuak', 'Publicar y gestionar los documentos del CTGN') : tx('GITZeko dokumentuak', 'Documentos del CTGN'))}
@@ -116,7 +120,8 @@ async function bienestar(view, alive) {
       <label>${tx('Eguna', 'Día')}<input type="date" id="b-dia" value="${st.dia}" max="${isoDay()}"></label>
       <h3>${tx('Zer egin duzu egun honetan?', '¿Qué has hecho este día?')}</h3>
       <div class="dia-tipos">${['entrenamiento', 'competicion', 'descanso'].map((k) => `<button type="button" class="dia-tipo" data-t="${k}" style="--c:${TIPOS_DIA[k].c}"><span>${TIPOS_DIA[k].ic}</span><b>${esc(tdLab(k))}</b></button>`).join('')}</div>
-      <p class="fine">${tx('Ezer adierazten ez baduzu, egun hori «daturik gabe» agertuko da (ez atseden gisa).', 'Si no indicas nada, ese día aparecerá como «sin datos» (no como descanso).')}</p>`;
+      <p class="fine">${tx('Ezer adierazten ez baduzu, egun hori «daturik gabe» agertuko da (ez atseden gisa).', 'Si no indicas nada, ese día aparecerá como «sin datos» (no como descanso).')}</p><div id="b-comp"></div>`;
+    compDelDia(st.dia).then((nom) => { if (!nom || !alive()) return; const b = view.querySelector('[data-t="competicion"]'); if (b) b.classList.add('sug'); const x = view.querySelector('#b-comp'); if (x) x.innerHTML = `<div class="card fine">🏅 ${tx('Egun honetan txapelketan igeri egin duzu', 'Este día has nadado en una competición')}: <b>${esc(nom)}</b>. ${tx('Aukeratu «Txapelketa».', 'Elige «Competición».')}</div>`; });   // v27
     view.querySelector('#b-dia').onchange = (e) => { st.dia = e.target.value; };
     view.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { st.tipo = b.dataset.t; st.dia = view.querySelector('#b-dia').value || isoDay(); bienestar(view, alive); }; });
     return;
@@ -443,11 +448,13 @@ async function entrenos(view, alive, id) {
     if (!e) { view.innerHTML = notice(C.t('notFound')); return; }
     const ref = { col: 'ctgnEntrenos', id };
     const sem = e.periodo === 'semanal';
+    if (sem) compsSemana(e.semana).then((x) => { const el = view.querySelector('#plan-comps'); if (el && alive()) el.innerHTML = x; });   // v27
     view.innerHTML = back(h('entrenos')) + `<h1>${sem ? '🗓️ ' + tx('Asteko plana', 'Plan semanal') : e.tipo === 'seco' ? '🏋️ ' + tx('Lehorrean', 'En seco') : '🏊 ' + tx('Uretan', 'En agua')}</h1>
       <p><b>${semTxt(e)}</b> · <span class="fine">${esc(e.autor)}</span>${C.isCTGNMgr() && sem ? ` · <a href="${h('publicar')}" data-edit-sem>✏️ ${tx('Aldatu', 'Modificar')}</a>` : ''}</p>
       <div class="actions dl-bar"><button class="btn small secondary" id="dl-pdf">⬇ ${tx('Deskargatu PDFa', 'Descargar PDF')}</button><button class="btn small secondary" id="dl-jpg">⬇ ${tx('Deskargatu JPGa', 'Descargar JPG')}</button>
         ${C.isCTGNMgr() ? `<button class="btn small secondary" id="ed-txt">✏️ ${tx('Testua aldatu', 'Modificar el texto')}</button><button class="btn small danger" id="del-ent">🗑️ ${tx('Ezabatu', 'Borrar')}</button>` : ''}</div>
       ${sem && sinNada(e.bloques).length ? `<section class="card">${planGrid(e.bloques, tipos, e.semana, false)}</section>` : ''}
+      ${sem ? '<div id="plan-comps"></div>' : ''}
       ${e.tipo === 'seco' && (e.ejercicios || []).length ? `<section class="card">${e.ejercicios.map((x, i) => `<div class="ent-ex"><b>${esc(x.e)}</b><span>${x.s} × ${x.r}${pctTxt(x, mejor)}</span>${x.txt ? `<small>${esc(x.txt)}</small>` : ''}${x.foto ? galeria([{ ...x.foto, nombre: x.e }], { del: C.isCTGNMgr(), key: 'x' + i, small: true }) : ''}</div>`).join('')}</section>` : ''}
       ${e.texto ? `<section class="card"><p>${esc(e.texto).replace(/\n/g, '<br>')}</p></section>` : ''}
       ${(e.fotos || []).length ? `<section class="card"><h3>${tx('Argazkiak eta bideoak', 'Fotos y vídeos')}</h3>${galeria(e.fotos, { del: C.isCTGNMgr(), key: 'f' })}</section>` : ''}
@@ -997,10 +1004,11 @@ async function planSoloLectura(view, alive) {
   const [ls, tipos] = await Promise.all([api().colList('ctgnEntrenos', [['periodo', '==', 'semanal']], null, 500).catch(() => []), bloquesTipos()]);
   if (!alive()) return;
   const e = ls.filter((x) => x.semana === st.lunes).sort((a, b) => (b.fecha || 0) - (a.fecha || 0))[0];
+  if (e) compsSemana(e.semana).then((x) => { const el = view.querySelector('#plan-comps'); if (el && alive()) el.innerHTML = x; });   // v27
   view.innerHTML = back(C.href('home', C.S.lang)) + `<h1>🗓️ ${tx('GITZeko asteko plana', 'Plan semanal del CTGN')}</h1>
     <p><span class="chip on">${tx('Irakurtzeko bakarrik', 'Solo lectura')}</span></p>
     <div class="cal-nav"><button class="link" id="pw-p" aria-label="‹">‹</button><b>${tx('Astea', 'Semana')} ${dmy(st.lunes)}–${dmy(addDays(st.lunes, 6))}</b><button class="link" id="pw-n" aria-label="›">›</button></div>
-    ${e ? `${sinNada(e.bloques).length ? `<section class="card">${planGrid(e.bloques, tipos, e.semana, false)}</section>` : ''}
+    ${e ? `${sinNada(e.bloques).length ? `<section class="card">${planGrid(e.bloques, tipos, e.semana, false)}</section>` : ''}<div id="plan-comps"></div>
       ${e.texto ? `<section class="card"><p>${esc(e.texto).replace(/\n/g, '<br>')}</p></section>` : ''}
       ${(e.fotos || []).length || (e.docs || []).length ? `<p class="fine">${tx('Plan honek fitxategiak ditu; GITZeko taldeak bakarrik ikusten ditu.', 'Este plan tiene archivos adjuntos; solo los ve el equipo del CTGN.')}</p>` : ''}`
       : `<p class="muted">${tx('Aste honetarako ez dago planik argitaratuta.', 'No hay plan publicado para esta semana.')}</p>`}`;

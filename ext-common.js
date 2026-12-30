@@ -99,14 +99,14 @@ export function saveState(form, btn) {
 
 /** v17: hoja de confirmación ÚNICA para borrar en toda la app («Se borra / Se conserva»).
  *  confirmSheet({ titulo, texto, borra: [..], conserva: [..], boton }) → Promise<boolean> */
-export function confirmSheet({ titulo, texto = '', borra = [], conserva = [], boton } = {}) {
+export function confirmSheet({ titulo, texto = '', borra = [], conserva = [], boton, suave = false } = {}) {   // v27: suave = confirmación normal (no es borrar)
   return new Promise((resolve) => {
     const m = document.createElement('div'); m.className = 'sheet-modal';
-    m.innerHTML = `<div class="sheet del-sheet"><h3>🗑️ ${esc(titulo || tx('Ezabatu', 'Borrar'))}</h3>${texto ? `<p>${esc(texto)}</p>` : ''}
+    m.innerHTML = `<div class="sheet ${suave ? '' : 'del-sheet'}"><h3>${suave ? '' : '🗑️ '}${esc(titulo || tx('Ezabatu', 'Borrar'))}</h3>${texto ? `<p>${esc(texto)}</p>` : ''}
       ${borra.length ? `<div class="box-rm"><b>${tx('Ezabatzen da', 'Se borra')}:</b><ul>${borra.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
       ${conserva.length ? `<div class="box-keep"><b>${tx('Gordetzen da', 'Se conserva')}:</b><ul>${conserva.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-      <p class="fine">${tx('Ezin da desegin.', 'No se puede deshacer.')}</p>
-      <div class="actions"><button class="btn secondary" data-no>${tx('Utzi', 'Cancelar')}</button><button class="btn danger" data-yes>${esc(boton || tx('Ezabatu', 'Borrar'))}</button></div></div>`;
+      ${suave ? '' : `<p class="fine">${tx('Ezin da desegin.', 'No se puede deshacer.')}</p>`}
+      <div class="actions"><button class="btn secondary" data-no>${tx('Utzi', 'Cancelar')}</button><button class="btn ${suave ? '' : 'danger'}" data-yes>${esc(boton || tx('Ezabatu', 'Borrar'))}</button></div></div>`;
     const done = (v) => { m.remove(); resolve(v); };
     m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-no]')) done(false); else if (e.target.closest('[data-yes]')) done(true); });
     document.body.appendChild(m);

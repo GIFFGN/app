@@ -27,6 +27,7 @@ import { viewSeleccion, puedeVerSel, misDisc } from './seleccion.js';   // v24 (
 import { viewValoraciones, tarjetaValorar } from './valoraciones.js';  // v24 (ítem 103)
 import { viewPromesas } from './promesas.js';   // v21
 import { viewFormacion } from './formacion.js';  // v25 (ítem 106)
+import { viewLehiaketak } from './lehiaketak.js';  // v26 (ítem 108)
 import { initExtra, viewCTGN, viewCasos, viewCesiones, viewWaterpolo, viewDirecto, viewDirectosAdmin } from './extra.js';
 
 const store = {
@@ -271,6 +272,7 @@ function permisosHome() {
   const L = S.lang; const it = [];
   if (pm.arbitral) it.push([href('arbitral', L), '⚖️', L === 'es' ? 'Gestión arbitral' : 'Epaile kudeaketa']);
   if (pm.direccion) it.push([href('bajas', L, 'federacion'), '🏊', L === 'es' ? 'Dirección de competición' : 'Txapelketaren zuzendaritza']);
+  if (pm.direccion || pm.arbitral) it.push([href('nat-lehiaketak', L, 'igo'), '⬆️', L === 'es' ? 'Subir resultados (LENEX)' : 'Emaitzak igo (LENEX)']);   // v27
   if (pm.planCTGN && !hasRole('ctgn') && !isCTGNMgr()) it.push([href('ctgn', L), '🗓️', L === 'es' ? 'Plan semanal del CTGN' : 'GITZeko asteko plana']);
   if (pm.redes) it.push([href('redes', L), '📱', L === 'es' ? 'Comunicación y redes' : 'Komunikazioa eta sareak']);
   if (pm.formacion) it.push([href('formacion', L, L === 'es' ? 'escolar/gestion' : 'sustapena/kudeaketa'), '🎓', L === 'es' ? 'Gestión de formación' : 'Prestakuntzaren kudeaketa']);   // v25
@@ -311,6 +313,7 @@ function renderView() {
     case 'seleccion': return viewSeleccion(view, alive, extra);       // v24
     case 'valoraciones': return viewValoraciones(view, alive, extra); // v24
     case 'formacion': return viewFormacion(view, alive, extra);       // v25
+    case 'nat-lehiaketak': return viewLehiaketak(view, alive, extra); // v26
     case 'promesas': return viewPromesas(view, alive, extra);   // v21
     case 'wp-calendario': return viewWaterpolo(view, alive, 'cal');
     case 'wp-resultados': return viewWaterpolo(view, alive, 'res');
@@ -847,22 +850,35 @@ async function viewAdmin(view, alive) {
     <div class="list">${pending.length ? pending.map(requestRow).join('') : `<p class="muted">${t('noPending')}</p>`}</div>
     <h2>👥 ${t('users')}</h2>
     <p class="fine">${t('usersHint')}</p>
+    <div class="u-totals" id="u-totals" aria-live="polite"><div><b id="ut-all">…</b><small>${S.lang === 'es' ? 'Registradas' : 'Erregistratuak'}</small></div><div><b id="ut-rol">…</b><small>${S.lang === 'es' ? 'Con algún rol' : 'Rolen batekin'}</small></div><div><b id="ut-sin">…</b><small>${S.lang === 'es' ? 'Sin rol (solo persona usuaria)' : 'Rolik gabe (erabiltzaile soilik)'}</small></div></div>
     <div class="chips-row" id="user-group">${groups.map(([v, l], i) => `<button type="button" class="chip ${i === 0 ? 'on' : ''}" data-ug="${v}">${esc(l)}</button>`).join('')}</div>
     <div class="admin-tools">
       <form id="user-find" class="find"><input type="email" id="user-email" placeholder="${t('searchEmail')}" aria-label="${t('searchEmail')}"><button class="btn small">${t('searchBtn')}</button></form>
     </div>
     <input type="search" id="user-search" class="search" placeholder="${t('search')}" aria-label="${t('search')}">
-    <p class="muted"><span id="user-count">0</span> ${t('usersCount')}</p>
+    <p class="muted" id="user-count-line"><span id="user-count">0</span> ${t('usersCount')}</p>
     <div class="list" id="user-list"></div>
     <button class="btn secondary" id="user-more" hidden>${t('loadMore')}</button>`;
   const list = body.querySelector('#user-list');
   const more = body.querySelector('#user-more');
-  let shown = []; let lastDoc = null; let roles = null;
+  let shown = []; let lastDoc = null; let roles = null; let groupTotal = null;
+  // v26: el número de la lista ya no confunde: «Mostrando X de N» (N contado en el servidor)
   const filter = () => {
     const q = body.querySelector('#user-search').value.toLowerCase().trim(); let n = 0;
     list.querySelectorAll('.user-row').forEach((row) => { const ok = !q || row.dataset.search.includes(q); row.hidden = !ok; if (ok) n++; });
-    body.querySelector('#user-count').textContent = n;
+    const es = S.lang === 'es'; const line = body.querySelector('#user-count-line');
+    const tot = groupTotal == null ? shown.length : groupTotal;
+    line.innerHTML = q
+      ? (es ? `<b>${n}</b> coinciden entre las <b>${shown.length}</b> cargadas (de ${tot}). Para buscar en todas, usa la búsqueda por correo o «Cargar más».` : `<b>${n}</b> bat datoz kargatutako <b>${shown.length}</b>etatik (guztira ${tot}). Guztietan bilatzeko, erabili posta bidezko bilaketa edo «Gehiago kargatu».`)
+      : (es ? `Mostrando <b>${shown.length}</b> de <b>${tot}</b>` : `<b>${tot}</b>etatik <b>${shown.length}</b> erakusten`);
   };
+  (async () => {
+    try {
+      const [all, rol] = await Promise.all([api.countUsers(null), api.countUsers(PRIVATE_ROLES)]);
+      if (!alive()) return;
+      body.querySelector('#ut-all').textContent = all; body.querySelector('#ut-rol').textContent = rol; body.querySelector('#ut-sin').textContent = Math.max(0, all - rol);
+    } catch (e) { body.querySelector('#u-totals').hidden = true; }
+  })();
   const draw = () => {
     list.innerHTML = shown.length ? shown.map(userRow).join('') : `<p class="muted">${t('noResults')}</p>`; filter();
     // v16: botón Guardar verde/rojo en cada ficha
@@ -903,7 +919,10 @@ async function viewAdmin(view, alive) {
     } catch (e) { toast(errMsg(e), 'error'); }
     more.disabled = false;
   };
-  const pickGroup = (v) => { roles = v === 'intranet' ? PRIVATE_ROLES : [v]; lastDoc = null; loadGroup(false); };
+  const pickGroup = (v) => {
+    roles = v === 'intranet' ? PRIVATE_ROLES : [v]; lastDoc = null; groupTotal = null; loadGroup(false);
+    api.countUsers(roles).then((n) => { if (roles && roles.join() === (v === 'intranet' ? PRIVATE_ROLES : [v]).join()) { groupTotal = n; filter(); } }).catch(() => {});
+  };
   // v17: los grupos como etiquetas (igual que el resto de listas de la app)
   body.querySelectorAll('[data-ug]').forEach((b) => b.addEventListener('click', () => { body.querySelectorAll('[data-ug]').forEach((x) => x.classList.toggle('on', x === b)); pickGroup(b.dataset.ug); }));
   more.addEventListener('click', () => loadGroup(true));
@@ -912,7 +931,7 @@ async function viewAdmin(view, alive) {
     e.preventDefault();
     const email = body.querySelector('#user-email').value.trim();
     if (!email) return;
-    try { shown = remember(await api.findUserByEmail(email)); more.hidden = true; draw(); }
+    try { shown = remember(await api.findUserByEmail(email)); groupTotal = shown.length; more.hidden = true; draw(); }
     catch (err) { toast(errMsg(err), 'error'); }
   });
   pickGroup('intranet');
@@ -1167,7 +1186,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 //  Si la persona está escribiendo (formulario a medias o una ventana abierta),
 //  no recarga: muestra «Hay una versión nueva · Actualizar» para no perder lo escrito.
 // ---------------------------------------------------------------------
-const APP_VERSION = '25.1';
+const APP_VERSION = '27';
 let escribiendo = false;
 document.addEventListener('input', (e) => { if (e.target?.closest?.('form, textarea, [contenteditable]') && !e.target.matches?.('[type=search], [data-fq]')) escribiendo = true; }, true);
 window.addEventListener('hashchange', () => { escribiendo = false; });

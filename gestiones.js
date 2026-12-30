@@ -377,6 +377,7 @@ function gruposGestion() {
       [hR('cesiones', 'federacion'), '📦', T2('Materialaren lagapena eta kontratazioa', 'Cesión y contratación de material'), T2('Kontratuak, aktak, erabilgarritasuna', 'Contratos, actas, disponibilidad'), 'ces'],
       [hR('sedes', 'federacion'), '<img class="ico-pool" src="piscina.svg" alt="">', T2('Egoitzen banaketa', 'Reparto de sedes'), T2('Zuzendaritza · Batzarra · ebazpena', 'Junta · Asamblea · resolución')],
       [hR('promesas', 'federacion'), '⭐', T2('Etorkizunezko kirolariak', 'Deportistas promesa'), T2('Kluben fitxak · KirolData Excel', 'Fichas de los clubes · Excel KirolData'), 'prom'],
+      [C.href('nat-lehiaketak', L, 'igo'), '⬆️', T2('Emaitzak igo (LENEX)', 'Subir resultados (LENEX)'), T2('Lehiaketak · Meet Manager', 'Competiciones · Meet Manager')],   // v27
       [hR('bajas', 'federacion'), '🏊', T2('Bajak eta erreleboak', 'Bajas y relevos'), T2('LENEX eta epeak', 'LENEX y plazos'), 'bajas'],
       [hR('formacion', L === 'es' ? 'gestion' : 'kudeaketa'), '🎓', T2('Prestakuntza', 'Formación'), T2('Ikastaroak sortu eta izen-emateak', 'Crear cursos e inscripciones')],   // v25
       [hR('formacion', L === 'es' ? 'escolar/gestion' : 'sustapena/kudeaketa'), '🏫', T2('Sustapen kanpaina', 'Promoción escolar'), T2('Ikastetxeen eskaerak eta aurrekontuak', 'Solicitudes de los centros y presupuestos'), 'fesc'],

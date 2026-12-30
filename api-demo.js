@@ -1,5 +1,6 @@
 import { DEMO_CALENDAR } from './demo-calendar.js';
 import { DEMO_RECORDS, DEMO_CIRCULARES } from './demo-data.js';
+import { demoLehiaketak } from './demo-lehiaketak.js';   // v26
 // =====================================================================
 //  MODO PRUEBA: simula Firebase para poder ver la app sin configurarlo.
 //  Cualquier acceso entra como administrador. Nada se guarda de verdad.
@@ -124,6 +125,8 @@ globalThis.__gifDemoCTGN = (dias = 140, yo = null) => {
   return cols.ctgnBienestar.length;
 };
 
+{ const dl = demoLehiaketak(); const { _ctgnLk, _bienLk, ...resto } = dl; Object.assign(cols, resto);   // v26: competiciones de prueba (datos inventados)
+  cols.ctgnAtletas = [...(cols.ctgnAtletas || []), ..._ctgnLk]; cols.ctgnBienestar = [...(cols.ctgnBienestar || []), ..._bienLk]; }   // v27
 export default {
   async init() {},
   onAuth(cb) { listener = cb; setTimeout(() => cb(current), 0); return () => {}; },
@@ -169,6 +172,7 @@ export default {
     const i = after ? all.findIndex((u) => u.uid === after.uid) + 1 : 0;
     return all.slice(i, i + n).map((u) => ({ ...u }));
   },
+  async countUsers(roles = null) { await wait(); return roles ? users.filter((u) => (u.roles || [u.rol]).some((r) => roles.includes(r))).length : users.length; },
   async findUserByEmail(email) { await wait(); return users.filter((u) => u.email === email.trim()).map((u) => ({ ...u })); },
   async updateUser(u, data) { await wait(); Object.assign(users.find((x) => x.uid === u.uid), data); },
   async deleteUserAdmin(uid) { await wait(); users = users.filter((u) => u.uid !== uid); return { ok: true, acceso: true }; },
@@ -231,8 +235,8 @@ export default {
   async nextCounter(name) { cnt[name] = (cnt[name] || 0) + 1; return cnt[name]; },
   async colList(name, filtros = [], orden = null) {
     await wait(60);
-    const ok = (o, [a, op, b]) => { const v = a.split('.').reduce((x, k) => x?.[k], o);
-      return op === '==' ? v === b : op === 'in' ? b.includes(v) : op === 'array-contains' ? (v || []).includes(b) : op === '>=' ? v >= b : op === '<=' ? v <= b : op === '!=' ? v !== b : true; };
+    const ok = (o, [a, op, b]) => { const v = a === '__name__' ? o.id : a.split('.').reduce((x, k) => x?.[k], o);
+      return op === '==' ? v === b : op === 'in' ? b.includes(v) : op === 'array-contains' ? (v || []).includes(b) : op === '>=' ? v >= b : op === '<=' ? v <= b : op === '<' ? v < b : op === '>' ? v > b : op === '!=' ? v !== b : true; };
     let l = (name === 'comunicaciones' ? comms : (cols[name] || [])).filter((o) => filtros.every((f) => ok(o, f)));
     if (orden) l = l.sort((a, b) => (a[orden[0]] > b[orden[0]] ? 1 : -1) * (orden[1] === 'desc' ? -1 : 1));
     return clone(l);
@@ -240,12 +244,16 @@ export default {
   async colGet(name, id) { await wait(40); return clone((cols[name] || []).find((o) => o.id === id) || null); },
   async valorar(marcaId, d) { (cols.valoracionesHechas ||= []).push({ id: marcaId, ck: d.ck }); (cols.valoraciones ||= []).push({ id: 'val' + (++fileN), ...clone(d) }); },
   async colAdd(name, d) { const id = name.slice(0, 3) + (++fileN); (cols[name] ||= []).push({ id, ...clone(d), fecha: Date.now() }); return id; },
-  async colSet(name, id, d, merge = true) { const l = (cols[name] ||= []); const o = l.find((x) => x.id === id);
+  // v26: como Firestore, rechaza listas dentro de listas
+  _sinListasAnidadas(v, enLista = false) { if (Array.isArray(v)) { if (enLista) throw new Error('Nested arrays are not supported (modo prueba)'); v.forEach((x) => this._sinListasAnidadas(x, true)); } else if (v && typeof v === 'object') Object.values(v).forEach((x) => this._sinListasAnidadas(x, false)); },
+  async colSet(name, id, d, merge = true) { this._sinListasAnidadas(d); const l = (cols[name] ||= []); const o = l.find((x) => x.id === id);
     if (o && merge) Object.assign(o, clone(d), { actualizado: Date.now() }); else { if (o) l.splice(l.indexOf(o), 1); l.push({ id, ...clone(d), actualizado: Date.now() }); } },
   async colUpdate(name, id, d) { const o = (cols[name] || []).find((x) => x.id === id);
     for (const [k, v] of Object.entries(clone(d))) { const ks = k.split('.'); let t = o; while (ks.length > 1) { const kk = ks.shift(); t = t[kk] ||= {}; } t[ks[0]] = v; } },
   async colPush(name, id, field, item) { const o = (cols[name] || []).find((x) => x.id === id); (o[field] ||= []).push(clone(item)); },
   async colDel(name, id) { cols[name] = (cols[name] || []).filter((x) => x.id !== id); },
+  async colUnion(name, id, field, items) { const l = (cols[name] ||= []); let o = l.find((x) => x.id === id); if (!o) { o = { id }; l.push(o); } const s = new Set(o[field] || []); items.forEach((x) => s.add(x)); o[field] = [...s]; },
+  async colBatch(ops) { for (const o of ops) { if (o.data) await this.colSet(o.col, o.id, o.data, o.merge !== false); if (o.union) await this.colUnion(o.col, o.id, o.union[0], o.union[1]); } },
   now() { return Date.now(); },
   async nextLiqNumber(year) { liqN++; return `${year}-${String(liqN).padStart(4, '0')}`; },
   async addLiq(d) { const id = 'l' + Date.now(); liqs.push({ id, ...d, estado: 'pendiente', reenviada: false, fecha: Date.now() }); return id; },
