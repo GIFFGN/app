@@ -51,7 +51,14 @@ async function comps(force) {
 async function comp(id, force) { const s = st(); if (!s.comp[id] || force) s.comp[id] = await C().api.colGet('lehiaketak', id); return s.comp[id]; }
 async function idx(id, force) { const s = st(); if (!s.idx[id] || force) s.idx[id] = (await C().api.colGet(`lehiaketak/${id}/datos`, 'idx')) || { nad: {}, clubs: {} }; return s.idx[id]; }
 async function prueba(id, pid, force) { const s = st(); const k = id + '|' + pid; if (!s.pr[k] || force) s.pr[k] = (await C().api.colGet(`lehiaketak/${id}/pruebak`, String(pid))) || { ent: [], heats: [], res: [] }; return s.pr[k]; }
-async function seguir() { const s = st(); if (!s.seg) s.seg = (await C().api.colGet('lehSeguir', C().S.user.uid).catch(() => null)) || { sw: [], swNom: {}, cl: [], clNom: {}, avisos: { serie: true, res: true, rec: true }, goals: {}, tags: [] }; return s.seg; }
+async function seguir() {
+  const s = st();
+  if (!s.seg) {   // v27.9: rellenar lo que falte (si solo se ha seguido a un nadador, no existe la lista de clubes, etc.)
+    const d = (await C().api.colGet('lehSeguir', C().S.user.uid).catch(() => null)) || {};
+    s.seg = { ...d, sw: d.sw || [], swNom: d.swNom || {}, cl: d.cl || [], clNom: d.clNom || {}, avisos: { serie: true, res: true, rec: true, ...(d.avisos || {}) }, goals: d.goals || {}, tags: d.tags || [] };
+  }
+  return s.seg;
+}
 async function guardarSeguir(d) { const s = st(); Object.assign(s.seg, d); await C().api.colSet('lehSeguir', C().S.user.uid, d); }
 async function records() { const s = st(); if (!s.rec) s.rec = ((await C().api.getRecords().catch(() => null)) || {}).lista || []; if (!s.gip) s.gip = ((await C().api.colGet('config', 'lkClubesGip').catch(() => null)) || {}).c || {}; return s.rec; }
 const notaId = (cid, pid, k) => `${C().S.user.uid}_${cid}_${pid}_${k}`.slice(0, 700);
