@@ -480,7 +480,7 @@ async function viewCommDetail(view, alive, id) {
 }
 
 // Icono de cada subsección (por el final de su id)
-const SECTION_OF = { calendario: 'calendario', circulares: 'circulares', records: 'records', resultados: 'resultados', liga: 'records' };
+const SECTION_OF = { calendario: 'calendario', circulares: 'circulares', records: 'records', resultados: 'resultados', liga: 'records', lehiaketak: 'lehiaketak' };   // v27.6/27.7: icono de Competiciones
 function sectionIcon(id) {
   const key = Object.keys(SECTION_OF).find((k) => id.endsWith(k));
   return SECTION_ICONS[key ? SECTION_OF[key] : 'generic'];
@@ -1204,7 +1204,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 //  Si la persona está escribiendo (formulario a medias o una ventana abierta),
 //  no recarga: muestra «Hay una versión nueva · Actualizar» para no perder lo escrito.
 // ---------------------------------------------------------------------
-const APP_VERSION = '27.5';
+const APP_VERSION = '27.7';
 let escribiendo = false;
 document.addEventListener('input', (e) => { if (e.target?.closest?.('form, textarea, [contenteditable]') && !e.target.matches?.('[type=search], [data-fq]')) escribiendo = true; }, true);
 window.addEventListener('hashchange', () => { escribiendo = false; });

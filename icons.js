@@ -112,6 +112,16 @@ export const SECTION_ICONS = {
     <path d="M10 16 q11 -6 22 0 v38 q-11 -6 -22 0 z" fill="#fff" stroke="${C.azul}" stroke-width="3" stroke-linejoin="round"/>
     <path d="M54 16 q-11 -6 -22 0 v38 q11 -6 22 0 z" fill="${C.agua}" stroke="${C.azul}" stroke-width="3" stroke-linejoin="round"/>
     <g class="a-whistle"><circle cx="46" cy="44" r="8" fill="${C.turq}" stroke="${C.marino}" stroke-width="2.5"/><rect x="46" y="36" width="12" height="6" rx="2" fill="${C.marino}"/></g>`, 'norm'),
+  // v27.7: Lehiaketak / Competiciones = podio sobre una piscina
+  lehiaketak: tile(`
+    <rect x="4" y="40" width="56" height="20" rx="4" fill="${C.agua}" stroke="${C.azul}" stroke-width="3"/>
+    <g stroke="#fff" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round"><line x1="8" y1="47" x2="56" y2="47"/><line x1="8" y1="53" x2="56" y2="53"/></g>
+    <path d="M8 57 q3 -2 6 0 t6 0" fill="none" stroke="${C.turq}" stroke-width="2" stroke-linecap="round"/>
+    <rect x="23" y="14" width="18" height="26" rx="2" fill="${C.turq}" stroke="${C.azul}" stroke-width="3"/>
+    <rect x="7" y="22" width="16" height="18" rx="2" fill="#fff" stroke="${C.azul}" stroke-width="3"/>
+    <rect x="41" y="28" width="16" height="12" rx="2" fill="#fff" stroke="${C.azul}" stroke-width="3"/>
+    <g font-family="Poppins, Arial, sans-serif" font-weight="700" text-anchor="middle"><text x="32" y="32" font-size="13" fill="#fff">1</text><text x="15" y="36" font-size="10" fill="${C.marino}">2</text><text x="49" y="38" font-size="9" fill="${C.marino}">3</text></g>
+    <path class="a-shine" d="M32 4 l1.8 3.6 4 .6 -2.9 2.8 .7 4 -3.6 -1.9 -3.6 1.9 .7 -4 -2.9 -2.8 4 -.6 z" fill="#f5b800"/>`, 'lk'),
   generic: tile(`
     <rect x="10" y="10" width="44" height="44" rx="10" fill="#fff" stroke="${C.azul}" stroke-width="3"/>
     <path d="M22 32 h20 M32 22 v20" stroke="${C.turq}" stroke-width="4" stroke-linecap="round"/>`, 'gen'),
