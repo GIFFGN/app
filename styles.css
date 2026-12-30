@@ -1345,7 +1345,7 @@ h2.lk-grp { font-size: .78rem; margin: 1rem 0 .4rem; }
 .lk-chart { background: #fff; border-radius: 16px; padding: 10px; box-shadow: var(--sombra); margin-bottom: .7rem; } .lk-chart svg { width: 100%; height: auto; display: block; }
 .lk-goal { display: flex; gap: 6px; margin-top: 6px; } .lk-goal .search { margin: 0; flex: 1; }
 .lk-ap { font-weight: 800; color: var(--azul); }
-.btn.danger { color: #c0392b; }
+.btn.secondary.danger { color: #c0392b; }   /* v27.1: antes «.btn.danger» dejaba sin texto los botones rojos (texto rojo sobre rojo) */
 /* v27 · Subir resultados */
 .lk-up-card { border: 2px solid #3cbcb4; }
 .lk-steps ol { margin: 6px 0 0 18px; padding: 0; } .lk-steps li { margin: 3px 0; }

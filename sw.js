@@ -1,9 +1,11 @@
 // Permite instalar la app, abrirla aunque falle la conexión y recibir notificaciones.
 // Siempre intenta descargar la versión más nueva primero (red primero).
-const CACHE = 'gif-app-v27';
+const CACHE = 'gif-app-v27.1';
 // v23.1: imágenes fijas que se guardan al instalar (así no faltan aunque falle la red)
 const ROLES = ['admin', 'club', 'ctgn', 'directivo', 'externo', 'juez', 'personal', 'presidente', 'tecnico'];
-const PRE = ROLES.flatMap((r) => ['eu', 'es'].map((l) => `./rol-${r}-${l}.png`));
+const PRE = ROLES.flatMap((r) => ['eu', 'es'].map((l) => `./rol-${r}-${l}.png`))
+  // v27.1: también las imágenes de las disciplinas del inicio
+  .concat(['natacion', 'waterpolo', 'artistica', 'salvamento', 'federacion', 'podcast'].map((d) => `./disc-${d}.webp`));
 self.addEventListener('install', (e) => e.waitUntil(
   caches.open(CACHE).then((c) => Promise.all(PRE.map((u) => c.add(u).catch(() => null)))).then(() => self.skipWaiting())
 ));

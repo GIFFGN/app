@@ -369,6 +369,24 @@ const tile = (d) => `<a class="disc wtile" href="${href(d.id, S.lang)}" data-dis
   <span>${esc(d.label ? d.label[S.lang] : BY_ID[d.id].t[S.lang])}</span></a>`;
 const discGrid = (withExtra, roleTiles = []) => `<nav class="disc-grid${withExtra ? ' six' : ''}" aria-label="${esc(BY_ID.disciplinas.t[S.lang])}">${roleTiles.map(roleTileHtml).join('')}${DISCIPLINES.map(tile).join('')}${withExtra ? EXTRA_TILES.map(tile).join('') : ''}</nav>`;
 
+// v27.1: las imágenes de las disciplinas a veces salían con la X de imagen rota (fallo puntual de red).
+// Igual que las tarjetas de rol: no se muestran hasta cargar, hasta 4 intentos y, al volver la red, otra vez.
+function fillDiscTiles(container) {
+  const imgs = [...container.querySelectorAll('[data-disc] .wpic img')];
+  return Promise.all(imgs.map((img) => new Promise((res) => {
+    const base = img.getAttribute('src').split('&r=')[0]; let tries = 0;
+    const ok = () => img.complete && img.naturalWidth > 0;
+    if (ok()) return res();
+    img.style.visibility = 'hidden';
+    img.onload = () => { if (!img.naturalWidth) return img.onerror(); img.style.visibility = ''; res(); };
+    img.onerror = () => {
+      const sep = base.includes('?') ? '&' : '?';
+      if (++tries < 4) setTimeout(() => { img.src = base + sep + 'r=' + tries; }, [0, 500, 1500, 4000][tries]);
+      else { res(); addEventListener('online', () => { tries = 2; img.src = base + sep + 'r=on' + Date.now(); }, { once: true }); }
+    };
+    if (img.complete) img.onerror();   // ya había fallado antes de poner los manejadores
+  })));
+}
 function bindDisc(container, intro) {
   const items = [...container.querySelectorAll('[data-disc]')];
   items.forEach((el) => {
@@ -413,7 +431,7 @@ function viewHome(view, alive) {
       <div id="home-comms"><p class="muted">${t('loading')}</p></div>
       <a class="more" href="${href('avisos', S.lang)}">${t('allComms')} ›</a>
     </section>`;
-  fillRoleTiles(view).then(() => { if (alive()) bindDisc(view, !S.introPlayed); S.introPlayed = true; });
+  Promise.all([fillRoleTiles(view), fillDiscTiles(view)]).then(() => { if (alive()) bindDisc(view, !S.introPlayed); S.introPlayed = true; });   // v27.1
   withComms(alive, (list) => { document.getElementById('home-comms').innerHTML = commCards(list.slice(0, 3)); });
   tarjetaValorar(document.getElementById('val-card'));   // v24: «Valora la sede» tras cada competición
   if (isAdmin() || isSub()) api.countPending().then((n) => {
@@ -474,7 +492,7 @@ function viewGroup(view, route) {
     const rest = kids.filter((c) => !DISCIPLINES.some((d) => d.id === c.id));
     view.innerHTML = header(route) + discGrid(false) + `<div class="list" style="margin-top:1rem">${rest.map((c) =>
       `<a class="card row" href="${href(c.id, S.lang)}"><span>${esc(c.t[S.lang])}</span><span>›</span></a>`).join('')}</div>`;
-    bindDisc(view, false);
+    fillDiscTiles(view).then(() => { if (view.isConnected) bindDisc(view, false); });   // v27.1
     return;
   }
   // Dentro de cada disciplina: "ventanas" con iconos
@@ -1186,7 +1204,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 //  Si la persona está escribiendo (formulario a medias o una ventana abierta),
 //  no recarga: muestra «Hay una versión nueva · Actualizar» para no perder lo escrito.
 // ---------------------------------------------------------------------
-const APP_VERSION = '27';
+const APP_VERSION = '27.1';
 let escribiendo = false;
 document.addEventListener('input', (e) => { if (e.target?.closest?.('form, textarea, [contenteditable]') && !e.target.matches?.('[type=search], [data-fq]')) escribiendo = true; }, true);
 window.addEventListener('hashchange', () => { escribiendo = false; });
