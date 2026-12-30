@@ -638,7 +638,8 @@ async function vIgo(view, alive) {
         } else cp = await comp(id, true);
         const msg = await guardarLenex(cp, lx); st().comps = null; delete st().comp[id]; st0.lx = null;
         view.innerHTML = back(H()) + `<div class="card lk-ok"><span class="big">✅</span><b>${esc(msg)}</b><p class="fine">${tx('Jada ikusgai daude aplikazioan. Igerilariei jarraitzen dietenek beren marketan ikusiko dituzte.', 'Ya se ven en la app. Quien sigue a esos nadadores los verá en sus marcas.')}</p>
-          <a class="btn" href="${H(id)}">👁 ${tx('Txapelketa ikusi', 'Ver la competición')}</a> <a class="btn secondary" href="${H('igo')}">⬆️ ${tx('Beste bat igo', 'Subir otro')}</a></div>`;
+          <a class="btn" href="${H(id)}">👁 ${tx('Txapelketa ikusi', 'Ver la competición')}</a> <button type="button" class="btn secondary" data-otro2>⬆️ ${tx('Beste bat igo', 'Subir otro')}</button></div>`;
+        view.querySelector('[data-otro2]').onclick = () => paso1();   // v27.3: el enlace iba a la misma dirección y no hacía nada
       } catch (err) { toastErr(err); b.disabled = false; b.textContent = '⬆️ ' + tx('Igo', 'Subir'); }
     };
   };
