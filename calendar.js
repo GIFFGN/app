@@ -162,7 +162,8 @@ export async function viewCalendar(view, alive, ctx) {
     if ((c.sedes || []).length <= 1 && cands.length === 1) return cands[0];
     return null;
   };
-  const lkBtn = (c, s) => { const x = ctx.lkHref && lkDe(c, s); return x ? `<a class="btn small lk-cal-btn" href="${esc(ctx.lkHref(x.id))}">🏆 ${lang === 'es' ? 'Competición y resultados en la app' : 'Lehiaketa eta emaitzak aplikazioan'}</a>` : ''; };
+  const lkBtn = (c, s) => { const x = ctx.lkHref && lkDe(c, s); const es = lang === 'es';
+    return x ? `<a class="lk-cal" href="${esc(ctx.lkHref(x.id))}"><span class="lk-cal-ic" aria-hidden="true">🏆</span><span class="lk-cal-t"><b>${es ? 'Competición y resultados en la app' : 'Lehiaketa eta emaitzak aplikazioan'}</b><small>${es ? 'Pruebas, series, resultados, nadadores y récords' : 'Probak, serieak, emaitzak, igerilariak eta errekorrak'}</small></span><span class="lk-cal-go" aria-hidden="true">›</span></a>` : ''; };
 
   function detail(c) {
     const hasSedeLinks = (c.sedes || []).some((s) => s.series?.length || s.resultados?.length);

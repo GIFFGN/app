@@ -1360,4 +1360,12 @@ h2.lk-grp { font-size: .78rem; margin: 1rem 0 .4rem; }
 .lk-prog { height: 8px; border-radius: 5px; background: #eef2f6; overflow: hidden; margin: 6px 0 4px; } .lk-prog i { display: block; height: 100%; background: linear-gradient(90deg, #0a7fc1, #3cbcb4); }
 
 /* v27.10: enlace de la sede del calendario a Competiciones */
-.lk-cal-btn { display: block; width: 100%; margin-top: .5rem; text-align: center; background: var(--turquesa); color: #fff; }
+.lk-cal { display: flex; align-items: center; gap: .75rem; margin: .9rem 0 .2rem; padding: .75rem .9rem; border-radius: 12px; text-decoration: none;
+  background: linear-gradient(135deg, #e8f7f6 0%, #e3f1fa 100%); border: 1.5px solid var(--turquesa); color: var(--marino, #0b2f5b); }
+.lk-cal:hover, .lk-cal:focus-visible { background: linear-gradient(135deg, #d6f1ef 0%, #d4e9f7 100%); }
+.lk-cal-ic { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 1.25rem; background: #fff; box-shadow: 0 1px 3px rgba(11,47,91,.15); }
+.lk-cal-t { flex: 1; min-width: 0; display: grid; gap: .1rem; }
+.lk-cal-t b { font-size: .98rem; line-height: 1.25; }
+.lk-cal-t small { font-size: .8rem; color: var(--muted, #5f6b7a); }
+.lk-cal-go { flex: none; font-size: 1.5rem; color: var(--turquesa); font-weight: 700; }
+.sede-links { margin-top: .8rem; }
