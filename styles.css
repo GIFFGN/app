@@ -1358,3 +1358,6 @@ h2.lk-grp { font-size: .78rem; margin: 1rem 0 .4rem; }
 .dia-tipo.sug { outline: 3px solid #d4a017; outline-offset: 2px; }
 .lk-row2 { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid #eef2f6; font-size: .88rem; text-decoration: none; color: inherit; }
 .lk-prog { height: 8px; border-radius: 5px; background: #eef2f6; overflow: hidden; margin: 6px 0 4px; } .lk-prog i { display: block; height: 100%; background: linear-gradient(90deg, #0a7fc1, #3cbcb4); }
+
+/* v27.10: enlace de la sede del calendario a Competiciones */
+.lk-cal-btn { display: block; width: 100%; margin-top: .5rem; text-align: center; background: var(--turquesa); color: #fff; }

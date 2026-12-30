@@ -91,6 +91,8 @@ export async function viewCalendar(view, alive, ctx) {
   try { cache.index = cache.index || await api.getCalendarIndex(); } catch (e) { console.error(e); }
   // v25: catálogo de instalaciones (datos de cada piscina e instalaciones nuevas añadidas en las solicitudes de sede)
   if (!cache.inst) { try { cache.inst = (await api.colList?.('instalaciones')) || []; } catch { cache.inst = []; } }
+  // v27.10: competiciones de la app (sección Competiciones) para enlazarlas desde cada sede
+  if (!cache.lk) { try { cache.lk = ((await api.colList?.('lehiaketak', [], null, 300)) || []).filter((x) => x.pub !== false && x.fecha); } catch { cache.lk = []; } }
   if (!alive()) return;
   const idx = cache.index;
   if (!idx || !idx.temporadas?.length) { view.innerHTML = header() + `<div class="card notice">📅 ${T.noData}</div>`; return; }
@@ -149,6 +151,19 @@ export async function viewCalendar(view, alive, ctx) {
   };
   const cronoChip = (c) => (c.crono ? `<span class="crono crono-${esc(c.crono)}" title="${T.crono}">⏱ ${cronoTxt(c.crono)}</span>` : '');
 
+  // v27.10: la competición de la app que corresponde a una sede (misma fecha; si hay varias sedes, también la misma localidad)
+  const nrm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const lkDe = (c, s) => {
+    const a = c.inicio; const b = c.fin || c.inicio;
+    const cands = (cache.lk || []).filter((x) => x.fecha <= b && (x.fechaFin || x.fecha) >= a);
+    if (!cands.length) return null;
+    const lu = nrm(tc(s.lugar)); const porLugar = lu ? cands.filter((x) => { const xl = nrm(x.lugar); return xl && (xl.includes(lu) || lu.includes(xl)); }) : [];
+    if (porLugar.length === 1) return porLugar[0];
+    if ((c.sedes || []).length <= 1 && cands.length === 1) return cands[0];
+    return null;
+  };
+  const lkBtn = (c, s) => { const x = ctx.lkHref && lkDe(c, s); return x ? `<a class="btn small lk-cal-btn" href="${esc(ctx.lkHref(x.id))}">🏆 ${lang === 'es' ? 'Competición y resultados en la app' : 'Lehiaketa eta emaitzak aplikazioan'}</a>` : ''; };
+
   function detail(c) {
     const hasSedeLinks = (c.sedes || []).some((s) => s.series?.length || s.resultados?.length);
     return `<div class="comp-detail">
@@ -162,6 +177,7 @@ export async function viewCalendar(view, alive, ctx) {
           ${o ? `<div class="sede-row">${o.img ? `<img class="sede-logo" src="${esc(o.img)}" alt="" loading="lazy">` : '<span class="sede-ico">🏊</span>'}<span><small>${T.org}</small>${esc(o.n)}</span></div>` : ''}
           ${s.piscina || c.crono ? `<div class="sede-row"><span class="sede-ico">🏊</span><span><small>${T.pool}</small>${s.piscina ? esc(s.piscina.replace(/^P/, '')) + ' m' : '—'}${c.crono ? ' · ' + T.crono.toLowerCase() + ' ' + cronoTxt(c.crono).toLowerCase() : ''}</span></div>` : ''}
           ${s.kiroldegia ? `<div class="sede-acts"><a class="btn small" href="${esc(mapsUrl(s))}" target="_blank" rel="noopener">🧭 ${T.howTo}</a><button class="btn small primary" data-ics="${esc(c.temporada + '|' + c.id + '|' + si)}">📅 ${T.addCal}</button></div>` : ''}
+          ${lkBtn(c, s)}
           ${hasSedeLinks ? `<div class="sede-links">
             ${s.series?.length ? `<div><small>${T.series}</small>${links(s.series)}</div>` : ''}
             ${s.resultados?.length ? `<div><small>${T.results}</small>${links(s.resultados)}</div>` : ''}

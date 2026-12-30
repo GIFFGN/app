@@ -352,7 +352,7 @@ async function withComms(alive, fn) {
   if (alive()) fn(S.comms);
 }
 
-const calCtx = () => ({ lang: S.lang, t, esc, api, header: () => header(BY_ID['nat-calendario']), state: (S.cal ||= {}), toast });
+const calCtx = () => ({ lang: S.lang, t, esc, api, header: () => header(BY_ID['nat-calendario']), state: (S.cal ||= {}), toast, lkHref: (id) => href('nat-lehiaketak', S.lang, id) });   // v27.10: enlace a Competiciones
 
 // Iconos de la pantalla de inicio (v8): 4 disciplinas + Federación + Podcast, con agua en movimiento
 const DISCIPLINES = [
@@ -1204,7 +1204,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 //  Si la persona está escribiendo (formulario a medias o una ventana abierta),
 //  no recarga: muestra «Hay una versión nueva · Actualizar» para no perder lo escrito.
 // ---------------------------------------------------------------------
-const APP_VERSION = '27.9';
+const APP_VERSION = '27.10';
 let escribiendo = false;
 document.addEventListener('input', (e) => { if (e.target?.closest?.('form, textarea, [contenteditable]') && !e.target.matches?.('[type=search], [data-fq]')) escribiendo = true; }, true);
 window.addEventListener('hashchange', () => { escribiendo = false; });
