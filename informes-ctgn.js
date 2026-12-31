@@ -213,7 +213,7 @@ export function informeVisual(o) {
     h += card(tx('Karga-indizea (ACWR)', 'Índice de carga (ACWR)'), tx('Aste honetako karga, azken 4 asteetako batez bestekoarekin alderatuta. Banda berdea (0,8–1,3) eremu segurua da.', 'Carga de esta semana comparada con su media de las 4 últimas. La franja verde (0,8–1,3) es la zona segura.'),
       hbars({ rows: ath.map((a) => { const w = acwr(a.id, hasta); return { l: a.nombre, v: w || 0, txt: w == null ? tx('daturik gabe', 'sin datos') : null, c: w > 1.3 ? '#d64541' : w < 0.8 ? '#9aa5b1' : '#257de0', ic: w > 1.3 ? ' ⚠️' : '', tip: `${esc(a.nombre)}: ${r1(w)}` }; }), max: 2, zone: [0.8, 1.3, tx('eremu segurua 0,8–1,3', 'zona segura 0,8–1,3')], ref: 1 }),
       tx('1,3tik gora gainkarga arriskua handitzen da, batez ere nekea ere okertzen bada.', 'Por encima de 1,3 el riesgo de sobrecarga sube, sobre todo si el cansancio también empeora.'));
-    const vol = {}; for (const e of entrenos) if (e.tipo === 'seco' && e.dia >= desde && e.dia <= fin) for (const x of e.ejercicios || []) vol[x.e] = (vol[x.e] || 0) + (x.s || 0) * (x.r || 0);
+    const vol = {}; for (const e of entrenos) if (e.tipo === 'seco' && e.dia >= desde && e.dia <= fin) for (const x of e.ejercicios || []) vol[x.e] = (vol[x.e] || 0) + (Array.isArray(x.sr) && x.sr.length ? x.sr.reduce((s2, z) => s2 + (+z.r || 0), 0) : (x.s || 0) * (x.r || 0));   // v27.13: series con distintas repeticiones
     const vr = Object.entries(vol).map(([l, v]) => ({ l, v })).sort((p, q) => q.v - p.v);
     h += card(tx('Lehorreko bolumena ariketaka', 'Volumen en seco por ejercicio'), tx('Aste honetan argitaratutako lehorreko entrenamenduetako serieak × errepikapenak.', 'Series × repeticiones publicadas esta semana en los entrenamientos de seco.'),
       vr.length ? hbars({ rows: vr, max: Math.max(...vr.map((x) => x.v)) * 1.1, fmt: (v) => Math.round(v), unit: tx(' errep.', ' reps') }) : `<p class="ir-q">${tx('Ez dago lehorreko entrenamendurik aste honetan.', 'No hay entrenamientos de seco esta semana.')}</p>`, null);
@@ -223,7 +223,7 @@ export function informeVisual(o) {
       tx('<b>Mapa</b>: eguneko (nekea + aldartea)/2 ken bere 28 eguneko oinarria.', '<b>Mapa</b>: (cansancio + ánimo)/2 del día menos su base de 28 días.'),
       tx('<b>Taldearen banda</b>: egun horretako batez bestekoa ± kirolarien arteko desbideratze tipikoa.', '<b>Franja del grupo</b>: media ± desviación típica de ese día entre deportistas.'),
       tx('<b>ACWR</b> = 7 eguneko karga ÷ (28 eguneko karga ÷ 4).', '<b>ACWR</b> = carga 7 días ÷ (carga 28 días ÷ 4).'),
-      tx('<b>Bolumena</b> = argitaratutako ariketen serieak × errepikapenak.', '<b>Volumen</b> = Σ series × repeticiones de los ejercicios publicados.')]);
+      tx('<b>Bolumena</b> = argitaratutako ariketen serie guztien errepikapenen batura.', '<b>Volumen</b> = Σ repeticiones de todas las series de los ejercicios publicados.')]);
   }
 
   // ============================ MENSUAL ============================

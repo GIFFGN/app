@@ -35,6 +35,23 @@ export const parseT = (s) => { const m = String(s || '').trim().match(/^(?:(\d+)
 export const slug = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 export const nkey = (ap, nom, yob) => `${slug(ap)}_${slug(nom)}_${yob || 0}`;
 const evCode = (p) => `${p.rc > 1 ? p.rc + 'X' : ''}${p.d}${p.s}`;
+// v27.13 (ítem 112): tiempo de inscripción frente a tiempo final. Solo se compara si la inscripción es de la misma piscina (25/50 m).
+const cursoDe = (cp) => (+cp.piscina === 50 ? 'LCM' : 'SCM');
+function seedDe(cp, d, k) {
+  const r = (d.res || []).find((x) => x.k === k); const e = (d.ent || []).find((x) => x.k === k);
+  const t = r?.e || e?.t || null; const c = r?.ec || e?.c || '';
+  return t ? { t, c, ok: !c || c === cursoDe(cp) } : null;
+}
+const pctD = (t, s) => (t - s) / s * 100;
+const n1 = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',');
+function chipIns(r, s) {
+  if (!s || !r.t) return '';
+  if (!s.ok) return `<small class="lk-ch na">${tx(`Izen-em. ${s.c === 'LCM' ? 50 : 25} m-n`, `Inscr. en ${s.c === 'LCM' ? 50 : 25} m`)}</small>`;
+  const d = r.t - s.t; if (Math.abs(d) < 0.005) return `<small class="lk-ch na">= ${tx('izen-ematea', 'inscripción')}</small>`;
+  return `<small class="lk-ch ${d < 0 ? 'dn' : 'up'}">${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)} s ${d < 0 ? '▲' : '▼'}</small>`;
+}
+/** puesto que tendría con su tiempo de inscripción, entre quienes tienen resultado */
+function puestoIns(d, k) { const l = (d.res || []).filter((x) => !x.st && x.t && (x.e || (d.ent || []).find((y) => y.k === x.k)?.t)).map((x) => ({ k: x.k, s: x.e || (d.ent || []).find((y) => y.k === x.k).t })).sort((a, b) => a.s - b.s); const i = l.findIndex((x) => x.k === k); return i < 0 ? null : i + 1; }
 const pName = (p) => `${p.n}. ${lab(SX[p.sx] || ['', ''])}, ${p.rc > 1 ? p.rc + '×' : ''}${p.d} m ${lab(ST[p.s] || [p.s, p.s])}${p.fin ? ' · ' + tx('Finala', 'Final') : ''}`;
 const pShort = (p) => `${p.rc > 1 ? p.rc + '×' : ''}${p.d} m ${lab(ST[p.s] || [p.s, p.s])}`;
 const cName = (c) => (L() === 'es' ? c.nombre_es || c.nombre_eu : c.nombre_eu || c.nombre_es) || '—';
@@ -115,6 +132,7 @@ export async function viewLehiaketak(view, alive, extra) {
       case 'k': return p[2] ? await vClub(view, alive, cp, I, p[2]) : vClubes(view, cp, I);
       case 'domina': return await vMedallero(view, alive, cp, I);
       case 'rec': return await vRecords(view, alive, cp, I);
+      case 'hob': return await vMejoras(view, alive, cp, I, p[2] || 'top');   // v27.13
       default: view.innerHTML = back(H(id)) + notice('?');
     }
   } catch (e) { console.error(e); toastErr(e); view.innerHTML = notice(esc(e.message || String(e)) + (dir() ? `<pre class="fine" style="white-space:pre-wrap;font-size:11px">${esc(location.hash)}\n${esc(String(e.stack || '').split('\n').slice(0, 6).join('\n').replace(/https?:\/\/[^/]+\//g, ''))}</pre>` : '')); }   // v27.8: detalle técnico para localizar errores (solo gestión)
@@ -152,6 +170,7 @@ function vComp(view, alive, cp, I) {
     <div class="lk-kpis"><a href="${H(cp.id + '/pruebak')}"><b>${P.length}</b><small>${tx('Probak', 'Pruebas')}</small></a><a href="${H(cp.id + '/n')}"><b>${Object.keys(I.nad || {}).filter((k) => !k.startsWith('r_')).length}</b><small>${tx('Igerilariak', 'Nadadores')}</small></a><a href="${H(cp.id + '/k')}"><b>${Object.keys(I.clubs || {}).length}</b><small>${tx('Klubak', 'Clubes')}</small></a></div>
     <a class="card mi-row" href="${H(cp.id + '/pruebak')}"><span class="mi-ic">🏊</span><span class="mi-t"><strong>${tx('Probak eta ordutegia', 'Pruebas y horario')}</strong><small>${tx('Estiloka edo saioka', 'Por estilo o por sesión')}</small></span><span class="mi-go">›</span></a>
     <a class="card mi-row" href="${H(cp.id + '/domina')}"><span class="mi-ic">🏅</span><span class="mi-t"><strong>${tx('Klubetako domina-taula', 'Medallero por clubes')}</strong><small>${tx('Emaitzekin kalkulatzen da', 'Se calcula con los resultados')}</small></span><span class="mi-go">›</span></a>
+    <a class="card mi-row" href="${H(cp.id + '/hob')}"><span class="mi-ic">📈</span><span class="mi-t"><strong>${tx('Izen-ematearekiko hobekuntzak', 'Mejoras sobre la inscripción')}</strong><small>${tx('Hobekuntza onenak, klubka, probaka eta irabazitako postuak', 'Top mejoras, por club, por prueba y puestos ganados')}</small></span><span class="mi-go">›</span></a>
     <a class="card mi-row" href="${H(cp.id + '/rec')}"><span class="mi-ic">⭐</span><span class="mi-t"><strong>${tx('Gipuzkoako errekorrak eta marka onenak', 'Récords y mejores marcas de Gipuzkoa')}</strong><small>${tx('Txapelketa honetan', 'En esta competición')}</small></span><span class="mi-go">›</span></a>
     ${pdf ? `<a class="card mi-row" href="${pdf}" target="_blank" rel="noopener"><span class="mi-ic">📄</span><span class="mi-t"><strong>${tx('PDF ofizialak', 'PDF oficiales')}</strong><small>${tx('Izen-emateak, irteerak, emaitzak (Meet Manager)', 'Inscripciones, salidas, resultados (Meet Manager)')}</small></span><span class="mi-go">↗</span></a>` : ''}
     ${dir() ? `<p><a class="btn secondary small" href="${H('kudeatu/' + cp.id)}">⚙️ ${tx('Kudeatu', 'Gestionar')}</a></p>` : ''}
@@ -180,9 +199,10 @@ async function vPrueba(view, alive, cp, I, pid, tabQ) {
   const notas = await misNotas(); if (!alive()) return;
   const res = ordenRes(d.res); const tab = tabQ || (res.length ? 'res' : 'ser');
   const fav = (k) => (seg.sw.includes(k) ? ' <span class="lk-fav">♥</span>' : '');
-  const seedOf = (k) => (d.ent || []).find((x) => x.k === k)?.t;
+  const seedOf = (k) => seedDe(cp, d, k)?.t;
+  const entL = (d.ent || []).length ? d.ent : (d.res || []).filter((x) => x.e).map((x) => ({ k: x.k, t: x.e }));   // v27.13: con un LENEX de resultados, las inscripciones salen de cada resultado
   let body = '';
-  if (tab === 'ins') body = (d.ent || []).slice().sort((a, b) => (a.t || 9e9) - (b.t || 9e9)).map((x, i) => `<a class="lk-res" href="${H(cp.id + '/n/' + x.k)}"><span class="pl">${i + 1}</span><span class="tx"><b>${esc(nomDe(I, x.k))}${fav(x.k)}</b><small>${esc(clubDe(I, x.k).name)}${yobDe(I, x.k) ? ' · ' + yobDe(I, x.k) : ''}</small></span><span class="lkt">${fmt(x.t)}<small>${tx('egiaztatua', 'acreditada')}</small></span></a>`).join('') || notice(tx('Izen-ematerik ez.', 'Sin inscripciones.'));
+  if (tab === 'ins') body = entL.slice().sort((a, b) => (a.t || 9e9) - (b.t || 9e9)).map((x, i) => `<a class="lk-res" href="${H(cp.id + '/n/' + x.k)}"><span class="pl">${i + 1}</span><span class="tx"><b>${esc(nomDe(I, x.k))}${fav(x.k)}</b><small>${esc(clubDe(I, x.k).name)}${yobDe(I, x.k) ? ' · ' + yobDe(I, x.k) : ''}</small></span><span class="lkt">${fmt(x.t)}<small>${tx('egiaztatua', 'acreditada')}</small></span></a>`).join('') || notice(tx('Izen-ematerik ez.', 'Sin inscripciones.'));
   if (tab === 'ser') body = heatsDe(d).map((h, hi) => `<h2 class="lk-grp">${tx('Seriea', 'Serie')} ${hi + 1}/${heatsDe(d).length}${cp.ahora && String(cp.ahora.pid) === String(pid) && cp.ahora.h === hi + 1 ? ' · 🔴 ' + tx('orain', 'ahora') : ''}</h2>` + [...h].sort((a, b) => a.l - b.l).map((x) => { const r = (d.res || []).find((y) => y.k === x.k); return `<div class="lk-lane"><span class="ln">${x.l}</span><span class="tx"><b>${esc(nomDe(I, x.k))}${fav(x.k)}</b><small>${esc(clubDe(I, x.k).name)}</small></span><span class="lkt">${r?.t ? fmt(r.t) : r?.st ? esc(r.st) : fmt(seedOf(x.k))}</span></div>`; }).join('')).join('') || notice(tx('Serierik ez oraindik.', 'Todavía no hay series.'));
   if (tab === 'res') {
     if (!res.length) body = notice(tx('Oraindik ez dago emaitzarik.', 'Todavía no hay resultados.'));
@@ -190,15 +210,14 @@ async function vPrueba(view, alive, cp, I, pid, tabQ) {
       const grupos = [['Open', res]];
       (d.ag || []).forEach((g) => { const yr = Number(String(cp.fecha).slice(0, 4)); const l = res.filter((r) => { const y = Number(yobDe(I, r.k)); if (!y) return false; const a = yr - y; return (g.min < 0 || a >= g.min) && (g.max < 0 || a <= g.max); }); if (l.length && l.length !== res.length) grupos.push([g.n || `${g.min}-${g.max}`, l]); });
       body = (d.est === 'ofi' ? `<div class="lk-off">✓ ${tx('Emaitza ofizialak', 'Resultados oficiales')}</div>` : `<div class="lk-off prov">${tx('Behin-behinekoak', 'Provisionales')}</div>`)
-        + grupos.map(([g, l]) => `<h2 class="lk-grp">${esc(g)}</h2>` + l.map((r, i) => resRow(cp, p, I, R, r, r.st ? '—' : i + 1, seedOf(r.k), fav(r.k), notas)).join('')).join('');
+        + grupos.map(([g, l]) => `<h2 class="lk-grp">${esc(g)}</h2>` + l.map((r, i) => resRow(cp, p, I, R, r, r.st ? '—' : i + 1, seedDe(cp, d, r.k), fav(r.k), notas)).join('')).join('');
     }
   }
   view.innerHTML = back(H(cp.id + '/pruebak')) + `<div class="lk-evh"><b>${esc(pName(p))}</b><small>${p.hora || ''}</small></div>
     <div class="seg">${[['ins', tx('Izen-emateak', 'Inscripciones')], ['ser', tx('Serieak', 'Series')], ['res', tx('Emaitzak', 'Resultados')]].map(([k, l]) => `<a class="${tab === k ? 'on' : ''}" href="${H(cp.id + '/p/' + pid + '/' + k)}">${l}</a>`).join('')}</div>` + body;
 }
-function resRow(cp, p, I, R, r, pos, seed, favH, notas) {
-  const d = r.t && seed ? r.t - seed : null; const rc = recordDe(R, cp, p, I, r.k, r.t); const n = notas?.[notaId(cp.id, p.id, r.k)];
-  return `<a class="lk-res" href="${H(cp.id + '/r/' + p.id + '/' + r.k)}"><span class="pl ${pos <= 3 ? 'm' + pos : ''}">${pos}</span><span class="tx"><b>${esc(nomDe(I, r.k))}${favH}${rc ? `<span class="lk-b ${rc.k}">${rc.k === 'rec' ? tx('GIP ERREKORRA', 'RÉCORD GIP') : tx('GIP MARKA ONENA', 'MEJOR MARCA GIP')}</span>` : ''}${d != null && d < 0 ? `<span class="lk-b pb">${tx('HOBETUA', 'MEJORA')}</span>` : ''}</b><small>${esc(clubDe(I, r.k).code)}${yobDe(I, r.k) ? ' · ' + yobDe(I, r.k) : ''}${r.pts ? ' · ' + r.pts + ' pt' : ''}${r.q ? ` <span class="lk-b q">${esc(r.q)}</span>` : ''}</small>${n ? notaMini(n) : ''}</span><span class="lkt">${r.st ? esc(r.st) : fmt(r.t)}${d != null ? `<small class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : ''}${d.toFixed(2)}</small>` : ''}</span></a>`;
+function resRow(cp, p, I, R, r, pos, sd, favH, notas) { const rc = recordDe(R, cp, p, I, r.k, r.t); const n = notas?.[notaId(cp.id, p.id, r.k)];
+  return `<a class="lk-res" href="${H(cp.id + '/r/' + p.id + '/' + r.k)}"><span class="pl ${pos <= 3 ? 'm' + pos : ''}">${pos}</span><span class="tx"><b>${esc(nomDe(I, r.k))}${favH}${rc ? `<span class="lk-b ${rc.k}">${rc.k === 'rec' ? tx('GIP ERREKORRA', 'RÉCORD GIP') : tx('GIP MARKA ONENA', 'MEJOR MARCA GIP')}</span>` : ''}</b><small>${esc(clubDe(I, r.k).code)}${yobDe(I, r.k) ? ' · ' + yobDe(I, r.k) : ''}${r.pts ? ' · ' + r.pts + ' pt' : ''}${sd ? ` · ${tx('izen-em.', 'inscr.')} ${fmt(sd.t)}` : ''}${r.q ? ` <span class="lk-b q">${esc(r.q)}</span>` : ''}</small>${n ? notaMini(n) : ''}</span><span class="lkt">${r.st ? esc(r.st) : fmt(r.t)}${chipIns(r, sd)}</span></a>`;
 }
 const notaMini = (n) => `<span class="lk-mini">${n.f ? FACES[n.f - 1] : '📝'} ${esc((n.tags || []).join(' · '))}${n.video ? ' · 🎬' : ''}${n.txt ? ' · ' + esc(String(n.txt).slice(0, 40)) : ''}</span>`;
 
@@ -207,8 +226,8 @@ async function vResultado(view, alive, cp, I, pid, k) {
   const p = (cp.pruebas || []).find((x) => String(x.id) === String(pid)); if (!p) { view.innerHTML = notice('?'); return; }
   const [d, R, seg, notas] = await Promise.all([prueba(cp.id, pid), records(), seguir(), misNotas()]); if (!alive()) return;
   const res = ordenRes(d.res); const r = res.find((x) => x.k === k); if (!r) { view.innerHTML = back(H(cp.id + '/p/' + pid)) + notice(tx('Emaitzarik ez.', 'Sin resultado.')); return; }
-  const pos = r.st ? '—' : res.filter((x) => !x.st).indexOf(r) + 1; const seed = (d.ent || []).find((x) => x.k === k)?.t;
-  const ds = r.t && seed ? r.t - seed : null; const d1 = r.t && res[0]?.t ? r.t - res[0].t : null; const rc = recordDe(R, cp, p, I, k, r.t);
+  const pos = r.st ? '—' : res.filter((x) => !x.st).indexOf(r) + 1; const sd = seedDe(cp, d, k); const seed = sd?.t; const pI = puestoIns(d, k);
+  const ds = r.t && seed && sd.ok ? r.t - seed : null; const d1 = r.t && res[0]?.t ? r.t - res[0].t : null; const rc = recordDe(R, cp, p, I, k, r.t);
   const prev = await marcaAnterior(cp, p, k).catch(() => null); if (!alive()) return;
   const sp = r.sp || []; const tot = p.d * (p.rc || 1); const laps = sp.map((v, i) => [Math.round((i + 1) * tot / sp.length), v, i ? v - sp[i - 1] : v]);
   const mx = Math.max(1, ...laps.map((x) => x[2]));
@@ -219,9 +238,11 @@ async function vResultado(view, alive, cp, I, pid, k) {
   view.innerHTML = back(H(cp.id + '/p/' + pid)) + `<div class="lk-sw"><span class="av">${esc(relevo ? '🛡️' : ini(nomDe(I, k)))}</span><span class="tx"><b>${esc(nomDe(I, k))}</b><small>${esc(club.name)}${yobDe(I, k) ? ' · ' + yobDe(I, k) : ''}</small></span>${relevo ? '' : `<button class="lk-follow ${seg.sw.includes(k) ? 'on' : ''}" data-fav>${seg.sw.includes(k) ? '♥ ' + tx('Jarraitzen', 'Siguiendo') : '♡ ' + tx('Jarraitu', 'Seguir')}</button>`}</div>
     <div class="lk-evh"><b>${esc(pName(p))}</b><small>${esc(cName(cp))}</small></div>
     ${rc ? `<div class="lk-recbox">⭐ ${rc.k === 'rec' ? tx('Gipuzkoako errekor berria!', '¡Nuevo récord de Gipuzkoa!') : tx('Gipuzkoako marka onen berria!', '¡Nueva mejor marca de Gipuzkoa!')} ${tx('Aurrekoa', 'Anterior')}: ${fmt(rc.ant)} <small>(${tx('homologatzeko', 'pendiente de homologar')})</small></div>` : ''}
+    ${seed && r.t ? `<div class="lk-ins"><div class="cmp"><div><small>${tx('Izen-ematea', 'Inscripción')}${sd.ok ? '' : ` (${sd.c === 'LCM' ? 50 : 25} m)`}</small><b>${fmt(seed)}</b></div><div><small>${tx('Azken denbora', 'Tiempo final')}</small><b>${fmt(r.t)}</b></div></div>
+      ${ds == null ? `<p class="fine">${tx('Izen-ematea beste igerileku batekoa da: ezin da zuzenean alderatu.', 'La inscripción es de otra piscina: no se puede comparar directamente.')}</p>` : `<div class="big ${ds > 0.004 ? 'up' : ds < -0.004 ? 'dn' : 'eq'}"><b>${Math.abs(ds) < 0.005 ? '= ' + tx('izen-ematea', 'inscripción') : (ds < 0 ? '−' : '+') + Math.abs(ds).toFixed(2) + ' s'}</b><small>${ds < -0.004 ? tx('izen-ematearekiko hobekuntza', 'mejora sobre la inscripción') : ds > 0.004 ? tx('izen-ematea baino okerrago', 'peor que la inscripción') : ''}${Math.abs(ds) >= 0.005 ? ` · ${n1(pctD(r.t, seed))} %` : ''}${pI && pos !== '—' && pI !== pos ? ` · ${tx('postua', 'puesto')} ${pI}.º → ${pos}.º` : ''}</small></div>`}</div>` : ''}
     <div class="lk-det"><div><span>${tx('Postua', 'Puesto')}</span><b>${pos}${pos !== '—' ? '.' : ''}</b></div><div><span><b>${tx('Marka', 'Marca')}</b></span><b class="big">${r.st ? esc(r.st) : fmt(r.t)}</b></div>
       <div><span>${tx('1.arekiko aldea', 'Diferencia con el 1.º')}</span><b>${pos === 1 || d1 == null ? '—' : '+' + d1.toFixed(2)}</b></div>
-      ${seed ? `<div><span>${tx('Marka egiaztatuarekiko', 'Con su marca acreditada')} (${fmt(seed)})</span><b class="${ds > 0 ? 'up' : 'dn'}">${ds == null ? '—' : `${ds > 0 ? '+' : ''}${ds.toFixed(2)} (${ds > 0 ? '+' : ''}${(ds / seed * 100).toFixed(1)}%)`}</b></div>` : ''}
+      ${pI && pos !== '—' ? `<div><span>${tx('Izen-ematearen araberako postua', 'Puesto según inscripción')}</span><b>${pI}.${pI - pos ? ` <span class="${pI > pos ? 'dn' : 'up'}">(${pI > pos ? '+' : '−'}${Math.abs(pI - pos)})</span>` : ''}</b></div>` : ''}
       ${r.pts ? `<div><span>${tx('AQUA puntuak', 'Puntos AQUA')}</span><b>${r.pts}</b></div>` : ''}
       ${r.h ? `<div><span>${tx('Seriea / kalea', 'Serie / calle')}</span><b>${r.h} / ${r.l || '—'}</b></div>` : ''}</div>
     ${laps.length ? `<div class="lk-det pad"><b>${tx('Partzialak', 'Parciales')}</b><div class="lk-splits">${laps.map(([m, acc, lap], i) => { const dp = prevSp ? acc - prevSp[i] : null; return `<span>${m} m</span><span class="bar"><i style="width:${Math.round(100 * lap / mx)}%"></i></span><span>${fmt(acc)} <small>(${fmt(lap)})</small>${dp != null ? ` <small class="${dp > 0 ? 'up' : 'dn'}">${dp > 0 ? '+' : ''}${dp.toFixed(2)}</small>` : ''}</span>`; }).join('')}</div>${prevSp ? `<small class="muted">${tx('Berdez/gorriz: aurreko markarekin alderatuta', 'En verde/rojo: comparado con su marca anterior')} (${esc(prev.compNom)}, ${dmy(prev.fecha)} · ${fmt(prev.t)})</small>` : ''}</div>` : ''}
@@ -288,7 +309,7 @@ async function historial(k) {
     const [cid, pid] = ref.split('|'); const cp = l.find((x) => x.id === cid) || await comp(cid); if (!cp) continue;
     const p = (cp.pruebas || []).find((x) => String(x.id) === pid); if (!p) continue;
     const d = await prueba(cid, pid).catch(() => null); const r = d?.res?.find((x) => x.k === k);
-    if (r?.t) out.push({ comp: cid, compNom: cName(cp), fecha: cp.fecha, pid, pNom: pName(p), ev: evCode(p), evNom: pShort(p), pool: cp.piscina || 25, t: r.t, sp: r.sp || [], seed: (d.ent || []).find((x) => x.k === k)?.t || null, pos: ordenRes(d.res).filter((x) => !x.st).indexOf(r) + 1 });
+    if (r?.t) out.push({ comp: cid, compNom: cName(cp), fecha: cp.fecha, pid, pNom: pName(p), ev: evCode(p), evNom: pShort(p), pool: cp.piscina || 25, t: r.t, sp: r.sp || [], seed: (() => { const z = seedDe(cp, d, k); return z && z.ok ? z.t : null; })(), pos: ordenRes(d.res).filter((x) => !x.st).indexOf(r) + 1 });
   }
   s.hist[k] = out.sort((a, b) => a.fecha.localeCompare(b.fecha)); return s.hist[k];
 }
@@ -401,6 +422,30 @@ async function vMedallero(view, alive, cp, I) {
   view.innerHTML = back(H(cp.id)) + `<h1 class="lk-h1">🏅 ${tx('Domina-taula', 'Medallero')}</h1><p class="muted">${tx('Emaitzak dituzten probekin (Open sailkapena).', 'Con las pruebas que tienen resultados (clasificación Open).')}</p>`
     + (l.length ? l.map(([code, v], i) => `<a class="lk-res" href="${H(cp.id + '/k/' + code)}"><span class="pl ${i < 3 ? 'm' + (i + 1) : ''}">${i + 1}</span><span class="tx"><b>${esc(v[0])}</b></span><span>🥇${v[1]} 🥈${v[2]} 🥉${v[3]}</span></a>`).join('') : notice(tx('Oraindik ez dago emaitzarik.', 'Todavía no hay resultados.')));
 }
+// v27.13 (ítem 112): pestaña «Mejoras» de la competición
+async function vMejoras(view, alive, cp, I, tab) {
+  const { ds, P } = await medallas(cp); if (!alive()) return;
+  const L = []; const G = [];
+  ds.forEach((d, i) => { const p = P[i]; if (!p) return;
+    (d.res || []).forEach((r) => { if (r.st || !r.t || r.k.startsWith('r_')) return; const s = seedDe(cp, d, r.k); if (!s || !s.ok) return; L.push({ k: r.k, p, t: r.t, s: s.t, pc: pctD(r.t, s.t) }); });
+    const fin = ordenRes(d.res).filter((x) => !x.st && x.t && !x.k.startsWith('r_'));
+    fin.forEach((r, j) => { const pi = puestoIns(d, r.k); if (pi && pi - (j + 1) > 0) G.push({ k: r.k, p, de: pi, a: j + 1 }); });
+  });
+  const mej = L.filter((x) => x.pc < 0); const media = L.length ? L.reduce((a, x) => a + x.pc, 0) / L.length : 0;
+  const grupo = (key) => { const m = {}; L.forEach((x) => { const g = key(x); (m[g.id] ||= { n: g.n, l: [] }).l.push(x); }); return Object.entries(m).map(([id, g]) => ({ id, n: g.n, tot: g.l.length, pm: Math.round(100 * g.l.filter((x) => x.pc < 0).length / g.l.length), med: g.l.reduce((a, x) => a + x.pc, 0) / g.l.length })).sort((a, b) => b.pm - a.pm || a.med - b.med); };
+  const tabs = [['top', tx('Hobekuntza onenak', 'Top mejoras')], ['klub', tx('Klubka', 'Por club')], ['proba', tx('Probaka', 'Por prueba')], ['post', tx('Irabazitako postuak', 'Puestos ganados')]];
+  const barL = (g, href) => `<a class="lk-bar" href="${href}"><span class="h"><b>${esc(g.n)}</b><b class="dn">${g.pm} %</b></span><span class="bar"><i style="width:${g.pm}%"></i></span><small>${tx('izen-ematea hobetzen dute', 'mejoran su inscripción')} · ${tx('batez bestekoa', 'media')} ${n1(g.med)} % · ${g.tot} ${tx('marka', 'marcas')}</small></a>`;
+  let body = '';
+  if (!L.length) body = notice(tx('Oraindik ez dago izen-ematearekin alderatzeko emaitzarik.', 'Todavía no hay resultados con tiempo de inscripción para comparar.'));
+  else if (tab === 'top') body = mej.sort((a, b) => a.pc - b.pc).slice(0, 25).map((x, i) => `<a class="lk-res" href="${H(cp.id + '/r/' + x.p.id + '/' + x.k)}"><span class="pl">${i + 1}</span><span class="tx"><b>${esc(nomDe(I, x.k))}</b><small>${esc(clubDe(I, x.k).code)} · ${esc(pShort(x.p))}${x.p.fin ? ' · ' + tx('Finala', 'Final') : ''} · ${fmt(x.s)} → ${fmt(x.t)}</small></span><span class="lkt dn">${n1(x.pc)} %<small>−${(x.s - x.t).toFixed(2)} s</small></span></a>`).join('') + `<p class="note-sm">${tx('%-ean ordenatuta, proba desberdinak alderatzeko (50 batean segundo bat 400 batean baino gehiago da). Beste igerilekuko izen-emateak ez dira kontuan hartzen.', 'Ordenado en %, para comparar pruebas distintas (1 s en un 50 vale más que en un 400). Las inscripciones de otra piscina no cuentan.')}</p>`;
+  else if (tab === 'klub') body = grupo((x) => { const c = clubDe(I, x.k); return { id: c.code, n: c.name }; }).map((g) => barL(g, H(cp.id + '/k/' + g.id))).join('');
+  else if (tab === 'proba') body = grupo((x) => ({ id: x.p.id, n: pName(x.p) })).map((g) => barL(g, H(cp.id + '/p/' + g.id + '/res'))).join('');
+  else body = (G.length ? G.sort((a, b) => (b.de - b.a) - (a.de - a.a) || a.a - b.a).slice(0, 25).map((x) => `<a class="lk-res" href="${H(cp.id + '/r/' + x.p.id + '/' + x.k)}"><span class="pl up-n">▲${x.de - x.a}</span><span class="tx"><b>${esc(nomDe(I, x.k))}</b><small>${esc(clubDe(I, x.k).code)} · ${esc(pShort(x.p))}${x.p.fin ? ' · ' + tx('Finala', 'Final') : ''} · ${tx('izen-ematez', 'por inscripción')} ${x.de}.º → ${tx('azkenean', 'final')} ${x.a}.º</small></span></a>`).join('') : notice(tx('Inork ez du posturik irabazi.', 'Nadie ha ganado puestos.')))
+    + `<p class="note-sm">${tx('Izen-ematearen araberako postua = denek beren izen-emate denbora egingo balute izango luketen postua (proba berean).', 'Puesto según inscripción = el que tendría si todo el mundo nadase su tiempo de inscripción (en la misma prueba).')}</p>`;
+  view.innerHTML = back(H(cp.id)) + `<h1 class="lk-h1">📈 ${tx('Izen-ematearekiko hobekuntzak', 'Mejoras sobre la inscripción')}</h1><p class="muted">${esc(cName(cp))}</p>
+    ${L.length ? `<div class="lk-kpis"><div><b>${Math.round(100 * mej.length / L.length)} %</b><small>${tx('izen-ematea hobetzen dute', 'mejoran su inscripción')}</small></div><div><b class="${media <= 0 ? 'dn' : 'up'}">${n1(media)} %</b><small>${tx('batez besteko aldea', 'diferencia media')}</small></div><div><b>${L.length}</b><small>${tx('marka alderagarriak', 'marcas comparables')}</small></div></div>` : ''}
+    <div class="seg wrap">${tabs.map(([k, l]) => `<a class="${tab === k ? 'on' : ''}" href="${H(cp.id + '/hob/' + k)}">${l}</a>`).join('')}</div>${body}`;
+}
 async function vRecords(view, alive, cp, I) {
   const R = await records(); const P = (cp.pruebas || []).filter((p) => p.est && p.est !== 'pend'); const ds = await Promise.all(P.map((p) => prueba(cp.id, p.id))); if (!alive()) return;
   const l = []; ds.forEach((d, i) => (d.res || []).forEach((r) => { const rc = recordDe(R, cp, P[i], I, r.k, r.t); if (rc) l.push({ p: P[i], r, rc }); }));
@@ -438,15 +483,19 @@ async function vMarkak(view, alive, top, kSel) {
   const gk = `${k}|${evSel}`; const goal = seg.goals?.[gk.replace(/\./g, '_')];
   let chart = '';
   if (pts.length) {
-    const vals = pts.map((x) => x.t).concat(goal ? [goal] : []); const mn = Math.min(...vals) * 0.995; const mx = Math.max(...vals) * 1.005 || mn + 1;
+    const vals = pts.map((x) => x.t).concat(goal ? [goal] : [], pts.filter((x) => x.seed).map((x) => x.seed)); /* v27.13: también las inscripciones */ const mn = Math.min(...vals) * 0.995; const mx = Math.max(...vals) * 1.005 || mn + 1;
     const X = (i) => (pts.length === 1 ? 165 : 30 + i * (270 / (pts.length - 1))); const Y = (v) => 28 + (v - mn) / (mx - mn || 1) * 100;   // v27.12: menos tiempo = más arriba (el objetivo, arriba)
     chart = `<div class="lk-chart"><svg viewBox="0 0 330 160" role="img" aria-label="${tx('Bilakaera', 'Evolución')}"><line x1="20" y1="140" x2="320" y2="140" stroke="#dde4ec"/>${goal ? `<line x1="20" x2="320" y1="${Y(goal)}" y2="${Y(goal)}" stroke="#1f8a4c" stroke-width="2" stroke-dasharray="6 4"/><text x="22" y="${Y(goal) - 5}" font-size="10" fill="#1f8a4c" font-weight="700">🎯 ${fmt(goal)}</text>` : ''}
+      ${pts.map((x, i) => x.seed ? `<line x1="${X(i)}" x2="${X(i)}" y1="${Y(x.seed)}" y2="${Y(x.t)}" stroke="${x.t <= x.seed ? '#7fd0a3' : '#f0a49c'}" stroke-width="7" stroke-linecap="round"/><circle cx="${X(i)}" cy="${Y(x.seed)}" r="4.5" fill="#fff" stroke="#8a97a6" stroke-width="2"><title>${tx('Izen-ematea', 'Inscripción')} ${fmt(x.seed)}</title></circle>` : '').join('')}
       <polyline fill="none" stroke="#0a7fc1" stroke-width="3" points="${pts.map((x, i) => `${X(i)},${Y(x.t)}`).join(' ')}"/>${pts.map((x, i) => `<circle cx="${X(i)}" cy="${Y(x.t)}" r="5" fill="${i === pts.length - 1 ? '#3cbcb4' : '#0a7fc1'}"/><text x="${X(i)}" y="${Y(x.t) > 80 ? Y(x.t) - 11 : Y(x.t) + 18}" font-size="10" text-anchor="middle" fill="#14202e" font-weight="700">${fmt(x.t)}</text><text x="${X(i)}" y="155" font-size="9" text-anchor="middle" fill="#5f6b7a">${dmy(x.fecha).slice(0, 5)}</text>`).join('')}</svg>
+      ${pts.some((x) => x.seed) ? `<div class="lk-leg"><span><i class="ln"></i>${tx('Azken denbora', 'Tiempo final')}</span><span><i class="ci"></i>${tx('Izen-ematea', 'Inscripción')}</span><span><i class="br"></i>${tx('Hobekuntza', 'Mejora')}</span></div>` : ''}
       <small class="muted">${tx('Gorago = azkarrago', 'Más arriba = más rápido')}${pts.length > 1 ? ` · ${tx('hobekuntza', 'mejora')}: <b class="${pts[0].t - pts[pts.length - 1].t >= 0 ? 'dn' : 'up'}">${(pts[pts.length - 1].t - pts[0].t).toFixed(2)} s</b>` : ''}</small></div>`;
   }
   const last = pts[pts.length - 1]?.t; const best = pts.length ? Math.min(...pts.map((x) => x.t)) : null;
+  const cs = pts.filter((x) => x.seed);   // v27.13: resumen frente a la inscripción
+  const kIns = cs.length ? `<div class="lk-kpis"><div><b>${cs.filter((x) => x.t < x.seed).length}/${cs.length}</b><small>${tx('izen-ematea hobetuta', 'mejora su inscripción')}</small></div><div><b class="${cs.reduce((a, x) => a + x.t - x.seed, 0) <= 0 ? 'dn' : 'up'}">${(() => { const v = cs.reduce((a, x) => a + x.t - x.seed, 0) / cs.length; return (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2).replace('.', ',') + ' s'; })()}</b><small>${tx('batez besteko aldea', 'diferencia media')}</small></div><div><b>${n1(cs.reduce((a, x) => a + pctD(x.t, x.seed), 0) / cs.length)} %</b><small>${tx('batez bestekoa %-ean', 'media en %')}</small></div></div>` : '';
   view.innerHTML = top + `<div class="chips-row">${seg.sw.map((x) => `<a class="chip ${x === k ? 'on' : ''}" href="${H('markak/' + x)}">${esc(seg.swNom?.[x] || x)}</a>`).join('')}</div>`
-    + (h.length ? `<div class="chips-row">${evs.map((x) => `<button type="button" class="chip ${x.ev + '|' + x.pool === evSel ? 'on' : ''}" data-ev="${esc(x.ev + '|' + x.pool)}">${esc(x.evNom)} · ${x.pool} m</button>`).join('')}</div>` + chart
+    + (h.length ? `<div class="chips-row">${evs.map((x) => `<button type="button" class="chip ${x.ev + '|' + x.pool === evSel ? 'on' : ''}" data-ev="${esc(x.ev + '|' + x.pool)}">${esc(x.evNom)} · ${x.pool} m</button>`).join('')}</div>` + chart + kIns
       + `<div class="lk-note"><b>🎯 ${tx('Proba honetako helburua', 'Objetivo en esta prueba')}</b>${goal ? `<p>${fmt(goal)} · ${best != null && best <= goal ? `<b class="dn">${tx('Lortuta!', '¡Conseguido!')} 🎉</b>` : `${tx('Falta zaizkio', 'Le faltan')} <b>${(best - goal).toFixed(2)} s</b>`} <button class="link" data-goaldel>✕</button></p>` : `<div class="lk-goal"><input id="lk-goal" class="search" inputmode="decimal" placeholder="${tx('adib.', 'p. ej.')} ${last ? fmt(Math.max(1, last - 0.5)) : '1:05.00'}"><button class="btn small" data-goal>${tx('Ezarri', 'Fijar')}</button></div>`}<div class="priv">🔒 ${tx('Zuk bakarrik ikusten duzu', 'Solo lo ves tú')}</div></div>`
       + pts.slice().reverse().map((x) => { const n = notas[notaId(x.comp, x.pid, k)]; return `<a class="lk-res" href="${H(x.comp + '/r/' + x.pid + '/' + k)}"><span class="tx"><b>${esc(x.compNom)}</b><small>${dmy(x.fecha)} · ${esc(x.pNom)}</small>${n ? notaMini(n) : ''}</span><span class="lkt">${fmt(x.t)}</span></a>`; }).join('')
       + `<button class="btn secondary small" data-xls>⬇ ${tx('Nire markak deskargatu (Excel)', 'Descargar mis marcas (Excel)')}</button>`
@@ -568,19 +617,19 @@ export function parseLenexXml(xml) {
     if ((!t && !st) || st === 'RJC' || st === 'WDR') return;   // v27.2: sin nadar (00:00:00.00), rechazada o retirada → no es un resultado; prueba aún sin nadar (00:00:00.00) → no es un resultado; así un LENEX de finales no borra las eliminatorias ya subidas
     const sp = [...el.querySelectorAll('SPLIT')].map((s) => [+A(s, 'distance'), parseT(A(s, 'swimtime'))]).filter((x) => x[1]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
     if (t && sp[sp.length - 1] !== t) sp.push(t);
-    p.res.push({ k, t: st ? null : t, sp: st ? [] : sp, pts: +A(el, 'points') || null, h: p.heatsMap[A(el, 'heatid')] || null, l: +A(el, 'lane') || null, st: st && st !== 'EXH' ? st : '' }); };
+    p.res.push({ k, t: st ? null : t, sp: st ? [] : sp, pts: +A(el, 'points') || null, h: p.heatsMap[A(el, 'heatid')] || null, l: +A(el, 'lane') || null, st: st && st !== 'EXH' ? st : '', e: parseT(A(el, 'entrytime')) || null, ec: A(el, 'entrycourse') || '' }); };   // v27.13: e/ec = tiempo y piscina de inscripción (vienen en cada RESULT)
   d.querySelectorAll('CLUB').forEach((cl) => {
     const code = (A(cl, 'code') || slug(A(cl, 'shortname') || A(cl, 'name')).slice(0, 8)).toUpperCase(); clubs[code] = [A(cl, 'name') || A(cl, 'shortname') || code, 0, A(cl, 'nation')];
     cl.querySelectorAll(':scope > ATHLETES > ATHLETE').forEach((a) => {
       const yob = +(A(a, 'birthdate').slice(0, 4)) || 0; const k = nkey(A(a, 'lastname'), A(a, 'firstname'), yob);
       nad[k] ||= [A(a, 'firstname'), A(a, 'lastname'), yob, code, [], A(a, 'nation')]; clubs[code][1]++; sx[k] = A(a, 'gender');
-      a.querySelectorAll('ENTRY').forEach((en) => { const p = byEv[A(en, 'eventid')]; if (!p || A(en, 'status') === 'WDR') return; p.ent.push({ k, t: parseT(A(en, 'entrytime')), h: p.heatsMap[A(en, 'heatid')] || 0, l: +A(en, 'lane') || 0 }); if (!nad[k][4].includes(p.id)) nad[k][4].push(p.id); if (!p.sx) p._g = (p._g || '') + A(a, 'gender'); });
+      a.querySelectorAll('ENTRY').forEach((en) => { const p = byEv[A(en, 'eventid')]; if (!p || A(en, 'status') === 'WDR') return; p.ent.push({ k, t: parseT(A(en, 'entrytime')), c: A(en, 'entrycourse') || '', h: p.heatsMap[A(en, 'heatid')] || 0, l: +A(en, 'lane') || 0 }); if (!nad[k][4].includes(p.id)) nad[k][4].push(p.id); if (!p.sx) p._g = (p._g || '') + A(a, 'gender'); });
       a.querySelectorAll('RESULT').forEach((r) => { leerRes(r, k); const p = byEv[A(r, 'eventid')]; if (p && !nad[k][4].includes(p.id)) nad[k][4].push(p.id); });
     });
     cl.querySelectorAll(':scope > RELAYS > RELAY').forEach((rl) => {
       const k = `r_${code}_${A(rl, 'number') || 1}${A(rl, 'gender') || ''}`.toLowerCase().replace(/[^a-z0-9_]/g, '');
       nad[k] ||= [`${clubs[code][0]}${A(rl, 'number') && A(rl, 'number') !== '1' ? ' ' + A(rl, 'number') : ''}`, '', 0, code, []];
-      rl.querySelectorAll('ENTRY').forEach((en) => { const p = byEv[A(en, 'eventid')]; if (!p || A(en, 'status') === 'WDR') return; p.ent.push({ k, t: parseT(A(en, 'entrytime')), h: p.heatsMap[A(en, 'heatid')] || 0, l: +A(en, 'lane') || 0 }); if (!nad[k][4].includes(p.id)) nad[k][4].push(p.id); if (!p.sx) p.sx = A(rl, 'gender'); });
+      rl.querySelectorAll('ENTRY').forEach((en) => { const p = byEv[A(en, 'eventid')]; if (!p || A(en, 'status') === 'WDR') return; p.ent.push({ k, t: parseT(A(en, 'entrytime')), c: A(en, 'entrycourse') || '', h: p.heatsMap[A(en, 'heatid')] || 0, l: +A(en, 'lane') || 0 }); if (!nad[k][4].includes(p.id)) nad[k][4].push(p.id); if (!p.sx) p.sx = A(rl, 'gender'); });
       rl.querySelectorAll('RESULT').forEach((r) => { leerRes(r, k); const p = byEv[A(r, 'eventid')]; if (p && !nad[k][4].includes(p.id)) nad[k][4].push(p.id); });
     });
   });
@@ -600,7 +649,7 @@ async function guardarLenex(cp, lx) {
     est: p.res.length ? 'ofi' : prev[p.id]?.est || 'pend' }));
   for (const p of lx.pruebas) {
     const data = { id: p.id, ag: p.ag };
-    if (p.ent.length) { data.ent = p.ent.map(({ k, t }) => ({ k, t })); data.heats = p.heats.map((c) => ({ c })); }
+    if (p.ent.length) { data.ent = p.ent.map(({ k, t, c }) => ({ k, t, ...(c ? { c } : {}) })); data.heats = p.heats.map((c) => ({ c })); }
     if (p.res.length) { data.res = p.res; data.est = 'ofi'; }
     ops.push({ col: `lehiaketak/${id}/pruebak`, id: String(p.id), data });
   }

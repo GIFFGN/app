@@ -1369,3 +1369,33 @@ h2.lk-grp { font-size: .78rem; margin: 1rem 0 .4rem; }
 .lk-cal-t small { font-size: .8rem; color: var(--muted, #5f6b7a); }
 .lk-cal-go { flex: none; font-size: 1.5rem; color: var(--turquesa); font-weight: 700; }
 .sede-links { margin-top: .8rem; }
+
+/* v27.13 (ítem 112): tiempo de inscripción frente a tiempo final */
+.lk-ch { display: inline-block !important; margin-top: 2px; font-size: .7rem !important; font-weight: 800 !important; border-radius: 7px; padding: 1px 6px; white-space: nowrap; }
+.lk-ch.dn { background: #e3f4ea; color: #1f8a4c !important; } .lk-ch.up { background: #fbe7e5; color: #c0392b !important; } .lk-ch.na { background: #eef1f4; color: var(--gris) !important; }
+.lk-ins { background: #fff; border-radius: 14px; padding: 12px; margin-bottom: .7rem; box-shadow: var(--sombra); }
+.lk-ins .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lk-ins .cmp div { border-radius: 12px; padding: 9px; text-align: center; background: #f3f7fb; } .lk-ins .cmp b { display: block; font-size: 1.15rem; font-variant-numeric: tabular-nums; } .lk-ins .cmp small { color: var(--gris); font-size: .72rem; }
+.lk-ins .big { text-align: center; padding: 10px; border-radius: 12px; margin-top: 8px; background: linear-gradient(135deg, #e3f4ea, #e8f7f6); }
+.lk-ins .big b { font-size: 1.35rem; color: #1f8a4c; } .lk-ins .big.up { background: #fdf0ee; } .lk-ins .big.up b { color: #c0392b; } .lk-ins .big.eq { background: #f3f6f9; } .lk-ins .big.eq b { color: var(--marino, #0b2f5b); }
+.lk-ins .big small { display: block; color: var(--gris); font-size: .75rem; margin-top: 2px; }
+.lk-leg { display: flex; flex-wrap: wrap; gap: 12px; font-size: .74rem; color: var(--gris); margin: 4px 0 2px; }
+.lk-leg i { display: inline-block; vertical-align: middle; margin-right: 4px; } .lk-leg .ln { width: 14px; height: 3px; background: #0a7fc1; } .lk-leg .ci { width: 9px; height: 9px; border-radius: 50%; border: 2px solid #8a97a6; background: #fff; } .lk-leg .br { width: 7px; height: 12px; border-radius: 4px; background: #7fd0a3; }
+.seg.wrap { flex-wrap: wrap; } .seg.wrap a { flex: 1 1 40%; }
+.lk-bar { display: block; background: #fff; border-radius: 14px; padding: 10px 12px; margin-bottom: 6px; box-shadow: var(--sombra); text-decoration: none; color: inherit; }
+.lk-bar .h { display: flex; justify-content: space-between; gap: 8px; font-size: .9rem; } .lk-bar .bar { display: block; height: 9px; border-radius: 6px; background: #e9eef3; overflow: hidden; margin: 5px 0 3px; }
+.lk-bar .bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--turquesa), var(--azul)); } .lk-bar small { color: var(--gris); font-size: .74rem; }
+.lk-res .pl.up-n { background: #e3f4ea; color: #1f8a4c; font-size: .72rem; width: auto; min-width: 2.2rem; padding: 0 4px; border-radius: 10px; }
+.note-sm { font-size: .76rem; color: var(--gris); background: #fff8e6; border: 1px solid #f2e2b0; border-radius: 10px; padding: 7px 9px; margin-top: 8px; }
+.lk-kpis b.dn, .lkt.dn { color: #1f8a4c; } .lk-kpis b.up { color: #c0392b; }
+
+/* v27.13 (ítem 113): seco por series */
+.ent-blk { background: #f6f9fb; border-radius: 12px; padding: .6rem; margin-bottom: .6rem; }
+.ent-h { display: flex; gap: .4rem; align-items: center; margin-bottom: .4rem; } .ent-h select { flex: 1; font-weight: 700; }
+.ser-t { width: 100%; border-collapse: collapse; margin-bottom: .4rem; } .ser-t th { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--gris); text-align: left; padding: 2px 4px; }
+.ser-t td { padding: 2px 4px; } .ser-t td.n { width: 2rem; text-align: center; font-weight: 800; color: var(--azul); } .ser-t input { width: 100%; text-align: center; }
+.ser-t .pc { display: flex; align-items: center; gap: 4px; } .ser-t .pc small { color: var(--gris); }
+.ent-nota { width: 100%; margin-top: .4rem; } .ent-blk .ent-foto { display: block; margin-top: .35rem; }
+.ser-l { display: grid; gap: 4px; margin-top: 4px; } .ser-r { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; background: #f6f9fb; border-radius: 9px; padding: 5px 8px; font-size: .9rem; }
+.ser-r .n { width: 20px; height: 20px; border-radius: 50%; background: var(--marino, #0b2f5b); color: #fff; display: grid; place-items: center; font-size: .68rem; font-weight: 800; } .ser-r b { color: var(--azul); }
+.ent-ex .ser-l { grid-column: 1 / -1; }

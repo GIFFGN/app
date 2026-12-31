@@ -29,6 +29,17 @@ const epley = (kg, reps) => (reps <= 1 ? kg : Math.round(kg * (1 + reps / 30) * 
 /** v18: «70 % RM → 56 kg» (peso redondeado a 0,5 kg con el mejor 1RM de la deportista; sin RM, solo el %) */
 const pctTxt = (x, mejor = {}) => { if (x.p == null) return ''; const rm = mejor[x.e];
   return ` · <b class="pct">${x.p} % RM${rm ? ` → ${String(Math.round(rm * x.p / 100 * 2) / 2).replace('.', ',')} kg` : ''}</b>`; };
+// v27.13 (ítem 113): repeticiones y % por serie. ejercicios[].sr = [{ r, p }]; los antiguos (s × r · p) se siguen viendo igual.
+const serDe = (x) => (Array.isArray(x.sr) && x.sr.length ? x.sr : Array.from({ length: Math.max(1, +x.s || 1) }, () => ({ r: x.r, p: x.p ?? null })));
+const serIguales = (sr) => sr.every((z) => z.r === sr[0].r && (z.p ?? null) === (sr[0].p ?? null));
+const kgDe = (rm, p) => (rm && p != null ? `${String(Math.round(rm * p / 100 * 2) / 2).replace('.', ',')} kg` : '');
+function seriesHtml(x, mejor = {}) {
+  const sr = serDe(x); const rm = mejor[x.e];
+  if (serIguales(sr)) return `<span>${sr.length} × ${sr[0].r}${pctTxt({ ...x, p: sr[0].p ?? null }, mejor)}</span>`;
+  return `<div class="ser-l">${sr.map((z, j) => `<div class="ser-r"><span class="n">${j + 1}</span><span>${z.r} ${tx('errep.', 'reps')}${z.p != null ? ` · ${z.p} % RM` : ''}</span><b>${kgDe(rm, z.p)}</b></div>`).join('')}</div>`;
+}
+const seriesTxt = (x) => { const sr = serDe(x); return serIguales(sr) ? `${sr.length} × ${sr[0].r}${sr[0].p != null ? ` · ${sr[0].p} %` : ''}` : sr.map((z) => `${z.r}${z.p != null ? ` @${z.p}%` : ''}`).join(' · '); };
+export const volEj = (x) => serDe(x).reduce((a, z) => a + (+z.r || 0), 0);
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 const r1 = (x) => (x == null ? '—' : (Math.round(x * 10) / 10).toLocaleString('es-ES'));
 
@@ -455,7 +466,7 @@ async function entrenos(view, alive, id) {
         ${C.isCTGNMgr() ? `<button class="btn small secondary" id="ed-txt">✏️ ${tx('Testua aldatu', 'Modificar el texto')}</button><button class="btn small danger" id="del-ent">🗑️ ${tx('Ezabatu', 'Borrar')}</button>` : ''}</div>
       ${sem && sinNada(e.bloques).length ? `<section class="card">${planGrid(e.bloques, tipos, e.semana, false)}</section>` : ''}
       ${sem ? '<div id="plan-comps"></div>' : ''}
-      ${e.tipo === 'seco' && (e.ejercicios || []).length ? `<section class="card">${e.ejercicios.map((x, i) => `<div class="ent-ex"><b>${esc(x.e)}</b><span>${x.s} × ${x.r}${pctTxt(x, mejor)}</span>${x.txt ? `<small>${esc(x.txt)}</small>` : ''}${x.foto ? galeria([{ ...x.foto, nombre: x.e }], { del: C.isCTGNMgr(), key: 'x' + i, small: true }) : ''}</div>`).join('')}</section>` : ''}
+      ${e.tipo === 'seco' && (e.ejercicios || []).length ? `<section class="card">${e.ejercicios.map((x, i) => `<div class="ent-ex"><b>${esc(x.e)}</b>${seriesHtml(x, mejor)}${x.txt ? `<small>${esc(x.txt)}</small>` : ''}${x.foto ? galeria([{ ...x.foto, nombre: x.e }], { del: C.isCTGNMgr(), key: 'x' + i, small: true }) : ''}</div>`).join('')}</section>` : ''}
       ${e.texto ? `<section class="card"><p>${esc(e.texto).replace(/\n/g, '<br>')}</p></section>` : ''}
       ${(e.fotos || []).length ? `<section class="card"><h3>${tx('Argazkiak eta bideoak', 'Fotos y vídeos')}</h3>${galeria(e.fotos, { del: C.isCTGNMgr(), key: 'f' })}</section>` : ''}
       ${(e.docs || []).length ? `<section class="card"><h3>${tx('Dokumentuak', 'Documentos')}</h3>${(e.docs || []).map((f, i) => `<span class="media-item"><button class="btn small secondary" data-d="${i}">📄 ${esc(f.nombre.slice(0, 28))}</button>${C.isCTGNMgr() ? `<button class="link del-x" data-rd="${i}" title="${tx('Ezabatu', 'Borrar')}">✕</button>` : ''}</span>`).join('')}</section>` : ''}`;
@@ -513,7 +524,8 @@ async function entrenos(view, alive, id) {
 }
 async function publicar(view, alive) {
   const C = X.C; const [ejs, tipos] = await Promise.all([ejercicios(), bloquesTipos()]); if (!alive()) return;
-  const rows = [{ e: ejs[0], s: 3, r: 10, txt: '', foto: null }]; const docs = [];
+  const nuevaFila = () => ({ e: ejs[0], sr: [{ r: 10, p: null }, { r: 10, p: null }, { r: 10, p: null }], txt: '', foto: null });   // v27.13
+  const rows = [nuevaFila()]; const docs = [];
   let tipo = 'seco'; let periodo = (C.S.pubP || 'diario'); let dia = isoDay();
   // v16: texto y fotos SEPARADOS por sección (plan semanal · diario seco · diario agua)
   const textos = {}; const fotosM = {}; const sk = () => (periodo === 'semanal' ? 'semanal' : 'diario-' + tipo);
@@ -541,10 +553,11 @@ async function publicar(view, alive) {
           ${planId ? `<p class="notice card">✏️ ${tx('Aste honetako plana dagoeneko argitaratuta dago: hemen alda dezakezu.', 'El plan de esta semana ya está publicado: aquí puedes modificarlo.')}</p>` : ''}
           <div id="plan-wrap">${ed.html()}</div>`
         : `<label>${tx('Entrenamenduaren eguna', 'Día del entrenamiento')}<input type="date" name="dia" value="${dia}"></label>`}
-        ${tipo === 'seco' && !semanal ? `<div id="rows">${rows.map((r, i) => `<div class="ent-row"><select data-i="${i}" data-k="e">${ejs.map((e) => `<option ${r.e === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
-          <input data-i="${i}" data-k="s" type="number" min="1" max="20" value="${r.s}" title="${tx('Serieak', 'Series')}"><span>×</span><input data-i="${i}" data-k="r" type="number" min="1" max="100" value="${r.r}" title="${tx('Errep.', 'Reps')}">
-          <label class="pct-in" title="${tx('1RMaren ehunekoa (0-200)', 'Porcentaje del 1RM (0-200)')}"><input data-i="${i}" data-k="p" type="number" min="0" max="200" step="1" inputmode="numeric" value="${r.p ?? ''}" placeholder="—"><span>% RM</span></label>
-          <input data-i="${i}" data-k="txt" maxlength="120" placeholder="${tx('Oharra (aukerakoa)', 'Nota (opcional)')}" value="${esc(r.txt)}"><button type="button" class="link" data-rm="${i}">✕</button>
+        ${tipo === 'seco' && !semanal ? `<div id="rows">${rows.map((r, i) => `<div class="ent-blk"><div class="ent-h"><select data-i="${i}" data-k="e">${ejs.map((e) => `<option ${r.e === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select><button type="button" class="link" data-rm="${i}" aria-label="✕">✕</button></div>
+          <table class="ser-t"><thead><tr><th>${tx('Seriea', 'Serie')}</th><th>${tx('Errep.', 'Reps')}</th><th title="${tx('1RMaren ehunekoa (0-200)', 'Porcentaje del 1RM (0-200)')}">% RM</th><th></th></tr></thead><tbody>
+          ${r.sr.map((z, j) => `<tr><td class="n">${j + 1}</td><td><input data-i="${i}" data-j="${j}" data-k="r" type="number" min="1" max="100" inputmode="numeric" value="${z.r ?? ''}"></td><td><span class="pc"><input data-i="${i}" data-j="${j}" data-k="p" type="number" min="0" max="200" step="1" inputmode="numeric" value="${z.p ?? ''}" placeholder="—"><small>%</small></span></td><td>${r.sr.length > 1 ? `<button type="button" class="link" data-rs="${i}-${j}" aria-label="✕">✕</button>` : ''}</td></tr>`).join('')}</tbody></table>
+          <button type="button" class="btn small secondary" data-adds="${i}">＋ ${tx('Seriea (aurrekoa kopiatu)', 'Serie (copia la anterior)')}</button>
+          <input class="ent-nota" data-i="${i}" data-k="txt" maxlength="120" placeholder="${tx('Oharra (aukerakoa)', 'Nota (opcional)')}" value="${esc(r.txt)}">
           <span class="ent-foto">${r.foto ? `📷 ${esc(r.foto.name.slice(0, 16))} <button type="button" class="link" data-rf="${i}">✕</button>` : mediaBtns('xf' + i, false, false)}</span></div>`).join('')}</div>
           <button type="button" class="btn small secondary" id="add">＋ ${tx('Ariketa', 'Ejercicio')}</button>` : ''}
         <label>${semanal ? tx('Asteko oharrak (aukerakoa)', 'Notas de la semana (opcional)') : tx('Testua (aukerakoa)', 'Texto (opcional)')}<textarea name="texto" rows="${semanal || tipo === 'seco' ? 3 : 6}" maxlength="4000">${esc(textos[K] || '')}</textarea></label>
@@ -579,14 +592,17 @@ async function publicar(view, alive) {
       view.querySelector('#wk-n').onclick = () => { keep(); dia = addDays(lunes(dia), 7); textos.semanal = ''; draw(); };
     }
     view.querySelectorAll('[data-k]').forEach((inp) => { inp.onchange = () => { const r = rows[+inp.dataset.i]; const k = inp.dataset.k;
+      if (inp.dataset.j != null) { const z = r.sr[+inp.dataset.j]; if (k === 'p') { const v = inp.value === '' ? null : Math.max(0, Math.min(200, Math.round(+inp.value))); z.p = v; if (v != null) inp.value = v; } else z.r = Math.max(1, Math.round(+inp.value || 1)); return; }   // v27.13: por serie
       // v18: % del 1RM entre 0 y 200 (vacío = sin porcentaje)
       if (k === 'p') { const v = inp.value === '' ? null : Math.max(0, Math.min(200, Math.round(+inp.value))); r.p = v; if (v != null) inp.value = v; return; }
       r[k] = k === 's' || k === 'r' ? +inp.value : inp.value; }; });
+    view.querySelectorAll('[data-adds]').forEach((b) => { b.onclick = () => { keep(); const sr = rows[+b.dataset.adds].sr; sr.push({ ...sr[sr.length - 1] }); draw(); }; });
+    view.querySelectorAll('[data-rs]').forEach((b) => { b.onclick = () => { keep(); const [i, j] = b.dataset.rs.split('-').map(Number); if (rows[i].sr.length > 1) rows[i].sr.splice(j, 1); draw(); }; });
     view.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => { keep(); rows.splice(+b.dataset.rm, 1); draw(); }; });
     view.querySelectorAll('[data-rf]').forEach((b) => { b.onclick = () => { keep(); rows[+b.dataset.rf].foto = null; draw(); }; });
     view.querySelectorAll('[data-rph]').forEach((b) => { b.onclick = () => { keep(); fotos.splice(+b.dataset.rph, 1); draw(); }; });
     view.querySelectorAll('[data-rd]').forEach((b) => { b.onclick = () => { keep(); docs.splice(+b.dataset.rd, 1); draw(); }; });
-    view.querySelector('#add')?.addEventListener('click', () => { keep(); rows.push({ e: ejs[0], s: 3, r: 10, txt: '', foto: null }); draw(); });
+    view.querySelector('#add')?.addEventListener('click', () => { keep(); rows.push(nuevaFila()); draw(); });
     const addMedia = async (e) => { keep(); for (const x of e.target.files) { try { fotos.push(await prepareFile(x, { sinLimiteVideo: true })); } catch (err) { C.toast(err.message, 'error'); } } draw(); };
     view.querySelector('#pf-c').onchange = addMedia; view.querySelector('#pf-g').onchange = addMedia;
     rows.forEach((r, i) => { ['c', 'g'].forEach((k) => { const inp = view.querySelector(`#xf${i}-${k}`); if (inp) inp.onchange = async (e) => { keep(); try { if (e.target.files[0]) r.foto = await prepareFile(e.target.files[0]); } catch (err) { C.toast(err.message, 'error'); } draw(); }; }); });
@@ -602,7 +618,7 @@ async function publicar(view, alive) {
         const fs = semanal ? [...planPrev.fotos] : []; for (const ph of fotos) fs.push(await upload(ph, { tipo: 'ctgn' }));
         const ds = semanal ? [...planPrev.docs] : []; for (const d of docs) ds.push(await upload(d, { tipo: 'ctgn' }));
         const ejercicios = tipo === 'seco' && !semanal ? [] : null;
-        if (ejercicios) for (const r of rows) ejercicios.push({ e: r.e, s: r.s, r: r.r, ...(r.p != null ? { p: r.p } : {}), txt: r.txt, foto: r.foto ? await upload(r.foto, { tipo: 'ctgn' }) : null });
+        if (ejercicios) for (const r of rows) ejercicios.push({ e: r.e, sr: r.sr.map((z) => ({ r: z.r, p: z.p ?? null })), s: r.sr.length, r: r.sr[0].r, ...(r.sr[0].p != null ? { p: r.sr[0].p } : {}), txt: r.txt, foto: r.foto ? await upload(r.foto, { tipo: 'ctgn' }) : null });
         const d = { tipo: semanal ? 'plan' : tipo, periodo, dia: semanal ? lunes(dia) : dia, semana: semanal ? lunes(dia) : '', autor, uid: C.S.user.uid, email: C.S.user.email,
           ejercicios: ejercicios || [], bloques: semanal ? bloques : [], texto: texto.trim(), fotos: fs, docs: ds };
         const pdf = await entrenoPdf(d, tipos); const up = await upload(new File([pdf], `CTGN-${d.dia}-${periodo}.pdf`, { type: 'application/pdf' }), { tipo: 'ctgn' });
@@ -648,7 +664,7 @@ async function entrenoPdf(d, tipos = BLOQUES_BASE) {
     y = yy - 16;
   }
   const np = () => { if (y < 60) { page = doc.addPage([W, H]); y = H - 50; } };
-  for (const x of d.ejercicios || []) { np(); t(`${x.e}`, M, 11, B); t(`${x.s} x ${x.r}${x.p != null ? ` · ${x.p} % RM` : ''}`, 380, 11, B); y -= 14; if (x.txt) { t(x.txt, M + 10, 9); y -= 13; } if (x.foto) { t('Argazkia / Foto: app', M + 10, 8, F, rgb(0.4, 0.45, 0.5)); y -= 12; } y -= 4; }
+  for (const x of d.ejercicios || []) { np(); t(`${x.e}`, M, 11, B); { const st = seriesTxt(x).replace(/×/g, 'x'); if (serIguales(serDe(x))) { t(st, 330, 10, B); y -= 14; } else { y -= 13; np(); t(st, M + 10, 9.5, B); y -= 13; } }   /* v27.13 */ if (x.txt) { t(x.txt, M + 10, 9); y -= 13; } if (x.foto) { t('Argazkia / Foto: app', M + 10, 8, F, rgb(0.4, 0.45, 0.5)); y -= 12; } y -= 4; }
   if (d.texto) for (const l of wrap(F, d.texto, 10, W - 2 * M)) { np(); t(l, M, 10); y -= 14; }
   if (d.docs?.length) { y -= 6; np(); t('Dokumentuak / Documentos:', M, 9, B); y -= 13; for (const f of d.docs) { np(); t('- ' + f.nombre, M + 8, 9); y -= 12; } }
   if (d.fotos?.length) { np(); t(`Argazkiak eta bideoak / Fotos y videos: ${d.fotos.length} (app)`, M, 9, F, rgb(0.4, 0.45, 0.5)); }
@@ -832,7 +848,7 @@ async function entrenoJpg(e, tipos) {
     }
   }
   x.fillStyle = '#14202e';
-  for (const ej of e.ejercicios || []) { x.font = '700 24px system-ui, sans-serif'; x.fillText(ej.e, 40, y + 30); x.textAlign = 'right'; x.fillText(`${ej.s} × ${ej.r}${ej.p != null ? ` · ${ej.p} %` : ''}`, W - 40, y + 30); x.textAlign = 'left'; y += 40;
+  for (const ej of e.ejercicios || []) { x.font = '700 24px system-ui, sans-serif'; x.fillText(ej.e, 40, y + 30); if (serIguales(serDe(ej))) { x.textAlign = 'right'; x.fillText(seriesTxt(ej), W - 40, y + 30); x.textAlign = 'left'; y += 40; } else { y += 40; x.font = '600 21px system-ui, sans-serif'; x.fillStyle = '#0a7fc1'; x.fillText(seriesTxt(ej), 60, y + 22); x.fillStyle = '#14202e'; y += 36; }   // v27.13
     if (ej.txt) { x.font = '18px system-ui, sans-serif'; x.fillStyle = '#5f6b7a'; x.fillText(ej.txt, 60, y + 10); x.fillStyle = '#14202e'; y += 32; } }
   if (e.texto) { x.font = '20px system-ui, sans-serif'; for (const l of lineas(x, e.texto, W - 80)) { x.fillText(l, 40, y + 30); y += 30; } y += 10; }
   if ((e.docs || []).length) { x.font = '700 18px system-ui, sans-serif'; x.fillText(tx('Dokumentuak:', 'Documentos:') + ' ' + e.docs.map((d) => d.nombre).join(', ').slice(0, 120), 40, y + 30); y += 34; }
