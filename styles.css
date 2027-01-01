@@ -1399,3 +1399,18 @@ h2.lk-grp { font-size: .78rem; margin: 1rem 0 .4rem; }
 .ser-l { display: grid; gap: 4px; margin-top: 4px; } .ser-r { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; background: #f6f9fb; border-radius: 9px; padding: 5px 8px; font-size: .9rem; }
 .ser-r .n { width: 20px; height: 20px; border-radius: 50%; background: var(--marino, #0b2f5b); color: #fff; display: grid; place-items: center; font-size: .68rem; font-weight: 800; } .ser-r b { color: var(--azul); }
 .ent-ex .ser-l { grid-column: 1 / -1; }
+
+/* v27.14 (ítem 114): buscador de personas */
+.u-find { display: flex; align-items: center; gap: .5rem; background: #fff; border: 1.5px solid var(--turquesa); border-radius: 14px; padding: .15rem .8rem; margin: .6rem 0 .2rem; box-shadow: var(--sombra); }
+.u-find span { font-size: 1.1rem; } .u-find input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; font-size: 1rem; padding: .7rem 0; min-width: 0; }
+.u-find:focus-within { border-color: var(--azul); box-shadow: 0 0 0 3px rgba(10,127,193,.15); }
+.u-find-h { margin: 0 0 .4rem; }
+
+/* v27.15: enlace de las comunicaciones (no se sale del recuadro) */
+.com-link { display: flex; align-items: center; gap: .75rem; margin: 1rem 0 .4rem; padding: .75rem .9rem; border-radius: 12px; text-decoration: none; color: var(--marino, #0b2f5b);
+  background: linear-gradient(135deg, #e8f7f6 0%, #e3f1fa 100%); border: 1.5px solid var(--turquesa); max-width: 100%; }
+.com-link .ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #fff; font-size: 1.15rem; box-shadow: 0 1px 3px rgba(11,47,91,.15); }
+.com-link .tx { flex: 1; min-width: 0; display: grid; gap: .1rem; } .com-link .tx b { font-size: .98rem; }
+.com-link .tx small { color: var(--gris); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.com-link .go { flex: none; font-size: 1.35rem; font-weight: 700; color: var(--turquesa); }
+.article .prose a { overflow-wrap: anywhere; }

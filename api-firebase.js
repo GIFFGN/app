@@ -2,6 +2,7 @@
 //  Conexión con Firebase (registro de usuarios + base de datos Firestore)
 // =====================================================================
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { bqDe, claveBq } from './buscar.js';   // v27.14 (ítem 114)
 import {
   getAuth, onAuthStateChanged, GoogleAuthProvider, EmailAuthProvider, signInWithPopup, signInWithRedirect,
   createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification,
@@ -113,6 +114,7 @@ export default {
       consentimiento: { version, fecha: serverTimestamp() },
     };
     if (solicitud) data.solicitud = { ...solicitud, fecha: serverTimestamp() };
+    data.bq = bqDe(data);   // v27.14
     await setDoc(doc(db, 'usuarios', user.uid), data);
     return { uid: user.uid, ...data, consentimiento: { version, fecha: Date.now() },
       solicitud: solicitud ? { ...solicitud, fecha: Date.now() } : null };
@@ -121,7 +123,8 @@ export default {
     await updateDoc(doc(db, 'usuarios', uid), { consentimiento: { version, fecha: serverTimestamp() } });
   },
   async updateMyProfile(uid, { nombre, apellidos, telefono, idioma }) {
-    await updateDoc(doc(db, 'usuarios', uid), { nombre, apellidos, telefono, idioma });
+    let prev = {}; try { const sn = await getDoc(doc(db, 'usuarios', uid)); prev = sn.exists() ? sn.data() : {}; } catch {}
+    await updateDoc(doc(db, 'usuarios', uid), { nombre, apellidos, telefono, idioma, bq: bqDe({ ...prev, nombre, apellidos, telefono }) });   // v27.14
   },
   /** v13: zona horaria del dispositivo (recordatorios e informes a la hora local) */
   async updateMyTz(uid, tz) { await updateDoc(doc(db, 'usuarios', uid), { tz }); },
@@ -186,6 +189,12 @@ export default {
     const q = roles ? query(collection(db, 'usuarios'), where('roles', 'array-contains-any', roles.slice(0, 10))) : collection(db, 'usuarios');
     return (await getCountFromServer(q)).data().count;
   },
+  /** v27.14 (ítem 114): busca en toda la base por el comienzo de cualquier palabra */
+  async searchUsers(q, n = 50) {
+    const k = claveBq(q); if (!k) return [];
+    const snap = await getDocs(query(collection(db, 'usuarios'), where('bq', 'array-contains', k), limit(n)));
+    return snap.docs.map(userFromDoc);
+  },
   async findUserByEmail(email) {
     const snap = await getDocs(query(collection(db, 'usuarios'), where('email', '==', email.trim()), limit(5)));
     return snap.docs.map(userFromDoc);
@@ -193,6 +202,7 @@ export default {
   /** v12: guarda roles (lista), rol principal, club, entidad y «Gestión CTGN» */
   async updateUser(u, data) {
     const d = { ...data, clubId: data.club ? clubId(data.club) : '' };
+    d.bq = bqDe({ ...u, ...d });   // v27.14
     await updateDoc(doc(db, 'usuarios', u.uid), d);
     await syncCTGN({ ...u, ...d }, d.roles);
   },
@@ -216,6 +226,7 @@ export default {
     if (s.entidad) d.entidad = s.entidad;
     if (ok.includes('externo') && s.externa) d.entidad = s.externa;   // v20
     if (ok.includes('ctgn')) { d.sexo = s.sexo || ''; d.consentSalud = { fecha: serverTimestamp() }; }
+    d.bq = bqDe({ ...u, club: d.club ?? u.club, entidad: d.entidad ?? u.entidad });   // v27.14
     await updateDoc(doc(db, 'usuarios', u.uid), d);
     await syncCTGN({ ...u, ...d }, roles);
   },

@@ -1,6 +1,7 @@
 import { DEMO_CALENDAR } from './demo-calendar.js';
 import { DEMO_RECORDS, DEMO_CIRCULARES } from './demo-data.js';
 import { demoLehiaketak } from './demo-lehiaketak.js';   // v26
+import { bqDe, claveBq } from './buscar.js';   // v27.14
 // =====================================================================
 //  MODO PRUEBA: simula Firebase para poder ver la app sin configurarlo.
 //  Cualquier acceso entra como administrador. Nada se guarda de verdad.
@@ -173,6 +174,7 @@ export default {
     return all.slice(i, i + n).map((u) => ({ ...u }));
   },
   async countUsers(roles = null) { await wait(); return roles ? users.filter((u) => (u.roles || [u.rol]).some((r) => roles.includes(r))).length : users.length; },
+  async searchUsers(q, n = 50) { await wait(); const k = claveBq(q); return k ? users.filter((u) => bqDe(u).includes(k)).slice(0, n).map((u) => ({ ...u })) : []; },   // v27.14
   async findUserByEmail(email) { await wait(); return users.filter((u) => u.email === email.trim()).map((u) => ({ ...u })); },
   async updateUser(u, data) { await wait(); Object.assign(users.find((x) => x.uid === u.uid), data); },
   async deleteUserAdmin(uid) { await wait(); users = users.filter((u) => u.uid !== uid); return { ok: true, acceso: true }; },

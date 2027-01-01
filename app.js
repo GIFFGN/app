@@ -28,6 +28,7 @@ import { viewValoraciones, tarjetaValorar } from './valoraciones.js';  // v24 (�
 import { viewPromesas } from './promesas.js';   // v21
 import { viewFormacion } from './formacion.js';  // v25 (ítem 106)
 import { viewLehiaketak } from './lehiaketak.js';  // v26 (ítem 108)
+import { bqDe, claveBq, tokensBq } from './buscar.js';   // v27.14 (ítem 114)
 import { initExtra, viewCTGN, viewCasos, viewCesiones, viewWaterpolo, viewDirecto, viewDirectosAdmin } from './extra.js';
 
 const store = {
@@ -469,7 +470,7 @@ async function viewCommDetail(view, alive, id) {
         <div class="prose">${md(c['texto_' + L])}</div>
         ${galeria((c.adjuntos || []).filter((a) => isMedia(a.mime)), { key: 'c' })}
         ${(c.adjuntos || []).some((a) => !isMedia(a.mime)) ? `<div class="att-list">${c.adjuntos.map((a, i) => (isMedia(a.mime) ? '' : `<button class="btn small secondary" data-catt="${i}">${fileIcon(a.mime)} ${esc(a.nombre.slice(0, 40))}</button>`)).join('')}</div>` : ''}
-        ${link ? `<a class="btn secondary" href="${esc(link)}" target="_blank" rel="noopener">↗ ${esc(link.replace(/^(mailto|tel):/, ''))}</a>` : ''}
+        ${link ? enlaceCom(link, L) : ''}
         ${isStaff() ? `<p class="aud">${t('sentTo')}: ${audienceText(c.destinatarios)}</p>
           <p class="aud">${c.notificado ? `✅ ${t('notifiedDone')}${c.enviados ? ` (✉️ ${c.enviados.correo || 0} · 📱 ${c.enviados.push || 0})` : ''}` : (c.avisarEmail || c.avisarPush) ? `⏳ ${t('notifiedPending')}` : ''}</p>
           <button class="btn small danger" data-act="del-comm" data-id="${esc(c.id)}">${t('delete')}</button>` : ''}
@@ -852,6 +853,17 @@ function openBlob(blob, title) {
   root.appendChild(box);
 }
 
+// v27.15: enlace de una comunicación como botón ordenado (antes se veía la dirección entera y se salía del recuadro)
+function enlaceCom(link, L) {
+  const es = L === 'es'; let interno = ''; let host = '';
+  try { const u = new URL(link, location.href); host = u.hostname.replace(/^www\./, ''); if ((u.origin === location.origin || u.hostname === 'app.gif.eus') && u.hash.startsWith('#/')) interno = u.hash; } catch {}
+  if (interno) return `<a class="com-link" href="${esc(interno)}"><span class="ic" aria-hidden="true">📲</span><span class="tx"><b>${es ? 'Abrir en la app' : 'Aplikazioan ireki'}</b><small>${esc(decodeURIComponent(interno.split('/').filter(Boolean).slice(2).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' › ').replace(/-/g, ' ')).slice(0, 80))}</small></span><span class="go" aria-hidden="true">›</span></a>`;
+  const mail = /^mailto:/.test(link); const tel = /^tel:/.test(link);
+  const etiqueta = mail ? (es ? 'Escribir un correo' : 'Mezu bat idatzi') : tel ? (es ? 'Llamar' : 'Deitu') : (es ? 'Abrir enlace' : 'Esteka ireki');
+  const sub = mail || tel ? link.replace(/^(mailto|tel):/, '') : host;
+  return `<a class="com-link" href="${esc(link)}" ${mail || tel ? '' : 'target="_blank" rel="noopener"'}><span class="ic" aria-hidden="true">${mail ? '✉️' : tel ? '📞' : '🔗'}</span><span class="tx"><b>${etiqueta}</b><small>${esc(sub)}</small></span><span class="go" aria-hidden="true">${mail || tel ? '›' : '↗'}</span></a>`;
+}
+
 // ---------- administración ----------
 async function viewAdmin(view, alive) {
   // v8: no se carga la lista completa (ahorra lecturas): solicitudes pendientes + grupos o búsqueda
@@ -870,10 +882,8 @@ async function viewAdmin(view, alive) {
     <p class="fine">${t('usersHint')}</p>
     <div class="u-totals" id="u-totals" aria-live="polite"><div><b id="ut-all">…</b><small>${S.lang === 'es' ? 'Registradas' : 'Erregistratuak'}</small></div><div><b id="ut-rol">…</b><small>${S.lang === 'es' ? 'Con algún rol' : 'Rolen batekin'}</small></div><div><b id="ut-sin">…</b><small>${S.lang === 'es' ? 'Sin rol (solo persona usuaria)' : 'Rolik gabe (erabiltzaile soilik)'}</small></div></div>
     <div class="chips-row" id="user-group">${groups.map(([v, l], i) => `<button type="button" class="chip ${i === 0 ? 'on' : ''}" data-ug="${v}">${esc(l)}</button>`).join('')}</div>
-    <div class="admin-tools">
-      <form id="user-find" class="find"><input type="email" id="user-email" placeholder="${t('searchEmail')}" aria-label="${t('searchEmail')}"><button class="btn small">${t('searchBtn')}</button></form>
-    </div>
-    <input type="search" id="user-search" class="search" placeholder="${t('search')}" aria-label="${t('search')}">
+    <div class="u-find"><span aria-hidden="true">🔎</span><input type="search" id="user-search" placeholder="${t('search')}" aria-label="${t('search')}" autocomplete="off" enterkeyhint="search"></div>
+    <p class="fine u-find-h">${S.lang === 'es' ? 'Busca en todas las personas registradas. Basta con el principio de cualquier palabra (2 letras o más), sin tildes.' : 'Erregistratutako pertsona guztien artean bilatzen du. Edozein hitzaren hasiera nahikoa da (2 letra edo gehiago), azentu gabe.'}</p>
     <p class="muted" id="user-count-line"><span id="user-count">0</span> ${t('usersCount')}</p>
     <div class="list" id="user-list"></div>
     <button class="btn secondary" id="user-more" hidden>${t('loadMore')}</button>`;
@@ -881,13 +891,13 @@ async function viewAdmin(view, alive) {
   const more = body.querySelector('#user-more');
   let shown = []; let lastDoc = null; let roles = null; let groupTotal = null;
   // v26: el número de la lista ya no confunde: «Mostrando X de N» (N contado en el servidor)
+  let buscando = '';   // v27.14 (ítem 114): búsqueda en toda la base
   const filter = () => {
-    const q = body.querySelector('#user-search').value.toLowerCase().trim(); let n = 0;
-    list.querySelectorAll('.user-row').forEach((row) => { const ok = !q || row.dataset.search.includes(q); row.hidden = !ok; if (ok) n++; });
     const es = S.lang === 'es'; const line = body.querySelector('#user-count-line');
     const tot = groupTotal == null ? shown.length : groupTotal;
-    line.innerHTML = q
-      ? (es ? `<b>${n}</b> coinciden entre las <b>${shown.length}</b> cargadas (de ${tot}). Para buscar en todas, usa la búsqueda por correo o «Cargar más».` : `<b>${n}</b> bat datoz kargatutako <b>${shown.length}</b>etatik (guztira ${tot}). Guztietan bilatzeko, erabili posta bidezko bilaketa edo «Gehiago kargatu».`)
+    line.innerHTML = buscando
+      ? (shown.length >= 50 ? (es ? `<b>50</b> primeros resultados para «${esc(buscando)}»: escribe más para afinar.` : `«${esc(buscando)}»: lehen <b>50</b> emaitzak. Idatzi gehiago zehazteko.`)
+        : (es ? `<b>${shown.length}</b> resultado${shown.length === 1 ? '' : 's'} para «${esc(buscando)}» en toda la base` : `«${esc(buscando)}»: <b>${shown.length}</b> emaitza datu-base osoan`))
       : (es ? `Mostrando <b>${shown.length}</b> de <b>${tot}</b>` : `<b>${tot}</b>etatik <b>${shown.length}</b> erakusten`);
   };
   (async () => {
@@ -944,14 +954,27 @@ async function viewAdmin(view, alive) {
   // v17: los grupos como etiquetas (igual que el resto de listas de la app)
   body.querySelectorAll('[data-ug]').forEach((b) => b.addEventListener('click', () => { body.querySelectorAll('[data-ug]').forEach((x) => x.classList.toggle('on', x === b)); pickGroup(b.dataset.ug); }));
   more.addEventListener('click', () => loadGroup(true));
-  body.querySelector('#user-search').addEventListener('input', filter);
-  body.querySelector('#user-find').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const email = body.querySelector('#user-email').value.trim();
-    if (!email) return;
-    try { shown = remember(await api.findUserByEmail(email)); groupTotal = shown.length; more.hidden = true; draw(); }
-    catch (err) { toast(errMsg(err), 'error'); }
-  });
+  // v27.14 (ítem 114): un solo buscador, en toda la base (nombre, apellidos, correo, teléfono, club)
+  let curGroup = 'intranet'; let tBusca = null; let nBusca = 0;
+  const buscar = async (q) => {
+    const my = ++nBusca;
+    if (!q) { buscando = ''; body.querySelectorAll('[data-ug]').forEach((x) => x.classList.toggle('on', x.dataset.ug === curGroup)); pickGroup(curGroup); return; }
+    if (!claveBq(q) && !q.includes('@')) return;
+    try {
+      const [a, b] = await Promise.all([claveBq(q) ? api.searchUsers(q, 50) : [], q.includes('@') && /\S+@\S+\.\S+/.test(q) ? api.findUserByEmail(q) : []]);
+      if (my !== nBusca || !alive()) return;
+      const ws = tokensBq(q);
+      const m = new Map(); [...b, ...a].forEach((u) => { if (!m.has(u.uid)) m.set(u.uid, u); });
+      const res = [...m.values()].filter((u) => b.some((x) => x.uid === u.uid) || ws.every((w) => bqDe(u).includes(w)));
+      res.sort((x, y) => fullName(x).localeCompare(fullName(y), 'es'));
+      buscando = q; body.querySelectorAll('[data-ug]').forEach((x) => x.classList.remove('on'));
+      shown = remember(res); groupTotal = res.length; more.hidden = true; draw();
+    } catch (err) { toast(errMsg(err), 'error'); }
+  };
+  const inp = body.querySelector('#user-search');
+  inp.addEventListener('input', () => { clearTimeout(tBusca); tBusca = setTimeout(() => buscar(inp.value.trim()), 350); });
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(tBusca); buscar(inp.value.trim()); } });
+  body.querySelectorAll('[data-ug]').forEach((b) => b.addEventListener('click', () => { curGroup = b.dataset.ug; buscando = ''; inp.value = ''; }));
   pickGroup('intranet');
 }
 function requestRow(u) { return requestRowV12(u, avatarHtml, fullName, fmtDate); }
@@ -1204,7 +1227,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 //  Si la persona está escribiendo (formulario a medias o una ventana abierta),
 //  no recarga: muestra «Hay una versión nueva · Actualizar» para no perder lo escrito.
 // ---------------------------------------------------------------------
-const APP_VERSION = '27.13';
+const APP_VERSION = '27.15';
 let escribiendo = false;
 document.addEventListener('input', (e) => { if (e.target?.closest?.('form, textarea, [contenteditable]') && !e.target.matches?.('[type=search], [data-fq]')) escribiendo = true; }, true);
 window.addEventListener('hashchange', () => { escribiendo = false; });

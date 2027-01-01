@@ -214,7 +214,7 @@ export const T = {
     // Intranet / admin
     intranetIntro: 'Klubentzako, teknikarientzako, zuzendaritzako kideentzako, epaile taldearentzako, GITZeko kirolarientzako eta GIFeko langileentzako gune pribatua.',
     users: 'Erabiltzaileak',
-    search: 'Bilatu (izena, posta, telefonoa, kluba)…',
+    search: 'Izena, abizena, posta, telefonoa edo kluba',
     you: 'zu',
     usersCount: 'erabiltzaile',
     avPushOnly: 'Jakinarazpenak mugikorrean jasoko dituzu. Aktibatu itzazu gailu honetan.',
@@ -226,7 +226,7 @@ export const T = {
     searchBtn: 'Bilatu',
     loadMore: 'Gehiago kargatu',
     noResults: 'Ez da emaitzarik aurkitu.',
-    usersHint: 'Datu-baserako irakurketak aurrezteko, aukeratu talde bat edo bilatu posta elektronikoz.',
+    usersHint: 'Aukeratu talde bat edo bilatu pertsona bat izenez, abizenez, postaz, telefonoz edo klubez.',
   },
   es: {
     appName: 'Federación Gipuzkoana de Natación',
@@ -379,7 +379,7 @@ export const T = {
     deleted: 'Tu cuenta se ha eliminado.',
     intranetIntro: 'Zona privada para clubes, personal técnico, equipos directivos, equipo arbitral, deportistas del CTGN y personal de la GIF.',
     users: 'Personas usuarias',
-    search: 'Buscar (nombre, correo, teléfono, club)…',
+    search: 'Nombre, apellido, correo, teléfono o club',
     you: 'tú',
     usersCount: 'personas usuarias',
     avPushOnly: 'Recibirás las comunicaciones como notificación en el móvil. Actívalas en este dispositivo.',
@@ -391,7 +391,7 @@ export const T = {
     searchBtn: 'Buscar',
     loadMore: 'Cargar más',
     noResults: 'No se han encontrado resultados.',
-    usersHint: 'Para ahorrar lecturas de la base de datos, elige un grupo o busca por correo electrónico.',
+    usersHint: 'Elige un grupo o busca a una persona por nombre, apellido, correo, teléfono o club.',
   },
 };
 
