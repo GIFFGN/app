@@ -1414,3 +1414,10 @@ h2.lk-grp { font-size: .78rem; margin: 1rem 0 .4rem; }
 .com-link .tx small { color: var(--gris); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .com-link .go { flex: none; font-size: 1.35rem; font-weight: 700; color: var(--turquesa); }
 .article .prose a { overflow-wrap: anywhere; }
+
+/* v27.16: competiciones anteriores en Calendario › Competiciones */
+.past-tgl { display: flex; align-items: center; gap: .75rem; width: 100%; margin: 1rem 0 .6rem; padding: .8rem 1rem; border-radius: 14px; border: 1.5px dashed var(--turquesa); background: #fff; font: inherit; text-align: left; cursor: pointer; color: var(--marino, #0b2f5b); box-shadow: var(--sombra); }
+.past-tgl.on { border-style: solid; background: linear-gradient(135deg, #e8f7f6 0%, #e3f1fa 100%); }
+.past-tgl > span:first-child { font-size: 1.3rem; } .past-tgl .tx { flex: 1; display: grid; gap: .1rem; } .past-tgl .tx small { color: var(--gris); font-size: .8rem; }
+.past-tgl .go { font-size: 1.1rem; color: var(--turquesa); font-weight: 800; }
+#lf-past { opacity: .92; }

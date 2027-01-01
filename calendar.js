@@ -297,15 +297,19 @@ export async function viewCalendar(view, alive, ctx) {
     const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
     const locs = uniq(list.flatMap((c) => (c.sedes || []).map((s) => tc(s.lugar))));
     const orgs = uniq(list.flatMap((c) => (c.sedes || []).map((s) => clubDe(s.organizador)?.n)));
-    const res = list.filter((c) => (!f.next || (c.fin || c.inicio) >= todayKey) && (!f.p || (c.sedes || []).some((s) => s.piscina === f.p)) &&
-      (c.sedes || []).some((s) => (!f.loc || tc(s.lugar) === f.loc) && (!f.org || clubDe(s.organizador)?.n === f.org)));
+    const pasa = (c) => (!f.p || (c.sedes || []).some((s) => s.piscina === f.p)) && (c.sedes || []).some((s) => (!f.loc || tc(s.lugar) === f.loc) && (!f.org || clubDe(s.organizador)?.n === f.org));
+    const res = list.filter((c) => (!f.next || (c.fin || c.inicio) >= todayKey) && pasa(c));
+    const past = f.next ? list.filter((c) => (c.fin || c.inicio) < todayKey && pasa(c)).sort((a, b) => b.inicio.localeCompare(a.inicio)) : [];   // v27.16: anteriores, la más reciente primero
     const opt = (v, cur) => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`;
     body.innerHTML = `<div class="card form cal-filt">
         <div class="filters"><label>${T.loc}<select data-lf="loc"><option value="">${T.allf}</option>${locs.map((v) => opt(v, f.loc)).join('')}</select></label>
         <label>${T.org}<select data-lf="org"><option value="">${T.all}</option>${orgs.map((v) => opt(v, f.org)).join('')}</select></label></div>
         <div class="chips">${[['', T.allPools], ['P25', '25 m'], ['P50', '50 m']].map(([v, l]) => `<button class="chip ${f.p === v ? 'on' : ''}" data-lp="${v}">${l}</button>`).join('')}<button class="chip ${f.next ? 'on' : ''}" data-ln>${T.onlyNext}</button></div></div>
-      <p class="muted"><strong>${res.length}</strong> ${T.tabList.toLowerCase()}${f.loc ? T.in + esc(f.loc) : ''}${f.org ? T.by + esc(f.org) : ''}</p><div id="lf-res"></div>`;
+      <p class="muted"><strong>${res.length}</strong> ${T.tabList.toLowerCase()}${f.loc ? T.in + esc(f.loc) : ''}${f.org ? T.by + esc(f.org) : ''}</p><div id="lf-res"></div>
+      ${past.length ? `<button type="button" class="past-tgl ${st.showPast ? 'on' : ''}" data-past aria-expanded="${st.showPast ? 'true' : 'false'}"><span aria-hidden="true">🕘</span><span class="tx"><b>${lang === 'es' ? 'Competiciones anteriores' : 'Aurreko lehiaketak'}</b><small>${past.length} ${lang === 'es' ? 'de esta temporada · la más reciente primero' : 'denboraldi honetan · berriena lehenik'}</small></span><span class="go" aria-hidden="true">${st.showPast ? '▴' : '▾'}</span></button><div id="lf-past"></div>` : ''}`;
     drawList(body.querySelector('#lf-res'), res);
+    if (past.length && st.showPast) drawList(body.querySelector('#lf-past'), past);
+    body.querySelector('[data-past]')?.addEventListener('click', () => { st.showPast = !st.showPast; drawFiltered(body, list); if (st.showPast) body.querySelector('[data-past]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     body.querySelectorAll('[data-lf]').forEach((x) => { x.onchange = () => { f[x.dataset.lf] = x.value; drawFiltered(body, list); }; });
     body.querySelectorAll('[data-lp]').forEach((x) => { x.onclick = () => { f.p = x.dataset.lp; drawFiltered(body, list); }; });
     body.querySelector('[data-ln]').onclick = () => { f.next = !f.next; drawFiltered(body, list); };
