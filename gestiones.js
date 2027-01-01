@@ -569,7 +569,7 @@ async function viewDocs(view, alive, col, folderId, admin) {
   const mine = docs.filter((d) => d.carpeta === f.id).sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
   const row = (d) => `<div class="idoc-row" data-doc="${esc(d.id)}">
       <span class="doc-ic">${fileIcon(d.mime || 'pdf')}</span>
-      <span class="doc-t"><strong>${esc(docName(d))}</strong><small>${d.designacion ? `${esc(tt(d.designacion.disc))} · ${esc(d.designacion.comp)} · <span class="sede-pill">${esc(d.designacion.sede)}</span>` : d.origen ? esc(d.origen) : `${tt('pubOn')} ${C.fmtDate(d.fecha)}`}</small></span>
+      <span class="doc-t"><strong>${esc(docName(d).replace(/_+/g, ' ').replace(/\.(pdf|docx?|xlsx?|pptx?|odt|jpe?g|png)$/i, ''))}</strong><small>${d.designacion ? `${esc(tt(d.designacion.disc))} · ${esc(d.designacion.comp)} · <span class="sede-pill">${esc(d.designacion.sede)}</span>` : d.origen ? esc(d.origen) : `${tt('pubOn')} ${C.fmtDate(d.fecha)}`}</small></span>
       ${admin ? `<button class="icon-btn" data-d-del="${esc(d.id)}" aria-label="✕">✕</button>` : '<span class="mi-go">›</span>'}</div>`;
   let list = '';
   if (f.designaciones) {

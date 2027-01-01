@@ -1421,3 +1421,15 @@ h2.lk-grp { font-size: .78rem; margin: 1rem 0 .4rem; }
 .past-tgl > span:first-child { font-size: 1.3rem; } .past-tgl .tx { flex: 1; display: grid; gap: .1rem; } .past-tgl .tx small { color: var(--gris); font-size: .8rem; }
 .past-tgl .go { font-size: 1.1rem; color: var(--turquesa); font-weight: 800; }
 #lf-past { opacity: .92; }
+
+/* v27.17: nombres de documento largos (con guiones bajos) dentro de la tarjeta */
+.idoc-row .doc-t { flex: 1; min-width: 0; } .idoc-row .doc-t strong { overflow-wrap: anywhere; word-break: break-word; }
+.idoc-row .icon-btn, .idoc-row .mi-go { flex: none; }
+
+/* v27.17: en toda la app, los textos largos (nombres de archivo con guiones bajos, enlaces, correos…) se parten
+   dentro de su recuadro en lugar de salirse de la pantalla */
+#view :is(h1, h2, h3, h4, p, li, dd, dt, td, th, label, blockquote, strong, b, small, a, .prose, .card) { overflow-wrap: anywhere; }
+.mi-t, .doc-t, .tx, .msg-t, .kd-tx, .u-row-t, .lk-res .tx { min-width: 0; }
+/* v27.17: los botones de caritas de «Valora la sede» ensanchaban la pantalla en móviles estrechos */
+.val-caras label { position: relative; } .val-caras input { left: 0; top: 0; width: 1px; height: 1px; margin: 0; }
+#view :is(.chip, .btn, .lkt, .pos, .badge, .sede-pill) { overflow-wrap: normal; }
