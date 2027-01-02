@@ -467,6 +467,7 @@ async function disponibilidad(view, alive, staff) {
     const pool = occ.find((o) => o.id === POOL_ID)?.items?.['p-arb'] || '';
     const itNom = (k) => (k === 'p-arb' ? tx('Epaileak', 'Árbitros/as') : nm(byId(k)));
     view.innerHTML = back(staff ? h('federacion') : h('')) + `<h1>📅 ${staff ? tx('Erabilgarritasuna eta blokeoak', 'Disponibilidad y bloqueos') : tx('Erabilgarritasuna', 'Disponibilidad')}</h1>
+      ${staff ? `<button type="button" class="btn secondary estado-pdf" id="est-pdf">📊 ${tx('Eskaeren egoera deskargatu (PDF)', 'Descargar estado de solicitudes (PDF)')}</button>` : ''}
       <section class="card"><div class="cal-nav"><button class="link" id="cm-p" aria-label="‹">‹</button><b>${MES[m - 1]} ${y}</b><button class="link" id="cm-n" aria-label="›">›</button></div>
         <div class="ces-cal gen">${cells}</div>
         <p class="fine"><span class="lg c"></span> ${tx('Zerbait lagata', 'Hay algo cedido')} · <span class="lg b"></span> ${tx('Zerbait blokeatuta', 'Hay algo bloqueado')}</p></section>
@@ -486,6 +487,17 @@ async function disponibilidad(view, alive, staff) {
       const items = Object.fromEntries(Object.entries(st.sel).filter(([, q]) => q > 0)); if (!Object.keys(items).length) return;
       try { await C.api.colAdd('cesionOcupacion', { manual: true, items, desde: st.a, hasta: st.b || st.a, motivo: e.target.mot.value.trim(), por: C.S.user.uid });
         C.toast(C.t('saved'), 'ok'); st.sel = {}; st.a = st.b = null; disponibilidad(view, alive, staff); } catch (err) { toastErr(err); } });
+    view.querySelector('#est-pdf')?.addEventListener('click', async (e) => {   // v27.20: estado de todas las solicitudes en un PDF
+      const b = e.currentTarget; const t0 = b.textContent; b.disabled = true; b.textContent = '⏳ ' + tx('PDFa prestatzen…', 'Preparando el PDF…');
+      try {
+        const { buildEstadoPdf } = await import('./cesion-estado.js');
+        const temp = temporadaCorta(new Date());
+        const todas = await C.api.colList('cesiones', []);
+        const l = todas.filter((c) => (c.temporada || temporadaCorta(new Date(c.ini))) === temp || ['pendiente', 'aceptada', 'firma', 'firmada', 'entregada'].includes(c.estado));
+        const bytes = await buildEstadoPdf(l, occ, temp);
+        C.openBlob(new Blob([bytes], { type: 'application/pdf' }), `${tx('Eskaeren egoera', 'Estado de solicitudes')} ${temp.replace('/', '-')}.pdf`);
+      } catch (err) { toastErr(err); }
+      b.disabled = false; b.textContent = t0; });
     view.querySelector('[data-ap]')?.addEventListener('click', (e) => { st.sel['p-arb'] = Math.min(+e.currentTarget.dataset.max, (st.sel['p-arb'] || 0) + 1); draw(); });
     view.querySelector('[data-am]')?.addEventListener('click', () => { st.sel['p-arb'] = Math.max(0, (st.sel['p-arb'] || 0) - 1); draw(); });
     view.querySelector('#pool')?.addEventListener('submit', async (e) => { e.preventDefault(); const n = Math.max(0, Math.min(500, +e.target.n.value || 0));

@@ -47,6 +47,7 @@ export async function viewPresidencia(view, alive, parts) {
     ${card(C.href('liquidaciones', L()), '🧾', tx('Likidazioak', 'Liquidaciones'), tx('Likidazio berria · Nireak', 'Nueva liquidación · Mis liquidaciones'))}
     ${card(hI('asamblea'), '🗳️', tx('Batzar Nagusia · helbideak eta botoak', 'Asamblea General · correos y votos'), tx('Batzarrera bidaltzen dena nork jasotzen duen', 'Quién recibe lo que se envía a la Asamblea'))}
     ${card(hI('zona/asamblea/docs'), '📚', tx('Batzar Nagusia · dokumentazioa', 'Asamblea General · documentación'), tx('Aktak, kontuak, aurrekontuak, deialdiak…', 'Actas, cuentas, presupuestos, convocatorias…'))}
+    ${card(hI('zona/junta/docs'), '🏛️', tx('Zuzendaritza Batzordea · dokumentazioa', 'Junta Directiva · documentación'), tx('Zuk bakarrik argitaratzen duzu; Zuzendaritza Batzordeak bakarrik ikusten du', 'Solo tú publicas; solo la Junta Directiva lo ve'))}
   </div>`;   // v20: sin «Gestión GIF» (el presidente/a ya no tiene los accesos del personal GIF)
 }
 

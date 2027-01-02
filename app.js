@@ -1227,7 +1227,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 //  Si la persona está escribiendo (formulario a medias o una ventana abierta),
 //  no recarga: muestra «Hay una versión nueva · Actualizar» para no perder lo escrito.
 // ---------------------------------------------------------------------
-const APP_VERSION = '27.19';
+const APP_VERSION = '27.20';
 let escribiendo = false;
 document.addEventListener('input', (e) => { if (e.target?.closest?.('form, textarea, [contenteditable]') && !e.target.matches?.('[type=search], [data-fq]')) escribiendo = true; }, true);
 window.addEventListener('hashchange', () => { escribiendo = false; });

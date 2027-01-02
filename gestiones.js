@@ -326,6 +326,11 @@ export async function viewIntranetV11(view, alive, extra, sendSection) {
   if (parts[0] === 'presidencia') return viewPresidencia(view, alive, parts);   // v16
   if (parts[0] === 'asamblea') return viewAsamblea(view, alive);                 // v20: correos y votos de la Asamblea
   // v20: documentación de la Asamblea General (clubes la ven; la gestionan el personal GIF y la presidencia)
+  // v27.20: documentación de la Junta Directiva: la publica solo la presidencia; la ven solo la Junta Directiva y la presidencia
+  if (parts[0] === 'zona' && parts[1] === 'junta') {
+    if (!C.hasRole('presidente') && !C.hasRole('directivo')) { view.innerHTML = `<div class="card notice">🔒 ${C.t('noAccess')}</div>`; return; }
+    return viewDocs(view, alive, 'junta', parts[3] || null, C.hasRole('presidente'));
+  }
   if (parts[0] === 'zona' && parts[1] === 'asamblea') {
     const adm = staff || C.hasRole('presidente');
     if (!adm && !C.hasRole('club')) { view.innerHTML = `<div class="card notice">🔒 ${C.t('noAccess')}</div>`; return; }
@@ -451,6 +456,7 @@ function zoneHome(view, col, admin) {
     ${col === 'juez' ? card(C.href('arbitral', C.S.lang), '🗳️', C.S.lang === 'es' ? 'Encuestas, incidencias y comunidad' : 'Inkestak, gorabeherak eta komunitatea', C.S.lang === 'es' ? 'Disponibilidad, avisar a la federación, hablar entre árbitros/as' : 'Erabilgarritasuna, federazioari abisatu, epaileen artean hitz egin') : ''}
     ${card(hIntranet(`zona/${col}/gestiones`), '🗂️', tt('gestiones'), gestSub(col))}
     ${card(hIntranet(`zona/${col}/docs`), '📚', tt('docs'), tt('docsSub'))}
+    ${col === 'directivo' && (C.hasRole('directivo') || C.hasRole('presidente')) ? card(hIntranet('zona/junta/docs'), '🏛️', C.S.lang === 'es' ? 'Junta Directiva · documentación' : 'Zuzendaritza Batzordea · dokumentazioa', C.S.lang === 'es' ? 'Lo que publica la presidencia solo para la Junta Directiva' : 'Lehendakaritzak Zuzendaritza Batzordearentzat bakarrik argitaratutakoa') : ''}
   </div>`;
 }
 const gestSub = (col) => (col === 'club' || col === 'tecnico' ? tt('casos') + ' · ' + tt('cesiones') + (C.S.lang === 'es' ? ' · sedes · promesas' : ' · egoitzak · promesak') : col === 'externo' ? tt('casos') + ' · ' + tt('cesiones') : LIQ_ROLES.includes(col) ? tt('gestionesSub') : tt('gestionesSubX'));
@@ -485,7 +491,8 @@ const SEASONS = () => { const cur = temporadaDe(); const y0 = 2026; const y = Nu
 async function viewDocs(view, alive, col, folderId, admin) {
   const st = (C.S.docs ||= { temporada: temporadaDe() });
   const base = `zona/${col}/docs`;   // v16: también sin ser administración (antes 'docs' y se perdía el colectivo con varios roles)
-  const up = col === 'asamblea' ? (C.hasRole('club') ? hIntranet('zona/club/docs') : C.isStaff() ? hIntranet('') : hIntranet('presidencia'))
+  const up = col === 'junta' ? (C.hasRole('presidente') ? hIntranet('presidencia') : hIntranet('zona/directivo'))
+    : col === 'asamblea' ? (C.hasRole('club') ? hIntranet('zona/club/docs') : C.isStaff() ? hIntranet('') : hIntranet('presidencia'))
     : (col === 'ctgn' || col === 'tecnicoCTGN') && !C.isStaff() ? C.href('ctgn', C.S.lang) : col === 'tecnicoCTGN' || (col === 'ctgn' && C.isStaff() && !C.isCTGNMgr()) ? hIntranet('') : hIntranet('zona/' + col);
   // v16: apartado con lo que envía la presidencia (Asamblea General / Junta Directiva / Presidencia)
   // v20: sin apartado de la presidencia en el CTGN, técnicos/as CTGN y entidades externas
@@ -497,8 +504,8 @@ async function viewDocs(view, alive, col, folderId, admin) {
     [carpetas, docs] = await Promise.all([C.api.listCarpetas(st.temporada, col), C.api.listDocumentos(st.temporada, col)]);
     // Primera vez: carpetas iniciales del equipo arbitral
     // v20: carpetas iniciales de la Asamblea General
-    if (admin && col === 'asamblea' && st.temporada === temporadaDe() && !carpetas.length) {
-      let o = 0; for (const [eu, esN] of SEED_ASAM) await C.api.addCarpeta({ temporada: st.temporada, colectivo: 'asamblea', nombre_eu: eu, nombre_es: esN, orden: ++o });
+    if (admin && (col === 'asamblea' || col === 'junta') && st.temporada === temporadaDe() && !carpetas.length) {
+      let o = 0; for (const [eu, esN] of (col === 'junta' ? SEED_JUNTA : SEED_ASAM)) await C.api.addCarpeta({ temporada: st.temporada, colectivo: col, nombre_eu: eu, nombre_es: esN, orden: ++o });
       carpetas = await C.api.listCarpetas(st.temporada, col);
     }
     if (admin && col === 'juez' && st.temporada === temporadaDe()) {
@@ -514,7 +521,7 @@ async function viewDocs(view, alive, col, folderId, admin) {
   const bindSeason = () => bindSeasonBar(view, stS, () => { st.temporada = `${stS.temp.slice(0, 4)}-${Number(stS.temp.slice(0, 4)) + 1}`; location.hash = hIntranet(base); viewDocs(view, alive, col, null, admin); });
 
   if (!folderId) {
-    view.innerHTML = back(up) + `<h1>${col === 'asamblea' ? '🗳️ ' + (C.S.lang === 'es' ? 'Asamblea General' : 'Batzar Nagusia') : `📚 ${tt('docs')}${admin || col === 'tecnicoCTGN' ? ' · ' + esc(C.ROLE_LABELS[col][C.S.lang]) : ''}`}</h1>${seasonSel}
+    view.innerHTML = back(up) + `<h1>${col === 'junta' ? '🏛️ ' + (C.S.lang === 'es' ? 'Junta Directiva · documentación' : 'Zuzendaritza Batzordea · dokumentazioa') : col === 'asamblea' ? '🗳️ ' + (C.S.lang === 'es' ? 'Asamblea General' : 'Batzar Nagusia') : `📚 ${tt('docs')}${admin || col === 'tecnicoCTGN' ? ' · ' + esc(C.ROLE_LABELS[col][C.S.lang]) : ''}`}</h1>${seasonSel}
       ${conPres ? `<div class="mi-list">${card(hIntranet(`${base}/_pres`), col === 'asamblea' ? '📨' : '🏛️', apartadoPres(col), col === 'asamblea' ? (C.S.lang === 'es' ? 'Convocatorias y comunicaciones a la Asamblea, por fecha' : 'Batzarrerako deialdiak eta komunikazioak, dataren arabera') : (C.S.lang === 'es' ? 'Comunicaciones de la presidencia, por fecha' : 'Lehendakaritzaren komunikazioak, dataren arabera'))}
         ${col === 'club' ? card(hIntranet('zona/asamblea/docs'), '🗳️', C.S.lang === 'es' ? 'Asamblea General' : 'Batzar Nagusia', C.S.lang === 'es' ? 'Convocatorias, actas, cuentas, presupuestos, memorias, elecciones' : 'Deialdiak, aktak, kontuak, aurrekontuak, memoriak, hauteskundeak') : ''}</div>` : ''}
       <div class="mi-list">${carpetas.length ? carpetas.map((f) => {
@@ -552,15 +559,15 @@ async function viewDocs(view, alive, col, folderId, admin) {
             let orden = carpetas.length;
             for (const x of D.c) {
               const d = { nombre_eu: x.eu, nombre_es: x.es, oculto: !!x.oculto, designaciones: !!x.desig, porDisciplina: !!x.pordisc };
-              if (carpetas.some((f) => f.id === x.id)) await C.api.updateCarpeta(x.id, d);
+              if (carpetas.some((f) => f.id === x.id)) await C.api.updateCarpeta(x.id, d, col);
               else await C.api.addCarpeta({ temporada: st.temporada, colectivo: col, ...d, orden: ++orden });
             }
             m.remove(); viewDocs(view, alive, col, null, admin);
           } });
       };
       view.querySelectorAll('[data-f-del]').forEach((b) => { b.onclick = async (e) => { e.preventDefault(); if (!(await confirmSheet({ titulo: C.S.lang === 'es' ? 'Borrar la carpeta' : 'Karpeta ezabatu', borra: [C.S.lang === 'es' ? 'La carpeta y todos sus documentos de la app' : 'Karpeta eta bere dokumentu guztiak aplikaziotik'], conserva: [C.S.lang === 'es' ? 'Los archivos en Google Drive' : 'Fitxategiak Google Driven'] }))) return;
-        const f = b.dataset.fDel; for (const d of docs.filter((x) => x.carpeta === f)) await C.api.deleteDocumento(d.id);
-        await C.api.deleteCarpeta(f); viewDocs(view, alive, col, null, admin); }; });
+        const f = b.dataset.fDel; for (const d of docs.filter((x) => x.carpeta === f)) await C.api.deleteDocumento(d.id, col);
+        await C.api.deleteCarpeta(f, col); viewDocs(view, alive, col, null, admin); }; });
     }
     return;
   }
@@ -587,13 +594,14 @@ async function viewDocs(view, alive, col, folderId, admin) {
     ${admin ? `<button class="btn" id="d-add">＋ ${tt('addDoc')}</button>` : ''}
     <div class="card idoc-list">${list || `<p class="muted">${tt('emptyFolder')}</p>`}</div>`;
   view.querySelectorAll('[data-doc]').forEach((el) => { el.onclick = (e) => { if (e.target.closest('[data-d-del]')) return; const d = mine.find((x) => x.id === el.dataset.doc);
-    if (d.url) window.open(d.url, '_blank', 'noopener'); else C.openPdf(d.driveId, d.nombre); }; });
+    if (d.url) window.open(d.url, '_blank', 'noopener'); else if (col === 'junta') openPrivate(d.driveId, { col: 'juntaDocs', id: d.id }, d.nombre); else C.openPdf(d.driveId, d.nombre); }; });   // v27.20: la Junta, archivo privado
   if (admin) {
     view.querySelector('#d-add').onclick = () => docDialog(f, col, st.temporada, (fid) => { if (fid !== folderId) location.hash = hIntranet(`${base}/${fid}`); else viewDocs(view, alive, col, folderId, admin); }, carpetas);
-    view.querySelectorAll('[data-d-del]').forEach((b) => { b.onclick = async () => { if (!(await confirmSheet({ titulo: C.S.lang === 'es' ? 'Borrar el documento' : 'Dokumentua ezabatu', borra: [C.S.lang === 'es' ? 'El documento de esta carpeta' : 'Karpeta honetako dokumentua'], conserva: [C.S.lang === 'es' ? 'El archivo en Google Drive' : 'Fitxategia Google Driven'] }))) return; await C.api.deleteDocumento(b.dataset.dDel); viewDocs(view, alive, col, folderId, admin); }; });
+    view.querySelectorAll('[data-d-del]').forEach((b) => { b.onclick = async () => { if (!(await confirmSheet({ titulo: C.S.lang === 'es' ? 'Borrar el documento' : 'Dokumentua ezabatu', borra: [C.S.lang === 'es' ? 'El documento de esta carpeta' : 'Karpeta honetako dokumentua'], conserva: [C.S.lang === 'es' ? 'El archivo en Google Drive' : 'Fitxategia Google Driven'] }))) return; await C.api.deleteDocumento(b.dataset.dDel, col); viewDocs(view, alive, col, folderId, admin); }; });
   }
 }
-const SIN_PRES = ['ctgn', 'tecnicoCTGN', 'externo'];
+const SIN_PRES = ['ctgn', 'tecnicoCTGN', 'externo', 'junta'];
+const SEED_JUNTA = [['Deialdiak', 'Convocatorias'], ['Aktak', 'Actas'], ['Kontuak eta aurrekontuak', 'Cuentas y presupuestos'], ['Txostenak', 'Informes'], ['Bestelakoak', 'Otros']];   // v27.20
 const SEED_ASAM = [['Aktak', 'Actas'], ['Kontuak', 'Cuentas'], ['Aurrekontuak', 'Presupuestos'], ['Memoriak', 'Memorias'],
   ['Ohiko deialdiak', 'Convocatorias ordinarias'], ['Ezohiko deialdiak', 'Convocatorias extraordinarias'], ['Hauteskundeak', 'Elecciones']];
 // v12: carpetas y documentos iniciales del equipo arbitral (normativas de natación y waterpolo)
@@ -666,7 +674,7 @@ const NUEVA = '__nueva';
 async function docDialog(f, col, temporada, done, carpetas = []) {
   const L0 = C.S.lang === 'es';
   // v20.1 (seguridad): el explorador del Drive y «pegar enlace» solo para el personal GIF y la administración
-  const conDrive = C.isStaff();
+  const conDrive = C.isStaff() && col !== 'junta';   // v27.20: en la Junta, solo desde el dispositivo (archivo privado)
   let src = conDrive ? 'explorer' : 'pc'; let comps = [];
   const sel = new Map();   // id → { name, mime }
   const folders = carpetas.length ? carpetas : (f ? [f] : []);

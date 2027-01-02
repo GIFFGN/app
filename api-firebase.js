@@ -54,6 +54,9 @@ const googleProvider = () => {
   return p;
 };
 
+const colCarp = (c) => (c === 'junta' ? 'juntaCarpetas' : 'intranetCarpetas');   // v27.20
+const colDocs = (c) => (c === 'junta' ? 'juntaDocs' : 'intranetDocs');
+
 export default {
   async init(config) {
     cfg = config;
@@ -338,17 +341,18 @@ export default {
   async markConsultaLeida(id) { await updateDoc(doc(db, 'consultas', id), { leida: true }); },
 
   // ---------- Documentación de la Intranet ----------
+  // v27.20: la documentación de la Junta Directiva va en sus propias colecciones (solo la ven la Junta y la presidencia)
   async listCarpetas(temporada, colectivo) {
-    return (await getDocs(query(collection(db, 'intranetCarpetas'), where('temporada', '==', temporada), where('colectivo', '==', colectivo)))).docs.map((d) => ({ id: d.id, ...d.data() }));
+    return (await getDocs(query(collection(db, colCarp(colectivo)), where('temporada', '==', temporada), where('colectivo', '==', colectivo)))).docs.map((d) => ({ id: d.id, ...d.data() }));
   },
-  async addCarpeta(d) { return (await addDoc(collection(db, 'intranetCarpetas'), { ...d, creada: serverTimestamp() })).id; },   // v20: devuelve el id
-  async updateCarpeta(id, d) { await updateDoc(doc(db, 'intranetCarpetas', id), d); },
-  async deleteCarpeta(id) { await deleteDoc(doc(db, 'intranetCarpetas', id)); },
+  async addCarpeta(d) { return (await addDoc(collection(db, colCarp(d.colectivo)), { ...d, creada: serverTimestamp() })).id; },   // v20: devuelve el id
+  async updateCarpeta(id, d, colectivo) { await updateDoc(doc(db, colCarp(colectivo), id), d); },
+  async deleteCarpeta(id, colectivo) { await deleteDoc(doc(db, colCarp(colectivo), id)); },
   async listDocumentos(temporada, colectivo) {
-    return (await getDocs(query(collection(db, 'intranetDocs'), where('temporada', '==', temporada), where('colectivo', '==', colectivo)))).docs.map((d) => ({ id: d.id, ...d.data(), fecha: ms(d.data().fecha) }));
+    return (await getDocs(query(collection(db, colDocs(colectivo)), where('temporada', '==', temporada), where('colectivo', '==', colectivo)))).docs.map((d) => ({ id: d.id, ...d.data(), fecha: ms(d.data().fecha) }));
   },
-  async addDocumento(d) { await addDoc(collection(db, 'intranetDocs'), { ...d, fecha: serverTimestamp() }); },
-  async deleteDocumento(id) { await deleteDoc(doc(db, 'intranetDocs', id)); },
+  async addDocumento(d) { await addDoc(collection(db, colDocs(d.colectivo)), { ...d, fecha: serverTimestamp() }); },
+  async deleteDocumento(id, colectivo) { await deleteDoc(doc(db, colDocs(colectivo), id)); },
 
   // =================================================================
   //  v12 · Acceso genérico a las colecciones nuevas (CTGN, cesiones,

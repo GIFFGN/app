@@ -1448,3 +1448,6 @@ h2.lk-grp { font-size: .78rem; margin: 1rem 0 .4rem; }
 #tipo .seg { display: flex; flex-wrap: wrap; gap: .4rem; } #tipo .chip { cursor: pointer; } #tipo .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 #tipo .chip.on { background: var(--azul, #0b3a64); color: #fff; }
 .ces-it .pers-t { text-align: right; font-size: .9rem; font-weight: 600; }
+
+/* v27.20: botón del PDF de estado de solicitudes */
+.estado-pdf { width: 100%; margin: 0 0 1rem; }
