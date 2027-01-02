@@ -27,6 +27,9 @@ const EST = {
 };
 const pill = (c) => `<span class="st-pill ${EST[c.estado][2]}">${esc(tx(EST[c.estado][0], EST[c.estado][1]))}</span>`;
 const solapa = (a1, a2, b1, b2) => !(a2 < b1 || b2 < a1);
+const MES_EU = ['Urtarrila', 'Otsaila', 'Martxoa', 'Apirila', 'Maiatza', 'Ekaina', 'Uztaila', 'Abuztua', 'Iraila', 'Urria', 'Azaroa', 'Abendua'];
+const MES_ES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const MES_N = () => (es() ? MES_ES : MES_EU);
 const nItems = (c) => Object.values(c.items || {}).reduce((s, q) => s + q, 0);
 // v27.18: una sola «Nueva solicitud»; la federación decide el tipo (cesión gratuita, contratación de pago o patrocinio)
 const TIPOS = { cesion: ['Lagapena (doan)', 'Cesión (gratuita)'], contratacion: ['Kontratazioa (ordainpekoa)', 'Contratación (de pago)'], patrocinio: ['Babesletza', 'Patrocinio'] };
@@ -467,7 +470,13 @@ async function disponibilidad(view, alive, staff) {
     const pool = occ.find((o) => o.id === POOL_ID)?.items?.['p-arb'] || '';
     const itNom = (k) => (k === 'p-arb' ? tx('Epaileak', 'Árbitros/as') : nm(byId(k)));
     view.innerHTML = back(staff ? h('federacion') : h('')) + `<h1>📅 ${staff ? tx('Erabilgarritasuna eta blokeoak', 'Disponibilidad y bloqueos') : tx('Erabilgarritasuna', 'Disponibilidad')}</h1>
-      ${staff ? `<button type="button" class="btn secondary estado-pdf" id="est-pdf">📊 ${tx('Eskaeren egoera deskargatu (PDF)', 'Descargar estado de solicitudes (PDF)')}</button>` : ''}
+      ${staff ? (() => { const y0 = +temporadaCorta(new Date()).slice(0, 4); const cur = isoDay().slice(0, 7);   // v27.21: varios meses o temporada completa
+        const ms = []; for (let i = 0; i < 12; i++) { const d = new Date(y0, 9 + i, 1); ms.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); }
+        const sel = st.estMeses || [cur]; const todo = ms.every((m) => sel.includes(m));
+        return `<section class="card form estado-pdf"><h3>📊 ${tx('Eskaeren egoera (PDF)', 'Estado de solicitudes (PDF)')}</h3><p class="fine">${tx('Aukeratu hilabete bat edo gehiago, edo denboraldi osoa.', 'Elige uno o varios meses, o la temporada completa.')}</p>
+          <div class="mes-pick"><label class="chip mes-all ${todo ? 'on' : ''}"><input type="checkbox" id="est-all" ${todo ? 'checked' : ''}> ${tx('Denboraldi osoa', 'Temporada completa')} ${y0}-${String(y0 + 1).slice(2)}</label>
+            ${ms.map((m) => `<label class="chip ${sel.includes(m) ? 'on' : ''}"><input type="checkbox" data-mes="${m}" ${sel.includes(m) ? 'checked' : ''}> ${MES_N()[+m.slice(5) - 1].slice(0, 3)} ${m.slice(2, 4)}</label>`).join('')}</div>
+          <button type="button" class="btn" id="est-pdf">⬇ ${tx('Deskargatu', 'Descargar')}</button></section>`; })() : ''}
       <section class="card"><div class="cal-nav"><button class="link" id="cm-p" aria-label="‹">‹</button><b>${MES[m - 1]} ${y}</b><button class="link" id="cm-n" aria-label="›">›</button></div>
         <div class="ces-cal gen">${cells}</div>
         <p class="fine"><span class="lg c"></span> ${tx('Zerbait lagata', 'Hay algo cedido')} · <span class="lg b"></span> ${tx('Zerbait blokeatuta', 'Hay algo bloqueado')}</p></section>
@@ -487,15 +496,25 @@ async function disponibilidad(view, alive, staff) {
       const items = Object.fromEntries(Object.entries(st.sel).filter(([, q]) => q > 0)); if (!Object.keys(items).length) return;
       try { await C.api.colAdd('cesionOcupacion', { manual: true, items, desde: st.a, hasta: st.b || st.a, motivo: e.target.mot.value.trim(), por: C.S.user.uid });
         C.toast(C.t('saved'), 'ok'); st.sel = {}; st.a = st.b = null; disponibilidad(view, alive, staff); } catch (err) { toastErr(err); } });
+    view.querySelector('#est-all')?.addEventListener('change', (e) => { view.querySelectorAll('[data-mes]').forEach((x) => { x.checked = e.target.checked; x.parentElement.classList.toggle('on', x.checked); }); e.target.parentElement.classList.toggle('on', e.target.checked); });
+    view.querySelectorAll('[data-mes]').forEach((x) => { x.onchange = () => { x.parentElement.classList.toggle('on', x.checked); const all = [...view.querySelectorAll('[data-mes]')].every((y) => y.checked); const a = view.querySelector('#est-all'); a.checked = all; a.parentElement.classList.toggle('on', all); }; });
     view.querySelector('#est-pdf')?.addEventListener('click', async (e) => {   // v27.20: estado de todas las solicitudes en un PDF
       const b = e.currentTarget; const t0 = b.textContent; b.disabled = true; b.textContent = '⏳ ' + tx('PDFa prestatzen…', 'Preparando el PDF…');
       try {
         const { buildEstadoPdf } = await import('./cesion-estado.js');
-        const temp = temporadaCorta(new Date());
+        const temp = temporadaCorta(new Date()); const y0 = +temp.slice(0, 4);
+        const meses = [...view.querySelectorAll('[data-mes]:checked')].map((x) => x.dataset.mes).sort(); st.estMeses = meses;
+        if (!meses.length) { C.toast(tx('Aukeratu hilabete bat gutxienez.', 'Elige al menos un mes.'), 'error'); b.disabled = false; b.textContent = t0; return; }
+        const todo = meses.length === 12; const nom = (m, lg) => `${(lg === 'es' ? MES_ES : MES_EU)[+m.slice(5) - 1]} ${m.slice(0, 4)}`;
+        // seguidos → «Octubre 2026 – Marzo 2027»; sueltos → lista (abreviada si son más de 3)
+        const idx = (m) => +m.slice(0, 4) * 12 + +m.slice(5); const seguidos = meses.every((m, i) => !i || idx(m) === idx(meses[i - 1]) + 1);
+        const txt = (lg) => (todo ? `${lg === 'es' ? 'Temporada completa' : 'Denboraldi osoa'} ${temp.replace('/', '-')}` : meses.length === 1 ? nom(meses[0], lg)
+          : seguidos ? `${nom(meses[0], lg)} - ${nom(meses[meses.length - 1], lg)}` : meses.map((m) => (meses.length > 3 ? nom(m, lg).slice(0, 3) + ' ' + m.slice(2, 4) : nom(m, lg))).join(', '));
+        const per = { meses, eu: txt('eu'), es: txt('es') };
         const todas = await C.api.colList('cesiones', []);
-        const l = todas.filter((c) => (c.temporada || temporadaCorta(new Date(c.ini))) === temp || ['pendiente', 'aceptada', 'firma', 'firmada', 'entregada'].includes(c.estado));
-        const bytes = await buildEstadoPdf(l, occ, temp);
-        C.openBlob(new Blob([bytes], { type: 'application/pdf' }), `${tx('Eskaeren egoera', 'Estado de solicitudes')} ${temp.replace('/', '-')}.pdf`);
+        const l = todas.filter((c) => meses.some((m) => solapa(c.ini || '', c.fin || c.ini || '', `${m}-01`, `${m}-31`)));   // evento en alguno de los meses
+        const bytes = await buildEstadoPdf(l, occ, temp, per);
+        C.openBlob(new Blob([bytes], { type: 'application/pdf' }), `${tx('Eskaeren egoera', 'Estado de solicitudes')} ${todo ? temp.replace('/', '-') : meses.length === 1 ? meses[0] : meses[0] + '_' + meses[meses.length - 1]}.pdf`);
       } catch (err) { toastErr(err); }
       b.disabled = false; b.textContent = t0; });
     view.querySelector('[data-ap]')?.addEventListener('click', (e) => { st.sel['p-arb'] = Math.min(+e.currentTarget.dataset.max, (st.sel['p-arb'] || 0) + 1); draw(); });

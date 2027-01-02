@@ -1451,3 +1451,7 @@ h2.lk-grp { font-size: .78rem; margin: 1rem 0 .4rem; }
 
 /* v27.20: botón del PDF de estado de solicitudes */
 .estado-pdf { width: 100%; margin: 0 0 1rem; }
+/* v27.21: selección de meses del PDF */
+.mes-pick { display: flex; flex-wrap: wrap; gap: .4rem; margin: .3rem 0 .8rem; }
+.mes-pick .chip { cursor: pointer; position: relative; } .mes-pick .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mes-pick .chip.on { background: var(--azul, #0b3a64); color: #fff; } .mes-pick .mes-all { flex-basis: 100%; justify-content: center; }

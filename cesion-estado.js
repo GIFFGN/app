@@ -24,19 +24,21 @@ const tipoDe = (c) => c.tipo || (c.servicio ? 'contratacion' : 'cesion');
 const GRUPOS_PDF = [['pendiente', ['pendiente'], 'Berrikusteko zain', 'Pendientes de revisar'], ['curso', ['aceptada', 'firma', 'firmada', 'entregada'], 'Martxan', 'En curso'], ['fin', ['cerrada', 'rechazada'], 'Amaituak', 'Terminadas']];
 const solapa = (a1, a2, b1, b2) => !(a2 < b1 || b2 < a1);
 
-/** list: solicitudes (cesiones) · occ: cesionOcupacion · temp: «2026/27» */
-export async function buildEstadoPdf(list, occ, temp) {
+/** list: solicitudes (cesiones) · occ: cesionOcupacion · temp: «2026/27» · per: { meses: ['2027-01', …] , eu, es } meses elegidos (v27.21: selección múltiple) */
+export async function buildEstadoPdf(list, occ, temp, per) {
   const C = X.C; const L = C.S.lang;
   const { PDFDocument, StandardFonts, rgb } = await pdfLib();
   const doc = await PDFDocument.create();
-  doc.setTitle(`Eskaeren egoera - Estado de solicitudes ${temp}`); doc.setAuthor('GIF-FGN');
+  doc.setTitle(`Eskaeren egoera - Estado de solicitudes ${per ? per.es : temp}`); doc.setAuthor('GIF-FGN');
   const F = await doc.embedFont(StandardFonts.Helvetica); const B = await doc.embedFont(StandardFonts.HelveticaBold);
   let logo = null; try { logo = await doc.embedPng(await fetchBytes('logo-gif-completo.png')); } catch (e) { console.warn(e); }
   const W = 595.28; const H = 841.89; const M = 36; const CW = W - 2 * M;
   const c3 = (a) => rgb(a[0], a[1], a[2]);
   const K = { azul: rgb(0.04, 0.5, 0.76), turq: rgb(0.24, 0.74, 0.71), marino: rgb(0.04, 0.18, 0.36), gris: rgb(0.42, 0.47, 0.53), txt: rgb(0.11, 0.15, 0.2), claro: rgb(0.95, 0.97, 0.99), linea: rgb(0.87, 0.9, 0.93), blanco: rgb(1, 1, 1) };
   const nm = (it) => (L === 'es' ? it.es : it.eu);
-  const hoy = isoDay();
+  const hoy = isoDay(); const MES = per?.meses?.length ? per.meses.map((m) => [`${m}-01`, `${m}-31`]) : [['0000-01-01', '9999-12-31']];
+  const enPer = (a, b) => MES.some(([x, z]) => solapa(a, b || a, x, z));
+  const perTxt = per ? `${per.eu} / ${per.es}` : `Denboraldia / Temporada ${temp}`;
   let pg = null; let y = 0; let nPag = 0;
   const T = (s, x, yy, size, o = {}) => { const f = o.bold ? B : F; const t = pdfSafe(s); pg.drawText(t, { x: o.right ? x - f.widthOfTextAtSize(t, size) : o.center ? x - f.widthOfTextAtSize(t, size) / 2 : x, y: yy, size, font: f, color: o.color || K.txt }); return f.widthOfTextAtSize(t, size); };
   const ancho = (s, size, bold) => (bold ? B : F).widthOfTextAtSize(pdfSafe(s), size);
@@ -58,12 +60,12 @@ export async function buildEstadoPdf(list, occ, temp) {
       T('ESKAEREN EGOERA', M + 150, H - 46, 19, { bold: true, color: K.blanco });
       T('Estado de solicitudes', M + 150, H - 64, 13, { color: K.turq, bold: true });
       T('Materiala eta langileak · Material y personal', M + 150, H - 80, 8.5, { color: K.blanco });
-      T(`Denboraldia / Temporada ${temp}  ·  ${dmy(hoy)}`, M + 150, H - 94, 8.5, { color: K.blanco });
+      T(corta(perTxt, 8.5, W - 2 * M - 150), M + 150, H - 94, 8.5, { color: K.blanco }); T(`${L === 'es' ? 'Generado el' : 'Sortua'} ${dmy(hoy)}`, M + 150, H - 105, 7, { color: K.turq });
       y = H - 140;
     } else {
       R(0, H - 40, W, 40, K.marino); R(0, H - 43, W, 3, K.turq);
       T('ESKAEREN EGOERA · Estado de solicitudes', M, H - 25, 10, { bold: true, color: K.blanco });
-      T(`${temp} · ${dmy(hoy)}`, W - M, H - 25, 8, { color: K.turq, right: true });
+      T(corta(`${perTxt} · ${dmy(hoy)}`, 8, 230), W - M, H - 25, 8, { color: K.turq, right: true });
       y = H - 66;
     }
     if (titulo) seccion(titulo);
@@ -159,15 +161,15 @@ export async function buildEstadoPdf(list, occ, temp) {
   }
 
   // ---------- 3 · Material por fechas ----------
-  const activas = list.filter((c) => ['pendiente', 'aceptada', 'firma', 'firmada', 'entregada'].includes(c.estado) && (c.devolucion || c.fin || '') >= hoy);
-  const bloqs = occ.filter((o) => o.manual && o.hasta >= hoy);
+  const activas = list.filter((c) => c.estado !== 'rechazada' && enPer(c.entrega || c.ini, c.devolucion || c.fin || c.ini));
+  const bloqs = occ.filter((o) => o.manual && enPer(o.desde, o.hasta));
   const filas = CATALOGO.map((it) => ({ it, usos: [
     ...activas.filter((c) => c.items?.[it.id]).map((c) => ({ q: c.items[it.id], a: c.entrega, b: c.devolucion, quien: c.entidad?.nom || c.club || '', num: c.numero || '', est: c.estado })),
     ...bloqs.filter((o) => o.items?.[it.id]).map((o) => ({ q: o.items[it.id], a: o.desde, b: o.hasta, quien: (L === 'es' ? 'Bloqueo' : 'Blokeoa') + (o.motivo ? ': ' + o.motivo : ''), num: '', est: 'bloq' })),
   ].sort((x, z) => String(x.a).localeCompare(String(z.a))) })).filter((f) => f.usos.length);
   pagina(); seccion(['Materiala dataka', 'Material por fechas'], K.azul);
-  T(L === 'es' ? 'Lo pedido, comprometido o bloqueado desde hoy. Las solicitudes por revisar aún no ocupan el material.' : 'Gaurtik aurrera eskatua, konprometitua edo blokeatua. Berrikusteko daudenek ez dute materiala oraindik hartzen.', M, y, 7.5, { color: K.gris }); y -= 18;
-  if (!filas.length) { T(L === 'es' ? 'No hay material pedido ni bloqueado.' : 'Ez dago materialik eskatuta edo blokeatuta.', M + 12, y, 8, { color: K.gris }); y -= 20; }
+  T(L === 'es' ? 'Lo pedido, comprometido o bloqueado en este periodo. Las solicitudes por revisar aún no ocupan el material.' : 'Aldi honetan eskatua, konprometitua edo blokeatua. Berrikusteko daudenek ez dute materiala oraindik hartzen.', M, y, 7.5, { color: K.gris }); y -= 18;
+  if (!filas.length) { T(L === 'es' ? 'No hay material pedido ni bloqueado en este periodo.' : 'Ez dago materialik eskatuta edo blokeatuta aldi honetan.', M + 12, y, 8, { color: K.gris }); y -= 20; }
   for (const f of filas) {
     const h = 20 + f.usos.length * 12; need(h + 6, ['Materiala dataka', 'Material por fechas']);
     R(M, y - 14, CW, 18, K.claro); T(corta(nm(f.it), 8.5, CW - 110, true), M + 8, y - 9, 8.5, { bold: true, color: K.marino });
@@ -186,11 +188,11 @@ export async function buildEstadoPdf(list, occ, temp) {
 
   // ---------- 4 · Personal por día ----------
   const dias = {};
-  for (const c of list.filter((x) => x.estado !== 'rechazada' && x.estado !== 'cerrada')) for (const d of c.personal || []) { if (d.dia < hoy) continue; const l = persDia(d); if (!l.length) continue; (dias[d.dia] ||= []).push({ c, l, d }); }
+  for (const c of list.filter((x) => x.estado !== 'rechazada')) for (const d of c.personal || []) { if (!enPer(d.dia, d.dia)) continue; const l = persDia(d); if (!l.length) continue; (dias[d.dia] ||= []).push({ c, l, d }); }
   const pool = occ.find((o) => o.id === POOL_ID)?.items?.['p-arb'];
   y -= 6; need(80); seccion(['Langileak egunez egun', 'Personal por día'], K.turq);
   const ks = Object.keys(dias).sort();
-  if (!ks.length) { T(L === 'es' ? 'No hay personal pedido desde hoy.' : 'Ez dago langilerik eskatuta gaurtik aurrera.', M + 12, y, 8, { color: K.gris }); y -= 20; }
+  if (!ks.length) { T(L === 'es' ? 'No hay personal pedido en este periodo.' : 'Ez dago langilerik eskatuta aldi honetan.', M + 12, y, 8, { color: K.gris }); y -= 20; }
   for (const dia of ks) {
     const rows = dias[dia]; const h = 22 + rows.reduce((s, r) => s + r.l.length * 10 + 4, 0);
     need(h + 6, ['Langileak egunez egun', 'Personal por día']);
