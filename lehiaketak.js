@@ -674,26 +674,28 @@ async function vIgo(view, alive) {
   const paso1 = () => {
     view.innerHTML = back(H()) + `<h1 class="lk-h1">⬆️ ${tx('Emaitzak igo', 'Subir resultados')}</h1>
       <div class="card lk-steps"><b>${tx('Meet Manager-en:', 'En Meet Manager:')}</b><ol><li>${tx('Esportatu › Lenex › Emaitzak', 'Exportar › Lenex › Resultados')}</li><li>${tx('Gorde fitxategia (.lxf) ordenagailuan edo mugikorrean', 'Guarda el archivo (.lxf) en el ordenador o en el móvil')}</li><li>${tx('Aukeratu hemen', 'Elígelo aquí')} 👇</li></ol></div>
-      <label class="lk-drop" id="lk-drop"><span class="big">📄</span><b>${tx('Sakatu LENEX fitxategia aukeratzeko', 'Toca para elegir el archivo LENEX')}</b><small>.lxf · .lef</small><input type="file" accept=".lxf,.lef,.xml,.zip" id="lk-file" style="display:none"></label>
+      <label class="lk-drop" id="lk-drop"><span class="big">📄</span><b>${tx('Sakatu LENEX fitxategia aukeratzeko', 'Toca para elegir el archivo LENEX')}</b><small>.lxf · .lef · ${tx("hainbat batera aukera daitezke", "puedes elegir varios a la vez")}</small><input type="file" accept=".lxf,.lef,.xml,.zip" id="lk-file" multiple style="display:none"></label>
       <p class="fine">${tx('Izen-emateen LENEXa ere igo daiteke (txapelketa aurretik): probak, serieak eta igerilariak sortzen ditu.', 'También puedes subir el LENEX de inscripciones (antes de la competición): crea las pruebas, series y nadadores.')}</p>`;
     const inp = view.querySelector('#lk-file'); const drop = view.querySelector('#lk-drop');
     const leer = async (f) => { if (!f) return; drop.innerHTML = `<span class="big">⏳</span><b>${tx('Irakurtzen…', 'Leyendo…')}</b>`; try { st0.lx = await leerLenex(f); st0.nombreArchivo = f.name; await paso2(); } catch (e) { toastErr(e); paso1(); } };
-    inp.onchange = (e) => leer(e.target.files[0]);
+    const elegir = (fs) => { fs = [...(fs || [])]; if (fs.length > 1) masivo(fs); else leer(fs[0]); };   // v27.18: varios archivos = subida masiva
+    inp.onchange = (e) => elegir(e.target.files);
     drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('on'); });
-    drop.addEventListener('drop', (e) => { e.preventDefault(); leer(e.dataTransfer.files[0]); });
+    drop.addEventListener('drop', (e) => { e.preventDefault(); elegir(e.dataTransfer.files); });
   };
   const paso2 = async () => {
     const lx = st0.lx; const fechas = (lx.sesiones || []).map((s) => s.fecha).filter(Boolean).sort();
     const f0 = fechas[0] || isoDay(); const f1 = fechas[fechas.length - 1] || f0;
     const l = await comps(true); if (!alive()) return;
     const cand = l.filter((c) => c.fecha <= f1 && (c.fechaFin || c.fecha) >= f0);
+    const dc = destinoCal(await compsCalendario(), lx, f0, f1); if (!alive()) return;   // v27.18: nombre del calendario
     const nRes = lx.pruebas.reduce((s, p) => s + p.res.length, 0); const nNad = Object.keys(lx.nad).filter((k) => !k.startsWith('r_')).length;
     view.innerHTML = back(H()) + `<h1 class="lk-h1">⬆️ ${tx('Emaitzak igo', 'Subir resultados')}</h1>
       <div class="card"><b>📄 ${esc(lx.nombre || st0.nombreArchivo)}</b><div class="fine">${dmy(f0)}${f1 !== f0 ? ' – ' + dmy(f1) : ''} · ${esc(lx.lugar || '')} · ${lx.piscina} m<br>${lx.pruebas.length} ${tx('proba', 'pruebas')} · ${nNad} ${tx('igerilari', 'nadadores')} · ${nRes ? `<b class="dn">${nRes} ${tx('emaitza', 'resultados')}</b>` : `<b>${tx('emaitzarik gabe (izen-emateak)', 'sin resultados (inscripciones)')}</b>`}</div></div>
       <h2 class="lk-grp">${tx('Zein txapelketatakoa da?', '¿De qué competición es?')}</h2>
       <form id="lk-ig">${cand.map((c, i) => `<label class="card mi-row" style="cursor:pointer"><input type="radio" name="c" value="${esc(c.id)}" ${i === 0 ? 'checked' : ''} style="width:22px;height:22px"><span class="mi-t"><strong>${esc(cName(c))}</strong><small>${dmy(c.fecha)} · ${esc(c.lugar || '')} · ${(c.pruebas || []).length} ${tx('proba', 'pruebas')}${c.lenex?.res ? ' · ' + tx('emaitzak badaude: osatu egingo dira (proba berriak gehitu, besteak mantendu)', 'ya tiene resultados: se completarán (se añaden las pruebas nuevas y se mantienen las demás)') : ''}</small></span></label>`).join('')}
         <label class="card mi-row" style="cursor:pointer"><input type="radio" name="c" value="" ${cand.length ? '' : 'checked'} style="width:22px;height:22px"><span class="mi-t"><strong>＋ ${tx('Txapelketa berria sortu', 'Crear competición nueva')}</strong><small>${tx('Fitxategiko datuekin', 'Con los datos del archivo')}</small></span></label>
-        <div id="lk-nueva" ${cand.length ? 'hidden' : ''}><label>${tx('Izena euskaraz', 'Nombre en euskera')}<input name="eu" value="${esc(lx.nombre || '')}"></label><label>${tx('Izena gaztelaniaz', 'Nombre en castellano')}<input name="es" value="${esc(lx.nombre || '')}"></label></div>
+        <div id="lk-nueva" ${cand.length ? 'hidden' : ''}>${dc ? `<p class="fine">📅 ${tx('Izenak egutegitik hartuta', 'Nombres tomados del calendario')}</p>` : ''}<label>${tx('Izena euskaraz', 'Nombre en euskera')}<input name="eu" value="${esc(dc?.eu || lx.nombre || '')}"></label><label>${tx('Izena gaztelaniaz', 'Nombre en castellano')}<input name="es" value="${esc(dc?.es || lx.nombre || '')}"></label></div>
         <button class="btn">⬆️ ${tx('Igo', 'Subir')}</button> <button type="button" class="btn secondary" data-otro>${tx('Beste fitxategi bat', 'Otro archivo')}</button></form>`;
     const f = view.querySelector('#lk-ig');
     f.querySelectorAll('[name=c]').forEach((r) => (r.onchange = () => { view.querySelector('#lk-nueva').hidden = !!f.querySelector('[name=c]:checked').value; }));
@@ -705,7 +707,7 @@ async function vIgo(view, alive) {
         if (!id) {
           const nom = f.eu.value.trim() || lx.nombre || 'Lehiaketa';
           id = `c${f0.replace(/-/g, '')}-${slug(nom).slice(0, 24)}`;
-          cp = { id, nombre_eu: nom, nombre_es: f.es.value.trim() || nom, fecha: f0, fechaFin: f1, piscina: lx.piscina, lugar: lx.lugar || '', carpeta: '', lectura: false, pub: true, pruebas: [], creadoPor: C().S.user.uid };
+          cp = { id, nombre_eu: nom, nombre_es: f.es.value.trim() || nom, fecha: f0, fechaFin: f1, piscina: lx.piscina, lugar: dc?.lugar || lx.lugar || '', carpeta: '', lectura: false, pub: true, pruebas: [], creadoPor: C().S.user.uid };
           await C().api.colSet('lehiaketak', id, cp);
         } else cp = await comp(id, true);
         const msg = await guardarLenex(cp, lx); st().comps = null; delete st().comp[id]; st0.lx = null;
@@ -715,8 +717,92 @@ async function vIgo(view, alive) {
       } catch (err) { toastErr(err); b.disabled = false; b.textContent = '⬆️ ' + tx('Igo', 'Subir'); }
     };
   };
+  // v27.18: subida masiva. Cada archivo va a su competición: la que ya existe en la app (misma fecha y, si hay varias, mismo lugar)
+  // o una nueva con el nombre del calendario en euskera y castellano (y la sede si la jornada tiene varias).
+  const masivo = async (files) => {
+    view.innerHTML = back(H()) + `<h1 class="lk-h1">⬆️ ${tx('Hainbat fitxategi igo', 'Subir varios archivos')}</h1>${loading()}<p class="muted" id="lk-m-prog"></p>`;
+    const [l, cal] = await Promise.all([comps(true), compsCalendario()]); if (!alive()) return;
+    const items = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i]; const pr = view.querySelector('#lk-m-prog'); if (pr) pr.textContent = `${tx('Irakurtzen', 'Leyendo')} ${i + 1}/${files.length}: ${f.name}`;
+      try {
+        const lx = await leerLenex(f); const fs = (lx.sesiones || []).map((x) => x.fecha).filter(Boolean).sort();
+        const f0 = fs[0] || isoDay(); const f1 = fs[fs.length - 1] || f0;
+        const ex = l.filter((c) => c.fecha <= f1 && (c.fechaFin || c.fecha) >= f0);
+        // si ese día hay varias competiciones o sedes en el calendario, el lugar debe coincidir (cada sede tiene su archivo)
+        const varias = ex.length > 1 || cal.filter((c) => c.inicio <= f1 && (c.fin || c.inicio) >= f0).reduce((n, c) => n + Math.max(1, (c.sedes || []).length), 0) > 1;
+        const exL = varias ? ex.filter((c) => mismoLugar(c.lugar, lx.lugar)) : ex;
+        const dc = destinoCal(cal, lx, f0, f1);
+        const nRes = lx.pruebas.reduce((a, p) => a + p.res.length, 0);
+        items.push({ f, lx, f0, f1, nRes, ok: true, ex: exL.length === 1 ? exL[0] : null, dc, duda: exL.length > 1 });
+      } catch (e) { items.push({ f, err: e.message || String(e), ok: false }); }
+      if (!alive()) return;
+    }
+    items.sort((a, b) => String(a.f0 || '').localeCompare(String(b.f0 || '')) || (a.nRes || 0) - (b.nRes || 0));
+    // archivos del mismo día y lugar (eliminatorias + finales) van a la misma competición nueva
+    const clave = (it) => it.ex ? 'e:' + it.ex.id : `n:${it.f0}:${slug(it.dc ? it.dc.eu : it.lx.nombre || '').slice(0, 24)}:${slug(it.dc?.sede || '')}`;
+    const dest = (it) => it.ex ? `🔁 ${esc(cName(it.ex))} <small>(${tx('badago: osatu egingo da', 'ya existe: se completará')})</small>`
+      : it.dc ? `＋ <b>${esc(it.dc.eu)}</b><br><small>${esc(it.dc.es)}</small> <span class="lk-b ok">📅 ${tx('egutegitik', 'del calendario')}</span>`
+        : `＋ <b>${esc(it.lx.nombre || it.f.name)}</b> <span class="lk-b warn">⚠ ${tx('ez dago egutegian: fitxategiko izena', 'no está en el calendario: nombre del archivo')}</span>`;
+    const pinta = () => {
+      view.innerHTML = back(H()) + `<h1 class="lk-h1">⬆️ ${tx('Hainbat fitxategi igo', 'Subir varios archivos')}</h1>
+        <p class="muted">${items.length} ${tx('fitxategi. Bakoitza bere txapelketara doa; izenak egutegitik hartzen dira euskaraz eta gaztelaniaz. Kendu marka igo nahi ez duzunari.', 'archivos. Cada uno va a su competición; los nombres se toman del calendario en euskera y castellano. Desmarca el que no quieras subir.')}</p>
+        <form id="lk-m">${items.map((it, i) => `<label class="card lk-m-row ${it.ok ? '' : 'bad'}" data-i="${i}"><input type="checkbox" name="i${i}" ${it.ok && !it.duda ? 'checked' : ''} ${it.ok ? '' : 'disabled'}>
+          <span class="tx"><small class="fn">📄 ${esc(it.f.name)}</small>${it.ok ? `<span class="d">${dest(it)}</span><small>${dmy(it.f0)}${it.f1 !== it.f0 ? ' – ' + dmy(it.f1) : ''} · ${esc(it.dc?.lugar || it.lx.lugar || '')} · ${it.lx.piscina} m · ${it.lx.pruebas.length} ${tx('proba', 'pruebas')} · ${it.nRes ? `${it.nRes} ${tx('emaitza', 'resultados')}` : tx('izen-emateak', 'inscripciones')}</small>${it.duda ? `<small class="warn">⚠ ${tx('Egun horretan txapelketa bat baino gehiago daude aplikazioan: igo banaka.', 'Ese día hay más de una competición en la app: súbelo suelto.')}</small>` : ''}` : `<small class="warn">❌ ${esc(it.err)}</small>`}</span>
+          <span class="st" id="lk-m-st${i}"></span></label>`).join('')}
+        <button class="btn">⬆️ ${tx('Markatutakoak igo', 'Subir los marcados')}</button></form>`;
+      const fm = view.querySelector('#lk-m');
+      fm.onsubmit = async (e) => {
+        e.preventDefault(); const b = fm.querySelector('.btn'); b.disabled = true; fm.querySelectorAll('input').forEach((x) => (x.disabled = true));
+        const creadas = {}; let bien = 0; let mal = 0;
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i]; const stEl = view.querySelector('#lk-m-st' + i);
+          if (!it.ok || !fm['i' + i]?.checked) { if (stEl) stEl.textContent = '—'; continue; }
+          if (stEl) stEl.textContent = '⏳'; b.textContent = `⏳ ${tx('Igotzen', 'Subiendo')} ${i + 1}/${items.length}…`;
+          try {
+            const k = clave(it); let cp;
+            if (it.ex) cp = await comp(it.ex.id, true);
+            else if (creadas[k]) cp = await comp(creadas[k], true);
+            else {
+              const eu = it.dc?.eu || it.lx.nombre || 'Lehiaketa'; const es = it.dc?.es || eu;
+              const id = `c${it.f0.replace(/-/g, '')}-${slug(eu).slice(0, 24)}${it.dc?.sede ? '-' + slug(it.dc.sede).slice(0, 12) : ''}`;
+              const prev = await comp(id, true).catch(() => null);
+              cp = prev || { id, nombre_eu: eu, nombre_es: es, fecha: it.f0, fechaFin: it.f1, piscina: it.lx.piscina, lugar: it.dc?.lugar || it.lx.lugar || '', carpeta: '', lectura: false, pub: true, pruebas: [], creadoPor: C().S.user.uid };
+              if (!prev) await C().api.colSet('lehiaketak', id, cp);
+              creadas[k] = id;
+            }
+            const msg = await guardarLenex(cp, it.lx); delete st().comp[cp.id]; bien++;
+            if (stEl) { stEl.textContent = '✅'; stEl.title = msg; }
+          } catch (err) { mal++; if (stEl) { stEl.textContent = '❌'; stEl.title = err.message || String(err); } }
+          if (!alive()) return;
+        }
+        st().comps = null;
+        b.outerHTML = `<div class="card lk-ok"><span class="big">${mal ? '⚠️' : '✅'}</span><b>${bien} ${tx('fitxategi igota', 'archivos subidos')}${mal ? ` · ${mal} ${tx('akatsekin (pasatu ❌ gainetik)', 'con error (toca ❌ para ver por qué)')}` : ''}</b>
+          <a class="btn" href="${H()}">👁 ${tx('Txapelketak ikusi', 'Ver las competiciones')}</a> <button type="button" class="btn secondary" data-otro3>⬆️ ${tx('Gehiago igo', 'Subir más')}</button></div>`;
+        view.querySelector('[data-otro3]').onclick = () => paso1();
+        view.querySelectorAll('.lk-m-row .st').forEach((x) => { if (x.title) x.onclick = (ev) => { ev.preventDefault(); C().toast(x.title, x.textContent === '❌' ? 'error' : 'ok'); }; });
+      };
+    };
+    pinta();
+  };
   if (st0.lx) return paso2();
   paso1();
+}
+// v27.18: ¿qué competición del calendario es este LENEX? Misma fecha; si ese día hay varias o una con varias sedes, por el lugar.
+const LUG_ALIAS = [[/san sebastian/g, 'donostia'], [/mondragon/g, 'arrasate'], [/fuenterrabia/g, 'hondarribia'], [/renteria/g, 'errenteria'], [/pasajes/g, 'pasaia'], [/onate/g, 'onati'], [/vergara/g, 'bergara'], [/guetaria/g, 'getaria'], [/motrico/g, 'mutriku'], [/placencia/g, 'soraluze'], [/salinas de leniz/g, 'leintz gatzaga']];
+const normL = (x) => LUG_ALIAS.reduce((t, [r, v]) => t.replace(r, v), String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\d{1,2}[:.]\d{2}/g, ' ').replace(/[^a-z]+/g, ' ').trim());
+function mismoLugar(a, b) { const x = normL(a); const y = normL(b); if (!x || !y) return false; return x.includes(y) || y.includes(x) || x.split(' ').some((w) => w.length > 3 && y.split(' ').includes(w)); }
+function destinoCal(cal, lx, f0, f1) {
+  const c1 = (cal || []).filter((c) => c.inicio <= f1 && (c.fin || c.inicio) >= f0);
+  const sedeDe = (c) => (c.sedes || []).find((s) => mismoLugar(s.lugar || s.sede, lx.lugar));
+  let c = null; let sede = null;
+  if (c1.length === 1) { c = c1[0]; sede = sedeDe(c) || (c.sedes?.length === 1 ? c.sedes[0] : null); }
+  else if (c1.length > 1) { c = c1.find((x) => sedeDe(x)) || null; sede = c ? sedeDe(c) : null; }
+  if (!c) return null;
+  const lug = String(sede?.lugar || sede?.sede || '').trim();
+  const lugT = lug ? lug.charAt(0).toUpperCase() + lug.slice(1).toLowerCase() : '';
+  const varias = (c.sedes || []).length > 1 && lugT;
+  return { eu: c.nombre + (varias ? ' · ' + lugT : ''), es: (c.nombre_es || c.nombre) + (varias ? ' · ' + lugT : ''), lugar: lugT || lx.lugar || '', sede: varias ? lugT : '' };
 }
 
 // v27: lo que usa la zona CTGN (ctgn-lk.js)

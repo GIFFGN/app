@@ -1433,3 +1433,18 @@ h2.lk-grp { font-size: .78rem; margin: 1rem 0 .4rem; }
 /* v27.17: los botones de caritas de «Valora la sede» ensanchaban la pantalla en móviles estrechos */
 .val-caras label { position: relative; } .val-caras input { left: 0; top: 0; width: 1px; height: 1px; margin: 0; }
 #view :is(.chip, .btn, .lkt, .pos, .badge, .sede-pill) { overflow-wrap: normal; }
+
+/* v27.18: subida masiva de LENEX */
+.lk-m-row { display: flex; gap: .7rem; align-items: flex-start; cursor: pointer; margin-bottom: .5rem; }
+.lk-m-row input { width: 22px; height: 22px; flex: none; margin-top: .15rem; } .lk-m-row .tx { flex: 1; min-width: 0; display: grid; gap: .2rem; }
+.lk-m-row .fn { color: var(--gris); } .lk-m-row .d { font-size: .95rem; } .lk-m-row .warn { color: #b3541e; } .lk-m-row.bad { opacity: .7; }
+.lk-m-row .st { flex: none; font-size: 1.3rem; min-width: 1.6rem; text-align: center; }
+.lk-b.ok { background: #e3f4ea; color: #1f8a4c; } .lk-b.warn { background: #fff3e0; color: #b3541e; }
+
+/* v27.18: semáforo de árbitros/as y tipo de solicitud */
+.semaf { display: flex; align-items: center; gap: .4rem; margin: .25rem 0 0; font-size: .82rem; font-weight: 600; }
+.semaf i { width: .7rem; height: .7rem; border-radius: 50%; flex: none; background: currentColor; }
+.semaf.v { color: #1f8a4c; } .semaf.a { color: #b36b00; } .semaf.r { color: #c0392b; }
+#tipo .seg { display: flex; flex-wrap: wrap; gap: .4rem; } #tipo .chip { cursor: pointer; } #tipo .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#tipo .chip.on { background: var(--azul, #0b3a64); color: #fff; }
+.ces-it .pers-t { text-align: right; font-size: .9rem; font-weight: 600; }

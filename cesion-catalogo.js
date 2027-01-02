@@ -42,6 +42,20 @@ export const CATALOGO = [
   { g: 'luz', id: 'strobe', q: 4, es: 'Sonic strobe', eu: 'Sonic strobe' },
   { g: 'luz', id: 'dmx', q: 1, es: 'Mesa DMX de 16 canales', eu: '16 kanaleko DMX mahaia' },
 ].map((c) => ({ neto: 0, rep: 0, ...c }));
+// v27.18: puestos de personal que se pueden pedir (por día). 'aux' solo para solicitudes antiguas.
+export const PUESTOS = [
+  { id: 'arb', eu: 'Epaileak', es: 'Árbitros/as · jueces' },
+  { id: 'kro', eu: 'Kronometratzaileak', es: 'Cronometradores/as' },
+  { id: 'krm', eu: 'Kronometraje manuala', es: 'Cronometraje manual' },
+  { id: 'plk', eu: 'Ukipen-plakak eta teknikaria', es: 'Placas de contacto con técnico/a' },
+  { id: 'kre', eu: 'Kronometraje elektronikoa pultsadore sekundarioekin', es: 'Cronometraje electrónico con pulsadores secundarios' },
+  { id: 'spl', eu: 'Plaken euskarri elektronikoa', es: 'Soporte electrónico de placas' },
+];
+const PUESTO_VIEJO = { aux: { id: 'aux', eu: 'Laguntzaileak', es: 'Auxiliares' } };
+export const puestoDe = (k) => PUESTOS.find((x) => x.id === k) || PUESTO_VIEJO[k];
+/** Lista de [puesto, cantidad] de un día de personal */
+export const persDia = (d) => [...PUESTOS, PUESTO_VIEJO.aux].filter((x) => (d?.[x.id] || 0) > 0).map((x) => [x, d[x.id]]);
+export const POOL_ID = 'pool-personal';   // doc de cesionOcupacion con el total de árbitros/as (items['p-arb'])
 export const byId = (id) => CATALOGO.find((c) => c.id === id) || { id, es: id, eu: id, q: 0, neto: 0, rep: 0 };
 
 // ---------- Texto del contrato (euskera | castellano) ----------

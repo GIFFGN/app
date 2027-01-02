@@ -9,7 +9,7 @@
 // =====================================================================
 import { X, tx, esc, back, card, loading, notice, toastErr, dmy, isoDay, addDays, modal, temporadaCorta, pdfLib, fetchBytes, dataUrlBytes, pdfSafe, wrap, es, seasonBar, bindSeason, enTemporada, filtros, bindFiltros, coincide } from './ext-common.js';
 import { prepareFile, upload, openPrivate, signaturePad, galeria, bindGaleria, borrarPropioBtn, bindBorrarPropio } from './gestiones.js';
-import { CATALOGO, GRUPOS, byId, clausulas, FED } from './cesion-catalogo.js';
+import { CATALOGO, GRUPOS, byId, clausulas, FED, PUESTOS, puestoDe, persDia, POOL_ID } from './cesion-catalogo.js';
 import { CLUBES, clubKey } from './v12.js';
 // v20: entidades externas (su id de cesión es «ext-<uid>») y solicitudes que hace la federación en nombre de una entidad
 const cesId = () => { const C = X.C; const P = C.S.profile || {}; return (C.hasRole('club') || C.hasRole('tecnico')) && P.clubId ? P.clubId : C.hasRole('externo') ? 'ext-' + C.S.user.uid : ''; };
@@ -28,6 +28,26 @@ const EST = {
 const pill = (c) => `<span class="st-pill ${EST[c.estado][2]}">${esc(tx(EST[c.estado][0], EST[c.estado][1]))}</span>`;
 const solapa = (a1, a2, b1, b2) => !(a2 < b1 || b2 < a1);
 const nItems = (c) => Object.values(c.items || {}).reduce((s, q) => s + q, 0);
+// v27.18: una sola «Nueva solicitud»; la federación decide el tipo (cesión gratuita, contratación de pago o patrocinio)
+const TIPOS = { cesion: ['Lagapena (doan)', 'Cesión (gratuita)'], contratacion: ['Kontratazioa (ordainpekoa)', 'Contratación (de pago)'], patrocinio: ['Babesletza', 'Patrocinio'] };
+const tipoDe = (c) => c.tipo || (c.servicio ? 'contratacion' : 'cesion');
+const tipoTag = (c) => (tipoDe(c) === 'cesion' ? '' : `<span class="tipo-tag">${tx(tipoDe(c) === 'patrocinio' ? 'Babesletza' : 'Kontratazioa', tipoDe(c) === 'patrocinio' ? 'Patrocinio' : 'Contratación')}</span> `);
+const pNom = (x) => (X.C.S.lang === 'es' ? x.es : x.eu);
+const persTxt = (d) => persDia(d).map(([x, n]) => `${n} ${pNom(x)}`).join(' · ');
+// v27.18: semáforo de árbitros/as: total (doc POOL_ID) − bloqueos y contrataciones de ese día. Orientativo, sin número.
+function arbLibres(occ, dia) {
+  const pool = occ.find((o) => o.id === POOL_ID)?.items?.['p-arb'];
+  if (!pool) return null;
+  let u = 0; for (const o of occ) if (o.id !== POOL_ID && o.items?.['p-arb'] && solapa(dia, dia, o.desde, o.hasta)) u += o.items['p-arb'];
+  return pool - u;
+}
+function semaforo(libres, pide) {
+  if (libres == null) return '';
+  const [cl, eu, esT] = libres <= 0 ? ['r', 'Egun horretan ez dago epaile librerik: galdetu federazioari', 'Ese día no quedan árbitros/as libres: consulta con la federación']
+    : (libres < Math.max(pide, 1) || libres <= 3) ? ['a', 'Epaile gutxi libre egun horretan', 'Quedan pocos árbitros/as libres ese día']
+      : ['v', 'Badago epaile librerik egun horretan', 'Hay árbitros/as disponibles ese día'];
+  return `<p class="semaf ${cl}"><i></i>${tx(eu, esT)}</p>`;
+}
 
 /** Unidades libres de cada material entre dos fechas */
 async function libres(desde, hasta, excl) {
@@ -48,8 +68,8 @@ export async function viewCesiones(view, alive, extra) {
   if (p[0] === 'nueva' && staff && (p[1] === 'federacion' || !clubish)) return newCesion(view, alive, true);   // v20: la federación en nombre de una entidad
   if (p[0] === 'nueva' && clubish) return newCesion(view, alive, false);
   // v23 (ítem 87): contratación de servicios de competición (material + personal, de pago)
-  if (p[0] === 'servicio' && staff && (p[1] === 'federacion' || !clubish)) return newCesion(view, alive, true, true);
-  if (p[0] === 'servicio' && clubish) return newCesion(view, alive, false, true);
+  if (p[0] === 'servicio' && staff && (p[1] === 'federacion' || !clubish)) return newCesion(view, alive, true);   // v27.18: enlaces antiguos → misma solicitud
+  if (p[0] === 'servicio' && clubish) return newCesion(view, alive, false);
   if (p[0] === 'disponibilidad') return disponibilidad(view, alive, staff);
   if (p[0] === 'firma-presidente' && staff) return firmaPresidente(view, alive);
   if (p[0] === 'federacion' && staff) return listFed(view, alive);
@@ -60,7 +80,7 @@ export async function viewCesiones(view, alive, extra) {
   return listClub(view, alive);
 }
 
-const row = (c) => `<a class="msg-row" href="${h(c.id)}"><span class="msg-t"><strong>${c.servicio ? `<span class="tipo-tag">${tx('Zerbitzuak', 'Servicios')}</span> ` : ''}${esc(c.evento)}</strong>
+const row = (c) => `<a class="msg-row" href="${h(c.id)}"><span class="msg-t"><strong>${tipoTag(c)}${esc(c.evento)}</strong>
   <small>${c.numero ? esc(c.numero) + ' · ' : ''}${X.C.isStaff() ? esc(c.entidad?.nom || '') + ' · ' : ''}${dmy(c.ini)}${c.fin !== c.ini ? '–' + dmy(c.fin) : ''} · ${nItems(c)} ${tx('unitate', 'unidades')}</small></span>${pill(c)}</a>`;
 
 async function listClub(view, alive) {
@@ -74,11 +94,10 @@ async function listClub(view, alive) {
   const st = (C.S.cesC ||= { tab: 'curso' }); const tabs = TABS_CES;
   const draw = () => { const delTemp = list.filter((c) => enTemporada(st, c.ini || c.fecha));
     const ls = delTemp.filter((c) => tabs[st.tab].includes(c.estado) && coincide(st, c.evento, c.numero, c.lugar));
-    view.innerHTML = back(C.href('intranet', C.S.lang, `zona/${zone}/gestiones`)) + `<h1>📦 ${tx('Materialaren lagapena', 'Cesión de material')}</h1>
-    <div class="mi-list">${card(h('nueva'), '＋', tx('Eskatu materiala (doan)', 'Solicitar material (gratis)'), tx('Kronometraia, irteerak, LED pantaila…', 'Cronometraje, salidas, pantalla LED…'))}
-    ${card(h('servicio'), '🤝', tx('Txapelketa-zerbitzuak kontratatu', 'Contratar servicios de competición'), tx('Materiala + epaileak eta laguntzaileak · ordainpekoa', 'Material + árbitros/as y auxiliares · de pago'))}
+    view.innerHTML = back(C.href('intranet', C.S.lang, `zona/${zone}/gestiones`)) + `<h1>📦 ${tx('Materialaren lagapena eta kontratazioa', 'Cesión y contratación')}</h1>
+    <div class="mi-list">${card(h('nueva'), '＋', tx('Eskaera berria', 'Nueva solicitud'), tx('Materiala eta/edo langileak: kronometraia, LED pantaila, epaileak…', 'Material y/o personal: cronometraje, pantalla LED, árbitros/as…'))}
     ${card(h('disponibilidad'), '📅', tx('Erabilgarritasuna', 'Disponibilidad'), tx('Zer dagoen libre data bakoitzean', 'Qué hay libre en cada fecha'))}</div>
-    <h2>${tx('Nire lagapenak', 'Mis cesiones')}</h2>${seasonBar(st)}${filtros({ st, tabs: tabsCes(delTemp) })}
+    <h2>${tx('Nire eskaerak', 'Mis solicitudes')}</h2>${seasonBar(st)}${filtros({ st, tabs: tabsCes(delTemp) })}
     <div class="card">${ls.length ? ls.map(row).join('') : `<p class="muted">${tx('Ez dago bat ere.', 'No hay ninguna.')}</p>`}</div>`;
     bindSeason(view, st, draw); bindFiltros(view, st, draw); };
   draw();
@@ -96,8 +115,7 @@ async function listFed(view, alive) {
     const delTemp = list.filter((c) => enTemporada(st, c.ini || c.fecha));
     const ls = delTemp.filter((c) => tabs[st.tab].includes(c.estado) && coincide(st, c.evento, c.numero, c.entidad?.nom, c.lugar)).sort((a, b) => (a.ini || '').localeCompare(b.ini || ''));
     view.innerHTML = back(C.href('intranet', C.S.lang, 'g/tramites')) + `<h1>📦 ${tx('Materialaren lagapena eta kontratazioa', 'Cesión y contratación de material')}</h1>
-      <div class="mi-list">${card(h('nueva/federacion'), '＋', tx('Eskaera berria (erakunde baten izenean)', 'Nueva solicitud (en nombre de una entidad)'), tx('Federazioak betetzen du; ordezkariak gailu honetan sinatzen du', 'La rellena la federación; la persona representante firma en este dispositivo'))}
-      ${card(h('servicio/federacion'), '🤝', tx('Zerbitzu-kontratazio berria (erakunde baten izenean)', 'Nueva contratación de servicios (en nombre de una entidad)'), tx('Materiala + langileak · ordainpekoa', 'Material + personal · de pago'))}
+      <div class="mi-list">${card(h('nueva/federacion'), '＋', tx('Eskaera berria (erakunde baten izenean)', 'Nueva solicitud (en nombre de una entidad)'), tx('Materiala eta/edo langileak. Federazioak betetzen du; ordezkariak gailu honetan sinatzen du', 'Material y/o personal. La rellena la federación; la persona representante firma en este dispositivo'))}
       ${card(h('disponibilidad'), '📅', tx('Erabilgarritasuna eta blokeoak', 'Disponibilidad y bloqueos'), '')}
       ${card(h('firma-presidente'), '✍️', tx('Presidentearen sinadura', 'Firma del presidente'), FED.presidente)}</div>
       ${seasonBar(st)}${filtros({ st, tabs: tabsCes(delTemp) })}
@@ -110,12 +128,13 @@ async function listFed(view, alive) {
 // ---------------------------------------------------------------------
 //  Solicitud
 // ---------------------------------------------------------------------
-async function newCesion(view, alive, porFed, serv) {
+async function newCesion(view, alive, porFed) {
+  const serv = true;   // v27.18: siempre se puede pedir material y/o personal
   const C = X.C; const P = C.S.profile; const F = porFed ? {} : (P.datosFiscales || {});
   if (!porFed && !cesId()) { view.innerHTML = back(h('')) + notice(tx('Zure kontuak ez du klubik esleituta.', 'Tu cuenta no tiene club asignado.')); return; }
   const g = (k, d = '') => esc(F[k] ?? d);
-  view.innerHTML = back(porFed ? h('federacion') : h('')) + `<h1>＋ ${serv ? tx('Txapelketa-zerbitzuak kontratatu', 'Contratar servicios de competición') : tx('Eskatu materiala', 'Solicitar material')}</h1>
-    ${serv ? `<p class="fine">${tx('Federazioaren materiala eta langileak (epaileak eta laguntzaileak). Ordainpekoa da: zenbatekoa kontratuan eta fakturan doa. Materiala doan bakarrik nahi baduzu, erabili «Eskatu materiala».', 'Material y personal de la federación (árbitros/as y auxiliares). Es de pago: el importe va en el contrato y en la factura. Si solo quieres material gratis, usa «Solicitar material».')}</p>` : ''}
+  view.innerHTML = back(porFed ? h('federacion') : h('')) + `<h1>＋ ${tx('Eskaera berria', 'Nueva solicitud')}</h1>
+    <p class="fine">${tx('Eskatu behar duzuna: federazioaren materiala, langileak edo biak. Federazioak berrikusiko du eta esango dizu lagapena (doan), kontratazioa (ordainpekoa) edo babesletza den; zenbatekoa, baldin badago, kontratuan eta fakturan doa.', 'Pide lo que necesites: material de la federación, personal o ambos. La federación lo revisará y te dirá si es una cesión (gratuita), una contratación (de pago) o un patrocinio; el importe, si lo hay, va en el contrato y en la factura.')}</p>
     ${porFed ? `<div class="card notice">👤 ${tx('Federazioak erakunde baten izenean betetzen du. Kontratua prest dagoenean, erakundearen ordezkariak gailu honetan sinatuko du.', 'La federación la rellena en nombre de una entidad. Cuando el contrato esté listo, la persona representante de la entidad lo firmará en este dispositivo.')}</div>` : ''}
     <form id="ns" class="form">
       <section class="card form"><h3>${tx('Erakundea', 'Entidad')}</h3>
@@ -132,10 +151,10 @@ async function newCesion(view, alive, porFed, serv) {
         <label>${tx('Lekua', 'Lugar')}<input name="lugar" required maxlength="140"></label>
         <div class="two"><label>${tx('Hasiera', 'Inicio')}<input type="date" name="ini" required></label><label>${tx('Amaiera', 'Fin')}<input type="date" name="fin" required></label></div>
         <div class="two"><label>${tx('Materiala jasotzeko eguna', 'Día de recogida del material')}<input type="date" name="entrega" required></label><label>${tx('Itzultzeko eguna', 'Día de devolución')}<input type="date" name="devolucion" required></label></div></section>
-      ${serv ? `<section class="card form"><h3>${tx('Federazioaren langileak, eguneko', 'Personal de la federación, por día')}</h3><p class="fine">${tx('Lehenik aukeratu hasiera eta amaiera egunak.', 'Elige antes los días de inicio y fin.')}</p><div id="ns-pers"></div></section>` : ''}
-      <section class="card form"><h3>${tx('Materiala', 'Material')}${serv ? ` <small class="fine">(${tx('aukerakoa', 'opcional')})</small>` : ''}</h3><p class="fine" id="ns-help">${tx('Lehenik aukeratu jasotzeko eta itzultzeko egunak: zenbat unitate dauden libre ikusiko duzu.', 'Elige antes los días de recogida y devolución: verás cuántas unidades hay libres.')}</p><div id="ns-items"></div></section>
+      <section class="card form"><h3>${tx('Federazioaren langileak, eguneko', 'Personal de la federación, por día')} <small class="fine">(${tx('aukerakoa', 'opcional')})</small></h3><p class="fine">${tx('Lehenik aukeratu hasiera eta amaiera egunak.', 'Elige antes los días de inicio y fin.')}</p><div id="ns-pers"></div></section>
+      <section class="card form"><h3>${tx('Materiala', 'Material')} <small class="fine">(${tx('aukerakoa', 'opcional')})</small></h3><p class="fine" id="ns-help">${tx('Lehenik aukeratu jasotzeko eta itzultzeko egunak: zenbat unitate dauden libre ikusiko duzu.', 'Elige antes los días de recogida y devolución: verás cuántas unidades hay libres.')}</p><div id="ns-items"></div></section>
       <section class="card form"><h3>${tx('Oharrak', 'Observaciones')}</h3><textarea name="obs" rows="3" maxlength="1500"></textarea>
-        <p class="fine">ℹ️ ${serv ? tx('Garraioa, muntaketa eta desmuntaketa ez daude sartuta; behar badituzu, idatzi hemen.', 'El transporte, el montaje y el desmontaje no están incluidos; si los necesitas, indícalo aquí.') : tx('Garraioa, muntaketa eta langile teknikoak ez daude lagapenean sartuta; behar badituzu, idatzi hemen eta aparte aurrekontatuko dira.', 'El transporte, el montaje y el personal técnico no están incluidos en la cesión; si los necesitas, indícalo aquí y se presupuestan aparte.')}</p></section>
+        <p class="fine">ℹ️ ${tx('Garraioa, muntaketa eta desmuntaketa ez daude sartuta; behar badituzu, idatzi hemen.', 'El transporte, el montaje y el desmontaje no están incluidos; si los necesitas, indícalo aquí.')}</p></section>
       <button class="btn" id="ns-send">${tx('Bidali eskaera', 'Enviar solicitud')}</button></form>`;
   const f = view.querySelector('#ns'); const sel = {};
   if (porFed) f.ent.onchange = () => { if (f.ent.value) { f.nom.value = f.ent.value; f.tipo.value = 'Club deportivo'; } };
@@ -151,16 +170,18 @@ async function newCesion(view, alive, porFed, serv) {
     box.querySelectorAll('[data-m]').forEach((bt) => { bt.onclick = () => { const k = bt.dataset.m; sel[k] = Math.max(0, (sel[k] || 0) - 1); bt.nextElementSibling.textContent = sel[k]; }; });
   };
   // v23 (ítem 87): personal por día
-  const pers = {};
-  const drawPers = () => {
+  const pers = {}; let occP = null;
+  const drawPers = async () => {
     const box = view.querySelector('#ns-pers'); if (!box) return;
     const a = f.ini.value; const b = f.fin.value || a; if (!a || b < a) { box.innerHTML = ''; return; }
+    if (!occP) occP = await C.api.colList('cesionOcupacion', []).catch(() => []);
     const dias = []; for (let d = a; d <= b && dias.length < 10; d = addDays(d, 1)) dias.push(d);
-    box.innerHTML = dias.map((d) => { const v = (pers[d] ||= { arb: 0, aux: 0, horario: '' });
-      return `<div class="pers-dia"><b>${dmy(d)}</b>${[['arb', tx('Epaileak', 'Árbitros/as')], ['aux', tx('Laguntzaileak', 'Auxiliares')]].map(([k, t]) => `<div class="ces-it"><span class="n">${t}</span><span class="qty"><button type="button" data-pm="${d}|${k}">−</button><b>${v[k]}</b><button type="button" data-pp="${d}|${k}">＋</button></span></div>`).join('')}
+    box.innerHTML = dias.map((d) => { const v = (pers[d] ||= { ...Object.fromEntries(PUESTOS.map((x) => [x.id, 0])), horario: '' });
+      return `<div class="pers-dia"><b>${dmy(d)}</b>${PUESTOS.map((x) => `<div class="ces-it"><span class="n">${esc(pNom(x))}${x.id === 'arb' ? semaforo(arbLibres(occP, d), v.arb) : ''}</span><span class="qty"><button type="button" data-pm="${d}|${x.id}">−</button><b>${v[x.id]}</b><button type="button" data-pp="${d}|${x.id}">＋</button></span></div>`).join('')}
         <label>${tx('Gutxi gorabeherako ordutegia', 'Horario aproximado')}<input data-ph="${d}" value="${esc(v.horario)}" maxlength="40" placeholder="9:00 – 14:00"></label></div>`; }).join('');
     box.querySelectorAll('[data-pp],[data-pm]').forEach((bt) => { bt.onclick = () => { const [d, k] = (bt.dataset.pp || bt.dataset.pm).split('|'); pers[d][k] = Math.max(0, Math.min(30, pers[d][k] + (bt.dataset.pp ? 1 : -1))); drawPers(); }; });
     box.querySelectorAll('[data-ph]').forEach((i) => { i.oninput = () => { pers[i.dataset.ph].horario = i.value; }; });
+    if (arbLibres(occP, a) != null) box.insertAdjacentHTML('beforeend', `<p class="fine">ℹ️ ${tx('Epaileen semaforoa orientagarria da: ez du bermatzen eskatutako kopurua. Federazioak onartzen duenean baieztatuko da.', 'El semáforo de árbitros/as es orientativo: no garantiza la cantidad pedida. Se confirma cuando la federación acepta la solicitud.')}</p>`);
   };
   f.ini.onchange = () => { drawPers(); if (!f.fin.value) f.fin.value = f.ini.value; if (!f.entrega.value) f.entrega.value = addDays(f.ini.value, -1); if (!f.devolucion.value) f.devolucion.value = addDays(f.fin.value || f.ini.value, 1); drawItems(); };
   f.fin.onchange = () => { drawPers(); if (!f.devolucion.value || f.devolucion.value < f.fin.value) f.devolucion.value = addDays(f.fin.value, 1); drawItems(); };
@@ -168,8 +189,8 @@ async function newCesion(view, alive, porFed, serv) {
   f.onsubmit = async (e) => {
     e.preventDefault();
     const items = Object.fromEntries(Object.entries(sel).filter(([, q]) => q > 0));
-    const personal = serv ? Object.keys(pers).filter((d) => d >= f.ini.value && d <= (f.fin.value || f.ini.value)).sort().map((d) => ({ dia: d, ...pers[d], horario: (pers[d].horario || '').trim() })).filter((x) => x.arb || x.aux) : [];
-    if (!Object.keys(items).length && !personal.length) return C.toast(serv ? tx('Aukeratu materiala edo langileak.', 'Elige material o personal.') : tx('Aukeratu materialen bat.', 'Elige algún material.'), 'error');
+    const personal = serv ? Object.keys(pers).filter((d) => d >= f.ini.value && d <= (f.fin.value || f.ini.value)).sort().map((d) => ({ dia: d, ...pers[d], horario: (pers[d].horario || '').trim() })).filter((x) => persDia(x).length) : [];
+    if (!Object.keys(items).length && !personal.length) return C.toast(tx('Aukeratu materiala edo langileak.', 'Elige material o personal.'), 'error');
     if (f.fin.value < f.ini.value || f.devolucion.value < f.entrega.value) return C.toast(tx('Begiratu datak.', 'Revisa las fechas.'), 'error');
     const ent = Object.fromEntries(['tipo', 'nom', 'nif', 'dir', 'cp', 'loc', 'tel', 'mail'].map((k) => [k, f[k].value.trim()]));
     const btn = view.querySelector('#ns-send'); btn.disabled = true;
@@ -179,7 +200,7 @@ async function newCesion(view, alive, porFed, serv) {
       const cid = porFed ? (f.ent.value ? clubKey(f.ent.value) : 'fed-' + clubKey(ent.nom)) : cesId();
       const id = await C.api.colAdd('cesiones', { clubId: cid, club: porFed ? (f.ent.value || ent.nom) : (P.club || ent.nom), uid: C.S.user.uid, solicitante: C.fullName(P), email: C.S.user.email, idioma: C.S.lang,
         rolSolicitante: porFed ? 'personal' : cesZona(), porFederacion: !!porFed, entidad: ent, evento: f.evento.value.trim(), lugar: f.lugar.value.trim(), ini: f.ini.value, fin: f.fin.value,
-        entrega: f.entrega.value, devolucion: f.devolucion.value, items, obs: f.obs.value.trim(), estado: 'pendiente', ...(serv ? { servicio: true, personal } : {}), avisoFed: !porFed, avisoClub: false, temporada: temporadaCorta(new Date(f.ini.value)) });
+        entrega: f.entrega.value, devolucion: f.devolucion.value, items, obs: f.obs.value.trim(), estado: 'pendiente', ...(personal.length ? { servicio: true, tipo: 'contratacion', personal } : { tipo: 'cesion' }), avisoFed: !porFed, avisoClub: false, temporada: temporadaCorta(new Date(f.ini.value)) });
       C.toast(tx('Eskaera bidalita.', 'Solicitud enviada.'), 'ok'); location.hash = h(id);
     } catch (err) { toastErr(err); btn.disabled = false; }
   };
@@ -208,8 +229,8 @@ async function detail(view, alive, id) {
     c.actaE?.pdfId ? `<button class="btn small secondary" data-f="${c.actaE.pdfId}">📋 ${tx('Entrega-akta', 'Acta de entrega')}</button>` : '',
     c.actaD?.pdfId ? `<button class="btn small secondary" data-f="${c.actaD.pdfId}">📋 ${tx('Itzultze-akta', 'Acta de devolución')}</button>` : '',
   ].join('');
-  const persHtml = (c.personal || []).length ? `<h4 class="grp-h">${tx('Federazioaren langileak', 'Personal de la federación')}</h4>` + c.personal.map((d) => `<div class="ces-it"><span class="n">${dmy(d.dia)}${d.horario ? `<small>${esc(d.horario)}</small>` : ''}</span><b>${d.arb || 0} ${tx('epaile', 'árb.')} · ${d.aux || 0} ${tx('lagun.', 'aux.')}</b></div>`).join('') : '';
-  view.innerHTML = back(staff && !mine ? h('federacion') : h('')) + `<h1>${c.servicio ? '🤝' : '📦'} ${esc(c.evento)}</h1><p>${pill(c)} ${c.numero ? `<span class="tipo-tag">${esc(c.numero)}</span>` : ''}</p>
+  const persHtml = (c.personal || []).length ? `<h4 class="grp-h">${tx('Federazioaren langileak', 'Personal de la federación')}</h4>` + c.personal.map((d) => `<div class="ces-it"><span class="n">${dmy(d.dia)}${d.horario ? `<small>${esc(d.horario)}</small>` : ''}</span><b class="pers-t">${esc(persTxt(d))}</b></div>`).join('') : '';
+  view.innerHTML = back(staff && !mine ? h('federacion') : h('')) + `<h1>${c.servicio ? '🤝' : '📦'} ${esc(c.evento)}</h1><p>${pill(c)} ${tipoTag(c)}${c.numero ? `<span class="tipo-tag">${esc(c.numero)}</span>` : ''}</p>
     ${timeline(c)}
     <section class="card"><p><b>${esc(c.entidad?.nom)}</b> · ${esc(c.entidad?.nif)}${staff ? ` · ${esc(c.solicitante)} (${esc(C.ROLE_ONE[c.rolSolicitante]?.[C.S.lang] || '')}) · ${esc(c.email || '')}` : ''}</p>
       <p>📍 ${esc(c.lugar)} · 🗓️ ${dmy(c.ini)}${c.fin !== c.ini ? '–' + dmy(c.fin) : ''}</p>
@@ -229,8 +250,11 @@ async function detail(view, alive, id) {
   const act = view.querySelector('#ces-act');
   if (staff) {
     if (c.estado === 'pendiente') {
-      act.innerHTML = `<a class="btn ok" href="${h(id + '/preparar')}">✔ ${tx('Onartu eta kontratua prestatu', 'Aceptar y preparar el contrato')}</a>
+      act.innerHTML = `<form class="card form" id="tipo"><h3>${tx('Eskaera mota', 'Tipo de solicitud')}</h3><p class="fine">${tx('Federazioak erabakitzen du. Kontratazioan faktura eta zenbatekoa eskatzen dira; lagapenean eta babesletzan, proforma (doan).', 'Lo decide la federación. En la contratación se piden factura e importe; en la cesión y el patrocinio, proforma (sin coste).')}</p>
+        <div class="seg">${Object.entries(TIPOS).map(([k, [eu, esT]]) => `<label class="chip ${tipoDe(c) === k ? 'on' : ''}"><input type="radio" name="t" value="${k}" ${tipoDe(c) === k ? 'checked' : ''}> ${tx(eu, esT)}</label>`).join('')}</div></form>
+        <a class="btn ok" href="${h(id + '/preparar')}">✔ ${tx('Onartu eta kontratua prestatu', 'Aceptar y preparar el contrato')}</a>
         <form class="card form" id="rech"><label>${tx('Ukatzeko arrazoia (erakundeak jasoko du)', 'Motivo del rechazo (lo recibe la entidad)')}<textarea name="m" rows="2" required maxlength="600"></textarea></label><button class="btn danger">✕ ${tx('Ukatu', 'Rechazar')}</button></form>`;
+      act.querySelectorAll('#tipo input').forEach((r) => { r.onchange = async () => { try { await C.api.colUpdate('cesiones', id, { tipo: r.value, servicio: r.value === 'contratacion' }); C.toast(C.t('saved'), 'ok'); detail(view, alive, id); } catch (err) { toastErr(err); } }; });
       act.querySelector('#rech').onsubmit = async (e) => { e.preventDefault();
         try { await C.api.colUpdate('cesiones', id, { estado: 'rechazada', motivoRechazo: e.target.m.value.trim(), avisoClub: true, revisadoPor: C.S.user.uid }); C.toast(C.t('saved'), 'ok'); detail(view, alive, id); } catch (err) { toastErr(err); } };
     } else if (c.estado === 'firma' && c.porFederacion) { /* v20: firma la persona representante en este dispositivo (más abajo) */ }
@@ -262,7 +286,7 @@ async function preparar(view, alive, id) {
           <label>${tx('Ordaintzeko modua', 'Forma de pago')}<input name="pago" maxlength="160" value="${esc(tx('Banku-transferentzia, fakturatik 30 eguneko epean', 'Transferencia bancaria en el plazo de 30 días desde la factura'))}"></label>
           <p class="fine">${tx('Faktura zuen fakturazio-programan egiten da eta hemen igotzen da PDFan.', 'La factura se hace en vuestro programa de facturación y se sube aquí en PDF.')}</p>` : ''}
         <label class="btn small secondary file-btn">📎 ${sv ? tx('Igo fakturaren PDFa', 'Subir el PDF de la factura') : tx('Igo proformaren PDFa', 'Subir el PDF de la proforma')}<input type="file" name="pdf" accept="application/pdf" hidden></label><span class="fine" id="pp-pdf"></span></section>
-      ${(c.personal || []).length ? `<section class="card form"><h3>${tx('Langileak (II. eranskina)', 'Personal (Anexo II)')}</h3>${c.personal.map((d) => `<p>${dmy(d.dia)}: ${d.arb || 0} ${tx('epaile', 'árbitros/as')} · ${d.aux || 0} ${tx('laguntzaile', 'auxiliares')}${d.horario ? ' · ' + esc(d.horario) : ''}</p>`).join('')}</section>` : ''}
+      ${(c.personal || []).length ? `<section class="card form"><h3>${tx('Langileak (II. eranskina)', 'Personal (Anexo II)')}</h3>${c.personal.map((d) => `<p>${dmy(d.dia)}: ${esc(persTxt(d))}${d.horario ? ' · ' + esc(d.horario) : ''}</p>`).join('')}</section>` : ''}
       <section class="card form" ${Object.keys(c.items).length ? '' : 'hidden'}><h3>2 · ${tx('Zenbatekoak (I. eranskina)', 'Importes (Anexo I)')}</h3><div class="table-wrap"><table class="t"><tr><th>${tx('Materiala', 'Material')}</th><th>${tx('Kop.', 'Cant.')}</th><th>${tx('Garbia €', 'Neto €')}</th><th>${tx('Ordezte-balioa €', 'Valor reposición €')}</th></tr>
         ${Object.entries(c.items).map(([k, q]) => `<tr><td>${esc(nm(byId(k)))}</td><td>${q}</td><td><input inputmode="decimal" data-neto="${k}" value="${byId(k).neto}"></td><td><input inputmode="decimal" data-rep="${k}" value="${byId(k).rep}"></td></tr>`).join('')}</table></div>
         <p class="fine">${tx('Behin-behineko balioak (0) benetakoak izan arte.', 'Valores provisionales (0) hasta tener los definitivos.')}</p></section>
@@ -290,6 +314,7 @@ async function preparar(view, alive, id) {
         condiciones: { sinCoste: !sv, seguro: f.seguro.checked, plazo: +f.plazo.value || 30 },
         firmaFed: { png: firma.png, nombre: FED.presidente, tramitadoPor: C.fullName(C.S.profile), uid: C.S.user.uid, fecha: Date.now() }, avisoClub: true });
       if (Object.keys(c.items).length) await C.api.colSet('cesionOcupacion', id, { items: c.items, desde: c.entrega, hasta: c.devolucion, cesion: numero }, false);
+      for (const d of c.personal || []) if (d.arb) await C.api.colSet('cesionOcupacion', `${id}-arb-${d.dia}`, { items: { 'p-arb': d.arb }, desde: d.dia, hasta: d.dia, cesion: numero }, false);   // v27.18: semáforo
       C.toast(tx('Bidalita. Erakundeari abisatu zaio.', 'Enviado. Se ha avisado a la entidad.'), 'ok'); location.hash = h(id);
     } catch (err) { toastErr(err); btn.disabled = false; }
   };
@@ -431,16 +456,24 @@ async function disponibilidad(view, alive, staff) {
           const free = out[it.id]; const q = st.sel[it.id] || 0;
           return `<div class="ces-it ${free ? '' : 'off'}">${staff && free ? `<label class="n chk-n"><input type="checkbox" data-ck="${it.id}" ${q ? 'checked' : ''}> <span>${esc(nm(it))}<small>${tx('Libre', 'Libres')}: ${free}/${it.q}</small></span></label>` : `<span class="n">${esc(nm(it))}<small>${free ? `${tx('Libre', 'Libres')}: ${free}/${it.q}` : tx('Ez dago libre', 'No disponible')}</small></span>`}
             ${staff && q ? `<span class="qty"><button type="button" data-m="${it.id}">−</button><b>${q}</b><button type="button" data-p="${it.id}" data-max="${free}">＋</button></span>` : ''}</div>`; }).join('')).join('')}</section>
+        ${(() => { const L = arbLibres(occ, A); if (L == null && !staff) return ''; const lib = L == null ? 0 : Math.min(...(() => { const r = []; for (let d = A; d <= B && r.length < 31; d = addDays(d, 1)) r.push(arbLibres(occ, d) ?? 0); return r; })());
+          const q = st.sel['p-arb'] || 0;
+          return `<section class="card"><h4 class="grp-h">${tx('Langileak', 'Personal')}</h4><div class="ces-it"><span class="n">${tx('Epaileak', 'Árbitros/as · jueces')}${staff ? `<small>${L == null ? tx('Zehaztu behean guztira zenbat diren', 'Indica abajo cuántos hay en total') : `${tx('Libre', 'Libres')}: ${Math.max(0, lib)}`}</small>` : semaforo(L, 0)}</span>
+            ${staff && lib > 0 ? `<span class="qty"><button type="button" data-am>−</button><b>${q}</b><button type="button" data-ap data-max="${lib}">＋</button></span>` : ''}</div></section>`; })()}
         ${staff ? `<form class="card form" id="bl"><label>${tx('Arrazoia (aukerakoa)', 'Motivo (opcional)')}<input name="mot" maxlength="120" placeholder="${tx('Konponketa, erabilera propioa…', 'Reparación, uso propio…')}"></label>
           <button class="btn" ${nSel ? '' : 'disabled'}>${tx('Blokeoa berretsi', 'Confirmar bloqueo')} (${nSel})</button></form>` : ''}`;
     }
     const bloqs = occ.filter((o) => o.manual).sort((x, z) => x.desde.localeCompare(z.desde));
+    const pool = occ.find((o) => o.id === POOL_ID)?.items?.['p-arb'] || '';
+    const itNom = (k) => (k === 'p-arb' ? tx('Epaileak', 'Árbitros/as') : nm(byId(k)));
     view.innerHTML = back(staff ? h('federacion') : h('')) + `<h1>📅 ${staff ? tx('Erabilgarritasuna eta blokeoak', 'Disponibilidad y bloqueos') : tx('Erabilgarritasuna', 'Disponibilidad')}</h1>
       <section class="card"><div class="cal-nav"><button class="link" id="cm-p" aria-label="‹">‹</button><b>${MES[m - 1]} ${y}</b><button class="link" id="cm-n" aria-label="›">›</button></div>
         <div class="ces-cal gen">${cells}</div>
         <p class="fine"><span class="lg c"></span> ${tx('Zerbait lagata', 'Hay algo cedido')} · <span class="lg b"></span> ${tx('Zerbait blokeatuta', 'Hay algo bloqueado')}</p></section>
       ${lista || `<p class="fine">${tx('Ukitu egun bat zer dagoen libre ikusteko.', 'Toca un día para ver qué hay libre.')}</p>`}
-      ${staff ? `<section class="card"><h3>${tx('Blokeoak', 'Bloqueos')}</h3>${bloqs.length ? bloqs.map((bq) => `<div class="msg-row"><span class="msg-t"><strong>${esc(Object.keys(bq.items).map((k) => nm(byId(k)) + ' ×' + bq.items[k]).join(', '))}</strong><small>${dmy(bq.desde)}–${dmy(bq.hasta)}${bq.motivo ? ' · ' + esc(bq.motivo) : ''}</small></span><button class="btn small danger" data-ub="${bq.id}" aria-label="${tx('Kendu', 'Quitar')}">✕</button></div>`).join('') : `<p class="muted">—</p>`}</section>` : ''}`;
+      ${staff ? `<section class="card"><h3>${tx('Blokeoak', 'Bloqueos')}</h3>${bloqs.length ? bloqs.map((bq) => `<div class="msg-row"><span class="msg-t"><strong>${esc(Object.keys(bq.items).map((k) => itNom(k) + ' ×' + bq.items[k]).join(', '))}</strong><small>${dmy(bq.desde)}–${dmy(bq.hasta)}${bq.motivo ? ' · ' + esc(bq.motivo) : ''}</small></span><button class="btn small danger" data-ub="${bq.id}" aria-label="${tx('Kendu', 'Quitar')}">✕</button></div>`).join('') : `<p class="muted">—</p>`}</section>
+      <form class="card form" id="pool"><h3>👥 ${tx('Epaileak guztira', 'Árbitros/as en total')}</h3><p class="fine">${tx('Zenbat epaile dituen federazioak. Eskaeretan semaforo bat ikusten da (berdea, horia, gorria), zenbakirik gabe: guztira ken egun horretako blokeoak eta kontratazioak. Hutsik utzita, ez da semafororik agertzen.', 'Cuántos árbitros/as tiene la federación. En las solicitudes se ve un semáforo (verde, ámbar, rojo), sin número: el total menos los bloqueos y contrataciones de ese día. Si lo dejas vacío, no aparece semáforo.')}</p>
+        <div class="two"><label>${tx('Kopurua', 'Cantidad')}<input name="n" type="number" min="0" max="500" value="${pool}"></label><button class="btn secondary">${tx('Gorde', 'Guardar')}</button></div></form>` : ''}`;
     const mv = (k) => { const d = new Date(y, m - 1 + k, 1); st.mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; disponibilidad(view, alive, staff); };
     view.querySelector('#cm-p').onclick = () => mv(-1); view.querySelector('#cm-n').onclick = () => mv(1);
     view.querySelectorAll('[data-day]').forEach((bt) => { bt.onclick = () => { const k = bt.dataset.day;
@@ -453,6 +486,11 @@ async function disponibilidad(view, alive, staff) {
       const items = Object.fromEntries(Object.entries(st.sel).filter(([, q]) => q > 0)); if (!Object.keys(items).length) return;
       try { await C.api.colAdd('cesionOcupacion', { manual: true, items, desde: st.a, hasta: st.b || st.a, motivo: e.target.mot.value.trim(), por: C.S.user.uid });
         C.toast(C.t('saved'), 'ok'); st.sel = {}; st.a = st.b = null; disponibilidad(view, alive, staff); } catch (err) { toastErr(err); } });
+    view.querySelector('[data-ap]')?.addEventListener('click', (e) => { st.sel['p-arb'] = Math.min(+e.currentTarget.dataset.max, (st.sel['p-arb'] || 0) + 1); draw(); });
+    view.querySelector('[data-am]')?.addEventListener('click', () => { st.sel['p-arb'] = Math.max(0, (st.sel['p-arb'] || 0) - 1); draw(); });
+    view.querySelector('#pool')?.addEventListener('submit', async (e) => { e.preventDefault(); const n = Math.max(0, Math.min(500, +e.target.n.value || 0));
+      try { if (n) await C.api.colSet('cesionOcupacion', POOL_ID, { pool: true, items: { 'p-arb': n }, desde: '2000-01-01', hasta: '2000-01-01' }, false); else await C.api.colDel('cesionOcupacion', POOL_ID).catch(() => {});
+        C.toast(C.t('saved'), 'ok'); disponibilidad(view, alive, staff); } catch (err) { toastErr(err); } });
     view.querySelectorAll('[data-ub]').forEach((bt) => { bt.onclick = async () => { try { await C.api.colDel('cesionOcupacion', bt.dataset.ub); disponibilidad(view, alive, staff); } catch (err) { toastErr(err); } }; });
   };
   draw();
@@ -536,8 +574,10 @@ export async function buildContratoPdf(c) {
   if ((c.personal || []).length) {
     P.need(50, head); st.y -= 8;
     P.text('II. ERANSKINA · LANGILEAK  /  ANEXO II · PERSONAL', M, 9, { bold: true, color: col.azul }); st.y -= 14;
-    [[M, 'Eguna / Día'], [M + 120, 'Epaileak / Árbitros/as'], [M + 240, 'Laguntzaileak / Auxiliares'], [M + 370, 'Ordutegia / Horario']].forEach(([x, t]) => P.text(t, x, 7, { bold: true, color: col.gris })); st.y -= 11;
-    for (const d of c.personal) { P.need(14, head); P.text(dmy(d.dia), M, 8); P.text(String(d.arb || 0), M + 120, 8); P.text(String(d.aux || 0), M + 240, 8); P.text(String(d.horario || '').slice(0, 30), M + 370, 8); st.y -= 12; }
+    [[M, 'Eguna / Día'], [M + 70, 'Langileak / Personal'], [M + 400, 'Ordutegia / Horario']].forEach(([x, t]) => P.text(t, x, 7, { bold: true, color: col.gris })); st.y -= 11;
+    for (const d of c.personal) {   // v27.18: un renglón por puesto
+      const ls = persDia(d); P.need(12 * Math.max(1, ls.length) + 2, head); P.text(dmy(d.dia), M, 8); P.text(String(d.horario || '').slice(0, 24), M + 400, 8);
+      ls.forEach(([x, n], i) => { P.text(`${n} × ${x.eu} / ${x.es}`.slice(0, 80), M + 70, 8); if (i < ls.length - 1) st.y -= 11; }); st.y -= 12; }
   }
   // Firmas
   P.need(140, head); st.y -= 14;
